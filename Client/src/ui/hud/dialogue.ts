@@ -4,6 +4,8 @@
 // default line the player may send as it is or rewrite: the one picked out shows its words in a field to edit. Where
 // the node allows it, "Say something else..." sends the player's own line (free talk).
 import {drawPortrait, type PortraitView, type Portraits} from '../portrait.ts';
+import {drawPosed} from '../posed.ts';
+import type {Emotion, Pose} from '../../game/poses.ts';
 import type {Json} from '../../game/json.ts';
 import type {GameState} from '../../game/state.ts';
 import {revealed, wordsFor} from '../../game/dialogue.ts';
@@ -21,6 +23,7 @@ export class FaceSlot {
     readonly canvas: HTMLCanvasElement;
     private portraits: Portraits;
     private look: Json | null = null;
+    private posed: {pose: Pose; emotion: Emotion} | null = null;
     private drawn = '';
     private transform = '';
     private glow = '';
@@ -42,8 +45,11 @@ export class FaceSlot {
 
     private view = 'face';
 
-    setLook(appearance: Json | null) {
+    /** The wolf to paint: its appearance, and (doc 87) its pose and emotion, which paint the posed doll in place of
+     *  the shared face until painted faces arrive. */
+    setLook(appearance: Json | null, posed: {pose: Pose; emotion: Emotion} | null = null) {
         this.look = appearance;
+        this.posed = posed;
         this.draw(this.view);
     }
 
@@ -71,11 +77,18 @@ export class FaceSlot {
 
     private draw(view: string) {
         this.view = view;
-        const key = JSON.stringify(this.look) + this.portraits.version + view;
+        const key = JSON.stringify([this.look, this.posed]) + this.portraits.version + view;
         if (key === this.drawn) return;
         const c = this.canvas.getContext('2d');
         if (!c) return;
         c.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        // The wolf as it is (doc 87): its posed doll on the paper, fitted, its paws on the foot.
+        if (this.posed) {
+            if (drawPosed(c, this.portraits, this.look, this.posed.pose, this.posed.emotion, 0, 0, this.canvas.width, this.canvas.height,
+                undefined, {frame: 'pose', paper: true, pad: 0.06}))
+                this.drawn = key;
+            return;
+        }
         // On its paper until the painting arrives, then the painted face over it.
         // (Only 'face' is painted. A painted expression set adds its views to drawPortrait's PortraitView and Painting,
         // and to hasView; until then any other view is never asked for.)
@@ -160,7 +173,8 @@ export class DialogueWindow {
         const key = JSON.stringify([d.key, d.note, d.awaiting, ui.selected, ui.focus, s.dialogueVersion]);
         if (key === this.key) return;
         this.key = key;
-        this.face.setLook(d.appearance);
+        const them = s.entities.get(d.npc);           // (As they are now: doc 87.)
+        this.face.setLook(d.appearance, {pose: them?.pose ?? 'standing', emotion: them?.emotion ?? 'neutral'});
         setText(this.heading, [d.name, d.role, d.place].filter(Boolean).join(' · ').toUpperCase());
         this.past.replaceChildren();
         for (const h of d.history) el('div', `dialogue-said ${h.who}`, this.past, h.who === 'you' ? `You: “${h.text}”` : `“${h.text}”`);

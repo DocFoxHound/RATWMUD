@@ -35,6 +35,7 @@ import {commandToRun, runCommand, slashSuggestions, wheelCommands} from './comma
 import {FlatWheel, wheelEntries, wheelInGroup} from './wheel.ts';
 import {basketKey, shopOf} from './shop.ts';
 import {chooseMessage, dialogueKey, dialogueReach, moveSelection, newDialogueUi, readDialogue, roleEntry, sayMessage, workEntry, type Dialogue} from './dialogue.ts';
+import {readEmotion, readPose, type Emotion, type Pose} from './poses.ts';
 
 export interface Post {
     id: string;
@@ -97,6 +98,8 @@ export interface EntityView {
     why: string;                // Why hostile: 'bandit', 'fighting you', 'fought your party'...
     appearance: Json | null;
     lifeStage: string;
+    pose: Pose;                 // What it is doing, for the GUI's pictures (doc 87): standing, walking... knocked_out.
+    emotion: Emotion;           // The emotion its player chose (doc 87); residents' is neutral.
     artwork: string;            // An uploaded portrait this player may see ('' for none).
     gear: GearView[];           // Armour and weapons they have on, plain to see (doc 35).
     rp: string;                 // A player's status mark (doc 50): 'ooc', 'lfs', 'quill', or '' for in character.
@@ -673,7 +676,7 @@ export class GameState {
             if (!view) {
                 view = {id, name: '', kind: 'player', state: '', actions: [], x: 0, y: 0, facing: 0, motion: new MotionBuffer(),
                     color: 0, self: false, typing: false, speaking: false, moving: false, spokenAt: -100, work: '', hostile: false,
-                    rel: '', why: '', colour: '', appearance: null, lifeStage: 'adult', artwork: '', gear: [], rp: '', currently: '', walkup: false, handle: '', noted: false, unread: false, nc: false, mentor: false, mentorFree: false};
+                    rel: '', why: '', colour: '', appearance: null, lifeStage: 'adult', pose: 'standing', emotion: 'neutral', artwork: '', gear: [], rp: '', currently: '', walkup: false, handle: '', noted: false, unread: false, nc: false, mentor: false, mentorFree: false};
                 this.entities.set(id, view);
             }
             view.name = str(e, 'name');
@@ -686,6 +689,8 @@ export class GameState {
             view.hostile = bool(e, 'hostile') || view.rel === 'hostile';
             view.appearance = obj(e, 'appearance');
             view.lifeStage = str(e, 'lifeStage', 'adult');
+            view.pose = readPose(e);
+            view.emotion = readEmotion(e);
             view.artwork = str(e, 'artwork');
             view.rp = str(e, 'rp');
             view.currently = str(e, 'currently');

@@ -3,6 +3,8 @@
 import {css} from '../color.ts';
 import {speakingColor} from '../theme.ts';
 import {drawPortrait, paintedLook, type Portraits} from '../portrait.ts';
+import {drawPosed} from '../posed.ts';
+import {ownPose, poseCaption, readEmotion, type Emotion, type Pose} from '../../game/poses.ts';
 import {BuildNames, type DollKey} from '../fur.ts';
 import {arr, bool, clamp, countText, envNumber, isObject, num, obj, str, wholeCount, type Json} from '../../game/json.ts';
 import {postureLabel, restLabel, readLoad, loadLabel, loadCost, weightLabel} from '../../game/labels.ts';
@@ -197,7 +199,8 @@ export class Dialogs {
 
     /** A wolf as character select shows one (doc 81): its painted face beside a line or two, its profile below, both in
      *  its own fur; or, where there is one to show, its uploaded picture in place of both, the lines under it. */
-    private portrait(parent: HTMLElement, appearance: Json | null, artwork: string, lines: string[]) {
+    private portrait(parent: HTMLElement, appearance: Json | null, artwork: string, lines: string[], pose: Pose = 'standing',
+        emotion: Emotion = 'neutral') {
         if (artwork && artCache.get(artwork)) {
             const canvas = el('canvas', 'portrait', parent);
             canvas.width = 500;
@@ -215,11 +218,22 @@ export class Dialogs {
         if (f) drawPortrait(f, this.portraits, appearance, 0, 0, face.width, face.height, undefined, {view: 'face'});
         const text = el('div', 'wolf-id-text', id);
         for (const line of lines) el('div', 'label muted', text, line);
+        // The profile: the wolf as it is now, in its pose and emotion (doc 87).
         const canvas = el('canvas', 'portrait painted', parent);
         canvas.width = 720;
         canvas.height = 572;
+        canvas.title = poseCaption(pose, emotion);
         const c = canvas.getContext('2d');
-        if (c) drawPortrait(c, this.portraits, appearance, 0, 0, canvas.width, canvas.height);
+        if (c) drawPosed(c, this.portraits, appearance, pose, emotion, 0, 0, canvas.width, canvas.height, undefined, {frame: 'pose'});
+    }
+
+    /** The pose and emotion of the wolf on a card (doc 87): one's own as the panel shows it, another's as last seen. */
+    private cardPose(id: string): {pose: Pose; emotion: Emotion} {
+        const s = this.s, self = obj(s.snapshot, 'self');
+        if (!id || id === s.selfId)
+            return {pose: ownPose(self, !!s.entities.get(s.selfId)?.moving, s.displayPace()), emotion: readEmotion(self)};
+        const e = s.entities.get(id);
+        return e ? {pose: e.pose, emotion: e.emotion} : {pose: 'standing', emotion: 'neutral'};
     }
 
     /** Its size and its height at the shoulder, as beside a portrait in the creator ("LARGE · 85 CM AT SHOULDER"):
@@ -250,8 +264,10 @@ export class Dialogs {
             `(${envNumber(self, 'effectiveDexterity', 0, 100, dex).toFixed(1)} effective)   WISDOM ${envNumber(self, 'wisdom', 0, 100, 50).toFixed(0)}`);
         const cols = el('div', 'sheet-cols', this.panel);
         const left = el('div', 'sheet-col', cols);
+        const mine = this.cardPose('');
         this.portrait(left, this.s.portraitAppearance(), str(self, 'artwork'),
-            [this.sizeLine(this.s.portraitAppearance(), num(self, 'shoulderHeightCm')) || 'YOUR SAVED APPEARANCE']);
+            [this.sizeLine(this.s.portraitAppearance(), num(self, 'shoulderHeightCm')) || 'YOUR SAVED APPEARANCE',
+                poseCaption(mine.pose, mine.emotion).toUpperCase()], mine.pose, mine.emotion);
         if (str(self, 'artworkStatus') === 'pending')
             el('div', 'label gold', left, 'YOUR PORTRAIT IS WAITING FOR A DUNGEON MASTER · ONLY YOU SEE IT');
         const right = el('div', 'sheet-col', cols);
@@ -1479,8 +1495,10 @@ export class Dialogs {
             const cols = el('div', 'sheet-cols', this.panel);
             const left = el('div', 'sheet-col', cols);
             const inspected = s.inspectedCharacter;
+            const theirs = this.cardPose(str(inspected, 'id'));
             this.portrait(left, s.portraitAppearance(), str(inspected, 'artwork'), [str(inspected, 'lifeStage', 'adult').toUpperCase(),
-                this.sizeLine(s.portraitAppearance(), num(inspected, 'shoulderHeightCm'))].filter(Boolean));
+                this.sizeLine(s.portraitAppearance(), num(inspected, 'shoulderHeightCm')),
+                poseCaption(theirs.pose, theirs.emotion).toUpperCase()].filter(Boolean), theirs.pose, theirs.emotion);
             if (str(inspected, 'artwork')) {
                 const report = button('Report this portrait', 'secondary', left, () => s.reportPortrait(str(inspected, 'artwork')));
                 report.title = 'If a picture is not fit to be seen, a Dungeon Master will look at it again.';

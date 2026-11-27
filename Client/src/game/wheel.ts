@@ -12,6 +12,7 @@ import {arr, isObject, obj, str} from './json.ts';
 export const WheelGroups = [
     {id: 'trade', words: 'Trade'},
     {id: 'social', words: 'Social'},
+    {id: 'mood', words: 'Mood'},
     {id: 'party', words: 'Party'},
     {id: 'work', words: 'Work'},
     {id: 'items', words: 'Items'},
@@ -47,6 +48,9 @@ const Ground: Record<string, WheelGroup> = {
     wait: 'rest', sit: 'rest', lay: 'rest', stand: 'rest', groom: 'rest',
     forage: 'wild', hunt: 'wild', giveup: 'wild',
     howl: 'social', perform: 'social',
+    // The moods and brief poses (doc 87).
+    neutral: 'mood', happy: 'mood', sad: 'mood', angry: 'mood', scared: 'mood', dominant: 'mood', threatening: 'mood', hurt: 'mood',
+    tired: 'mood', surprised: 'mood', playful: 'mood', rollover: 'mood',
     practise: 'work', board: 'work', archive: 'work', copy: 'work',
 };
 

@@ -6,7 +6,13 @@
 // Rendering strategy: each doll's three packed PNGs are read once at native resolution; each wolf look is composited
 // cleanly at native resolution into a shared scratch canvas and downscaled with high-quality smoothing into a cached
 // display-sized canvas (LRU). This keeps lineart razor-sharp at every size and repaints live in ~2 ms.
+//
+// Posed dolls (Docs/Design/87-poses-and-emotions.md): every pose and expression of the six dolls, packed by
+// tools/doll_prep.py --poses at half size, each cropped to its wolf on the painter's shared canvas (wolfPoses.generated.ts
+// says where) with its three planes stacked in one lossless WebP. Each is fetched the first time it is shown, painted
+// in the wolf's fur by the same paintDoll, and framed so that a doll's poses keep one scale and one ground line.
 import {dollColours, eyeRgb, paintDoll, paintFur, zoneRamps, type Build, type DollKey, type DollSource, type Fur, type FurSource} from './fur.ts';
+import {PosedDolls} from './wolfPoses.generated.ts';
 
 /** A painting: the face, one of the six sex/size dolls, or a legacy bare build (maps to male-<build>). */
 export type Painting = 'face' | DollKey | Build;
@@ -25,6 +31,36 @@ interface DollSheet {
     ink: HTMLImageElement;
 }
 
+/** A rectangle on the posed dolls' shared canvas: x, y, width, height. */
+export type PoseRect = readonly [number, number, number, number];
+
+/** Whether a doll has a posed painting ("<pose>" or "<pose>-<expression>"). */
+export function hasPosed(doll: DollKey, key: string): boolean {
+    return !!PosedDolls[doll]?.[key];
+}
+
+const frames = new Map<string, PoseRect | null>();
+function union(rects: PoseRect[]): PoseRect | null {
+    if (!rects.length) return null;
+    const x0 = Math.min(...rects.map(r => r[0])), y0 = Math.min(...rects.map(r => r[1]));
+    const x1 = Math.max(...rects.map(r => r[0] + r[2])), y1 = Math.max(...rects.map(r => r[1] + r[3]));
+    return [x0, y0, x1 - x0, y1 - y0];
+}
+/**
+ * The frame a posed painting is placed in: 'stage', all of a doll's poses (one scale and one ground line for every
+ * pose, as the status panel wants: a lying wolf is lower, not larger); 'pose', all the expressions of one pose (as
+ * large as fits, the same scale whatever the emotion).
+ */
+export function poseFrame(doll: DollKey, key: string, frame: 'stage' | 'pose'): PoseRect | null {
+    const pose = key.split('-')[0];
+    const id = `${doll}/${frame === 'stage' ? '*' : pose}`;
+    if (!frames.has(id)) {
+        const all = Object.entries(PosedDolls[doll] ?? {});
+        frames.set(id, union(all.filter(([k]) => frame === 'stage' || k === pose || k.startsWith(`${pose}-`)).map(([, r]) => r)));
+    }
+    return frames.get(id) ?? null;
+}
+
 function normalizeDoll(painting: DollKey | Build): DollKey {
     return painting.includes('-') ? painting as DollKey : `male-${painting}` as DollKey;
 }
@@ -35,8 +71,12 @@ export class PaintedWolves {
     private faceSources = new Map<string, FurSource>();
     private dollSources = new Map<DollKey, DollSource>();
     private made = new Map<string, HTMLCanvasElement>();
+    private posedImages = new Map<string, HTMLImageElement>();
+    private posedSources = new Map<string, DollSource>();
     private scratch: HTMLCanvasElement | null = null;
     private scratchImg: ImageData | null = null;
+    /** Where a posed painting is (ui/posed.ts sets it: only pages that show poses ship them). */
+    posedUrl: ((doll: DollKey, key: string) => string) | null = null;
     /** An asset has arrived: draw again. */
     onReady: () => void = () => {};
 
@@ -175,6 +215,89 @@ export class PaintedWolves {
         forgetOldest(this.made, 256);
         this.made.set(key, canvas);
         return canvas;
+    }
+
+    /** A posed painting's packed planes, fetched the first time it is asked for; null until it has arrived. */
+    private posedSource(doll: DollKey, key: string): DollSource | null {
+        const id = `${doll}/${key}`;
+        const kept = this.posedSources.get(id);
+        if (kept) {
+            this.posedSources.delete(id);
+            this.posedSources.set(id, kept);
+            return kept;
+        }
+        if (!hasPosed(doll, key) || !this.posedUrl || typeof Image === 'undefined') return null;
+        let image = this.posedImages.get(id);
+        if (!image) {
+            image = this.loadImg(this.posedUrl(doll, key));
+            this.posedImages.set(id, image);
+        }
+        if (!this.ready(image)) return null;
+        const w = image.naturalWidth, h = Math.floor(image.naturalHeight / 3);
+        const data = this.readImageData(image, w, h * 3, false);
+        if (!data) return null;
+        const plane = w * h * 4;
+        const source: DollSource = {width: w, height: h, idx: data.subarray(0, plane), wt: data.subarray(plane, 2 * plane),
+            ink: data.subarray(2 * plane, 3 * plane)};
+        forgetOldest(this.posedSources, 12);             // (About 2 MB each, unpacked.)
+        this.posedSources.set(id, source);
+        this.posedImages.delete(id);                     // (Its planes are kept; the picture can go.)
+        return source;
+    }
+
+    /** Whether a posed painting is ready to draw (asks for it if not). */
+    posedReady(doll: DollKey, key: string): boolean {
+        return !!this.posedSource(doll, key);
+    }
+
+    /** A posed painting in a wolf's fur at a size (canvas pixels); null until it has arrived. */
+    getPosed(doll: DollKey, key: string, fur: Fur, width: number, height: number): HTMLCanvasElement | null {
+        width = Math.max(1, Math.round(width));
+        height = Math.max(1, Math.round(height));
+        const id = `posed:${doll}/${key}-${width}x${height}-${JSON.stringify([fur.coat, fur.eyes, fur.claws ?? null, fur.zones ?? null, fur.layers ?? null])}`;
+        const kept = this.made.get(id);
+        if (kept) {
+            this.made.delete(id);
+            this.made.set(id, kept);
+            return kept;
+        }
+        const source = this.posedSource(doll, key);
+        if (!source || typeof document === 'undefined') return null;
+        const native = document.createElement('canvas');
+        native.width = source.width;
+        native.height = source.height;
+        const nc = native.getContext('2d');
+        if (!nc) return null;
+        const pixels = nc.createImageData(source.width, source.height);
+        paintDoll(source, dollColours(fur), pixels.data);
+        nc.putImageData(pixels, 0, 0);
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const c = canvas.getContext('2d');
+        if (!c) return null;
+        c.imageSmoothingEnabled = true;
+        c.imageSmoothingQuality = 'high';
+        c.drawImage(native, 0, 0, width, height);
+        forgetOldest(this.made, 256);
+        this.made.set(id, canvas);
+        return canvas;
+    }
+
+    /**
+     * A posed painting in a wolf's fur in a box, its frame (poseFrame) as large as fits, centred, its paws on the box's
+     * foot. False if there is nothing to draw yet.
+     */
+    drawPosed(ctx: CanvasRenderingContext2D, doll: DollKey, key: string, fur: Fur, frame: 'stage' | 'pose',
+        x: number, y: number, w: number, h: number): boolean {
+        const rect = PosedDolls[doll]?.[key], f = poseFrame(doll, key, frame);
+        if (!rect || !f) return false;
+        const scale = Math.min(w / f[2], h / f[3]);
+        const ox = x + (w - f[2] * scale) / 2, oy = y + h - f[3] * scale;
+        const image = this.getPosed(doll, key, fur, rect[2] * scale, rect[3] * scale);
+        if (!image) return false;
+        ctx.drawImage(image, Math.round(ox + (rect[0] - f[0]) * scale), Math.round(oy + (rect[1] - f[1]) * scale));
+        return true;
     }
 
     /** A painting in a wolf's fur, centred in a box. False if there is nothing to draw yet. */

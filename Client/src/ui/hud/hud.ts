@@ -5,9 +5,11 @@
 // opens (game/commands.ts). Plain HTML, updated in place each frame; the map itself is the canvas (game/paint.ts).
 import {css, rgb} from '../color.ts';
 import {Amber, Blue, Sage} from '../theme.ts';
-import {drawPortrait, type Portraits} from '../portrait.ts';
+import type {Portraits} from '../portrait.ts';
+import {drawPosed} from '../posed.ts';
+import {EmotionWords, gaitOf, ownPose, poseCaption, readEmotion, type Emotion, type Pose} from '../../game/poses.ts';
 import {arr, bool, boundedNum, clamp, envNumber, num, obj, str} from '../../game/json.ts';
-import {dayLabel, lawLabel, paceLabel, postureLabel, restLabel, scentLabel, readLoad, loadCost} from '../../game/labels.ts';
+import {dayLabel, lawLabel, postureLabel, restLabel, scentLabel, readLoad, loadCost} from '../../game/labels.ts';
 import {GroundTarget, type EntityView, type GameState} from '../../game/state.ts';
 import {inSight} from '../../game/inSight.ts';
 import {Commands} from '../../game/commands.ts';
@@ -38,6 +40,8 @@ import {DevConsole} from './devConsole.ts';
 import {noRect, StoryPanel} from './story.ts';
 
 const HostileRed = rgb(0xe0695e);
+/** The pace strip's words for a gait (doc 87: walk 0-3, jog 4-6, run 7-9, sprint 10). */
+const GaitWords: Record<string, string> = {walking: 'WALK', jogging: 'JOG', running: 'RUN', sprinting: 'SPRINT'};
 const upperFirst = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const Arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 /** Menu entries that aren't their own action's name: a challenge's terms (doc 37). */
@@ -119,6 +123,9 @@ export class Hud {
     private manaFill: HTMLElement;
     private load: HTMLElement;          // A heavy load or too much (doc 35, 1.2): only then.
     private who: HTMLElement;
+    private poseCaption: HTMLElement;
+    private stage: HTMLCanvasElement;   // One's own wolf in its pose and emotion (doc 87).
+    private stageKey = '';
     private posture: HTMLElement;
     private law: HTMLElement;
     // Floating
@@ -264,12 +271,33 @@ export class Hud {
         this.sightCount = el('span', 'label muted', sightHead);
         this.sightList = el('div', 'sight-list', sight);
         this.sightEmpty = el('p', 'muted small', this.sightList, 'No one in sight.');
+        // How the wolf is doing (doc 87): its own doll in its pose and emotion on a small stage, what it is doing and the
+        // emotion chosen ("Running · Angry"), health, stamina and mana under it, the pace's steps in a strip below.
         const status = el('section', 'panel status', side);
-        this.who = el('div', 'who', status);
+        const statusHead = el('div', 'status-head', status);
+        this.who = el('div', 'who', statusHead);
+        this.poseCaption = el('div', 'pose-caption label', statusHead);
+        this.stage = el('canvas', 'status-stage', status);
+        this.stage.setAttribute('role', 'img');
         this.posture = el('div', 'muted small', status);
         this.law = el('div', 'law label', status);
         this.load = el('div', 'load-chip small', status);
-        const paceHead = el('div', 'meter-head', status);
+        // Health, stamina and mana, always in view (in a fight too): a click opens one's status (doc 33).
+        const vitals = el('div', 'status-vitals-mini', status);
+        const healthHead = el('div', 'meter-head', vitals);
+        this.healthLabel = el('span', 'label', healthHead);
+        const healthBar = el('div', 'bar health', vitals);
+        this.healthFill = el('div', 'fill', healthBar);
+        const staminaHead = el('div', 'meter-head', vitals);
+        this.staminaLabel = el('span', 'label', staminaHead);
+        const bar = el('div', 'bar', vitals);
+        this.staminaFill = el('div', 'fill', bar);
+        this.staminaNote = el('div', 'note', vitals);
+        this.manaRow = el('div', 'mana-row', vitals);
+        this.manaLabel = el('span', 'label', el('div', 'meter-head', this.manaRow));
+        this.manaFill = el('div', 'fill', el('div', 'bar mana', this.manaRow));
+        // The pace (unchanged: the steps, the wheel, PgUp/PgDn), a compact strip; the gaits under their steps.
+        const paceHead = el('div', 'meter-head pace-head', status);
         this.paceLabel = el('span', 'label', paceHead);
         this.paceNote = el('span', 'note', paceHead);
         const steps = el('div', 'pace-steps', status);
@@ -279,21 +307,11 @@ export class Hud {
             this.paceSteps.push(step);
         }
         const gaits = el('div', 'gaits label muted', status);
-        for (const g of ['WALK', 'TROT', 'RUN', 'SPRINT']) el('span', '', gaits, g);
-        // Health, stamina and mana, always in view (in a fight too): a click opens one's status (doc 33).
-        const healthHead = el('div', 'meter-head', status);
-        this.healthLabel = el('span', 'label', healthHead);
-        const healthBar = el('div', 'bar health', status);
-        this.healthFill = el('div', 'fill', healthBar);
-        const staminaHead = el('div', 'meter-head', status);
-        this.staminaLabel = el('span', 'label', staminaHead);
-        const bar = el('div', 'bar', status);
-        this.staminaFill = el('div', 'fill', bar);
-        this.staminaNote = el('div', 'note', status);
-        this.manaRow = el('div', 'mana-row', status);
-        this.manaLabel = el('span', 'label', el('div', 'meter-head', this.manaRow));
-        this.manaFill = el('div', 'fill', el('div', 'bar mana', this.manaRow));
-        for (const part of [healthHead, healthBar, staminaHead, bar, this.manaRow]) {
+        for (const [g, from, to] of [['WALK', 1, 4], ['JOG', 5, 7], ['RUN', 8, 10], ['SPRINT', 11, 11]] as const) {
+            const word = el('span', '', gaits, g);
+            setStyle(word, 'grid-column', `${from} / ${to + 1}`);
+        }
+        for (const part of [this.stage, healthHead, healthBar, staminaHead, bar, this.manaRow]) {
             part.classList.add('opens-status');
             part.title = 'Your status, belongings and equipment (click)';
             part.addEventListener('click', () => act('status'));
@@ -480,7 +498,8 @@ export class Hud {
         // A friend who shares their wolf with you: their handle, subdued, under the name (doc 50).
         setText(r.detail, [upperFirst(role), e.handle ? `friend · ${e.handle}` : '', e.rel === 'party' ? 'your party' : e.rel === 'chapter' ? 'your Chapter' : '', e.hostile ? (e.why ? `hostile · ${e.why}` : 'hostile') : '',
             e.mentor ? (e.mentorFree ? 'mentor · free' : 'mentor') : '', StatusWords[e.rp] ?? '', e.walkup ? 'walk-up friendly' : '',
-            e.state && e.state !== 'standing' ? e.state : '', e.beyond ? 'past the seam' : ''].filter(Boolean).join(' · '));
+            e.state && e.state !== 'standing' ? e.state : '', e.emotion !== 'neutral' ? EmotionWords[e.emotion].toLowerCase() : '',
+            e.beyond ? 'past the seam' : ''].filter(Boolean).join(' · '));
         setTitle(r.row, e.currently ? `Currently: ${e.currently}` : '');
         setClass(r.row, 'hostile', e.hostile);
         const gearKey = JSON.stringify(e.gear);
@@ -489,18 +508,20 @@ export class Hud {
             drawGear(r.gear, e.gear);
             show(r.gear, e.gear.length > 0);
         }
-        // The wolf's painted face in its own fur (doc 81), or its uploaded picture: painted again only when the look
-        // changes (each look at this size is kept by the painted wolves, so dozens in sight cost one paint each).
-        const look = JSON.stringify([e.appearance, e.artwork, !!artCache.get(e.artwork), this.portraits.version]);
+        // The wolf in its own fur (doc 81), in its pose and emotion (doc 87), or its uploaded picture: painted again only
+        // when that changes (each look at this size is kept by the painted wolves, so dozens in sight cost one paint each).
+        const look = JSON.stringify([e.appearance, e.artwork, !!artCache.get(e.artwork), e.pose, e.emotion, this.portraits.version]);
         if (r.drawn !== look) {
             const c = r.portrait.getContext('2d');
             if (c) {
                 c.clearRect(0, 0, r.portrait.width, r.portrait.height);
                 // Nothing for a hunt's game (no appearance) or until the paintings have arrived (the version changes).
-                drawPortrait(c, this.portraits, e.appearance, 0, 0, r.portrait.width, r.portrait.height, e.artwork, {view: 'face', pad: 0.04});
+                drawPosed(c, this.portraits, e.appearance, e.pose, e.emotion, 0, 0, r.portrait.width, r.portrait.height, e.artwork,
+                    {picture: true, pad: 0.04});
                 r.drawn = look;
             }
         }
+        r.portrait.title = poseCaption(e.pose, e.emotion);
     }
 
     private makeRow(e: EntityView): SightRow {
@@ -534,7 +555,16 @@ export class Hud {
     private updateStatus(self: ReturnType<typeof obj>) {
         const s = this.s;
         setText(this.who, str(self, 'name', 'Connecting'));
-        setText(this.posture, `${postureLabel(self)}${str(self, 'state') ? `  ·  ${str(self, 'state')}` : ''}${restLabel(self)}`);
+        // What it is doing and the emotion chosen (doc 87): the gait from its own movement and pace, at once.
+        const pose = ownPose(self, !!s.entities.get(s.selfId)?.moving, s.displayPace()), emotion = readEmotion(self);
+        const caption = self ? poseCaption(pose, emotion, bool(self, 'dead')) : '';
+        setText(this.poseCaption, caption.toUpperCase());
+        this.drawStage(self, pose, emotion, caption);
+        // The posture line only when it says more than the caption (doc 87): rising, turning, a state, a rest.
+        const postureLine = `${postureLabel(self)}${str(self, 'state') ? `  ·  ${str(self, 'state')}` : ''}${restLabel(self)}`;
+        const plain = ['standing', 'sitting', 'lying', 'crouching · low profile', 'crouching · sneaking'].includes(postureLine);
+        setText(this.posture, plain ? '' : postureLine);
+        show(this.posture, !plain);
         const law = lawLabel(self);
         setText(this.law, law);
         show(this.law, !!law);
@@ -558,7 +588,7 @@ export class Hud {
             setText(this.manaLabel, `MANA ${Math.floor(num(self, 'mana'))} / ${manaMax}`);
             setStyle(this.manaFill, 'width', `${clamp(num(self, 'mana') / manaMax, 0, 1) * 100}%`);
         }
-        setText(this.paceLabel, `PACE · ${paceLabel(pace)} ${pace}/10`);
+        setText(this.paceLabel, `PACE ${pace}/10 · ${GaitWords[gaitOf(pace)]}`);
         setClass(this.paceLabel, 'tired', exhausted);
         setClass(this.paceLabel, 'gold', !exhausted && pace >= 9);
         setText(this.paceNote, s.requestedPace >= 0 && s.clock - s.lastPaceRequest <= 1.5 ? 'REQUESTING…'
@@ -568,8 +598,10 @@ export class Hud {
             setClass(step, 'current', i === pace);
             setClass(step, 'fast', i >= 9);
         });
+        const top = boundedNum(self, 'topSpeed', 0, 100);
         setText(this.staminaLabel, `STAMINA ${stamina.toFixed(0)}%  ·  DEX ${envNumber(self, 'effectiveDexterity', 0, 100,
-            envNumber(self, 'dexterity', 0, 100, 0)).toFixed(0)}  ·  TOP ${boundedNum(self, 'topSpeed', 0, 100).toFixed(1)} t/s`);
+            envNumber(self, 'dexterity', 0, 100, 0)).toFixed(0)}  ·  TOP ${top.toFixed(1)}`);
+        setTitle(this.staminaLabel, `Top speed ${top.toFixed(1)} tiles a second`);
         setStyle(this.staminaFill, 'width', `${stamina}%`);
         setClass(this.staminaFill, 'draining', rate < -0.01);
         setClass(this.staminaFill, 'tired', exhausted);
@@ -587,6 +619,33 @@ export class Hud {
             setText(this.staminaNote, rate < -0.01 ? `DRAINING ${(-rate).toFixed(1)}/s · ease pace for distance`
                 : rate > 0.01 ? (stamina >= 99.95 ? 'FULL' : `RECOVERING +${rate.toFixed(1)}/s`) : 'STEADY · sustainable travel');
         }
+    }
+
+    /** One's own wolf on the panel's stage (doc 87): its doll in its pose and emotion, in its own fur, every pose at one
+     *  scale on one ground line; drawn again only when that or the stage's size changes, or a painting arrives. */
+    private drawStage(self: ReturnType<typeof obj>, pose: Pose, emotion: Emotion, caption: string) {
+        const canvas = this.stage, dpr = window.devicePixelRatio || 1;
+        const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+        const appearance = obj(self, 'appearance');
+        const key = JSON.stringify([appearance, pose, emotion, w, h, this.portraits.version]);
+        if (key === this.stageKey) return;
+        if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+        }
+        const c = canvas.getContext('2d');
+        if (!c) return;
+        c.clearRect(0, 0, w, h);
+        // The ground: a soft shadow where the paws are.
+        const ground = c.createRadialGradient(w / 2, h * 0.94, 2, w / 2, h * 0.94, w * 0.42);
+        ground.addColorStop(0, 'rgba(0, 0, 0, 0.32)');
+        ground.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        c.fillStyle = ground;
+        c.fillRect(0, h * 0.8, w, h * 0.2);
+        const drawn = !!appearance && drawPosed(c, this.portraits, appearance, pose, emotion, 0, 0, w, h, undefined,
+            {frame: 'stage', pad: 0.02});
+        canvas.setAttribute('aria-label', caption ? `Your wolf: ${caption}` : 'Your wolf');
+        if (drawn) this.stageKey = key;
     }
 
     // ------------------------------------------------------------------ The surroundings bar

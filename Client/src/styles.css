@@ -130,6 +130,16 @@ html, body { margin: 0; height: 100%; background: var(--ink); color: var(--paper
 .sight-detail { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sight-where { font: 12px 'RATW Mono', monospace; color: var(--muted); white-space: nowrap; }
 .status { display: flex; flex-direction: column; gap: 6px; flex: none; }
+/* How the wolf is doing (doc 87): the name and "RUNNING · ANGRY" over its doll on a small stage, the bars under it. */
+.status-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
+.status-head .who { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pose-caption { color: var(--gold); white-space: nowrap; flex: none; }
+.status-stage { display: block; width: 100%; height: 150px; border-radius: 3px; border: 1px solid #2a3833;
+    background: radial-gradient(ellipse 75% 85% at 50% 38%, #2c3b33 0%, #1d2826 70%, #19221f 100%); }
+.status-vitals-mini { display: flex; flex-direction: column; gap: 4px; }
+.status-vitals-mini .meter-head { margin-top: 2px; }
+.status-vitals-mini .bar { height: 8px; }
+.pace-head { margin-top: 4px; }
 .who { font-size: 16px; font-weight: 500; }
 .law { color: #e1aba2; }
 /* The load (doc 35, 1.2): a chip only when heavy or overloaded; a bar on the status screen and belongings. */
@@ -152,12 +162,14 @@ html, body { margin: 0; height: 100%; background: var(--ink); color: var(--paper
 .meter-head .tired { color: #e1aba2; }
 .note { font-size: 11px; color: var(--muted); }
 .pace-steps { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; }
-.pace-step { height: 14px; padding: 0; background: var(--raised) !important; }
+.pace-step { height: 10px; padding: 0; background: var(--raised) !important; }
 .pace-step.on { background: color-mix(in srgb, var(--sage) 45%, transparent) !important; }
 .pace-step.on.fast { background: color-mix(in srgb, var(--gold) 45%, transparent) !important; }
 .pace-step.current { background: var(--sage) !important; outline: 1px solid var(--sage); }
 .pace-step.current.fast { background: var(--gold) !important; outline-color: var(--gold); }
-.gaits { display: flex; justify-content: space-between; font-size: 10px; }
+.gaits { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; font-size: 10px; }
+.gaits span { text-align: center; white-space: nowrap; }
+.gaits span:last-child { justify-self: end; }
 .bar { height: 10px; background: var(--raised); border-radius: 2px; overflow: hidden; }
 .bar .fill { height: 100%; background: var(--sage); }
 .bar .fill.draining { background: var(--gold); }
@@ -519,7 +531,8 @@ button.fight-who { padding: 2px 6px; text-decoration: underline dotted; cursor: 
 /* In a fight one's pace and stamina stay in view, under the cards: they are how far the next move goes and what it costs. */
 .fight-mode .side > .panel.status { display: block !important; order: 2; flex: none; }
 .fight-mode .side > .fight-cards { order: 1; }
-.fight-mode .status > .who, .fight-mode .status > .law, .fight-mode .status > .senses, .fight-mode .status > .muted.small { display: none; }
+.fight-mode .status .who, .fight-mode .status > .law, .fight-mode .status > .senses, .fight-mode .status > .muted.small { display: none; }
+.fight-mode .status-stage { height: 104px; }
 .fight-mode .map { border-color: #6b3a33; box-shadow: inset 0 0 0 1px #2a1513; }
 .game { --self: #d9b67b; --friend: #8fb0d6; --foe: #e0695e; }
 

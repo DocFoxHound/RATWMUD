@@ -50,7 +50,7 @@ test('slash commands: "/" lists them, the list narrows as one types, Tab complet
     assert.equal(s.slashPick, 1, 'Down chooses the next');
     s.composerKey({code: 'Tab'});
     assert.equal(s.composer.text, '/look');
-    typed(s, '/p');
+    typed(s, '/po');
     s.composerKey({code: 'Tab'});
     assert.equal(s.composer.text, '/pose ', 'one that takes words leaves room for them');
 
@@ -131,7 +131,7 @@ test('the wheel: a right-click on the ground offers what the actions panel did, 
 
     // Its first ring is kinds (game/wheel.ts): a digit opens one, a digit there runs its action.
     s.mouseDown([300, 300], false, false, false);
-    assert.deepEqual(wheelEntries(s).map(e => e.words), ['Social', 'Senses', 'Rest'], 'the ground\'s kinds, only those with something in them');
+    assert.deepEqual(wheelEntries(s).map(e => e.words), ['Social', 'Mood', 'Senses', 'Rest'], 'the ground\'s kinds, only those with something in them');
     s.keyDown({code: `Digit${wheelEntries(s).findIndex(e => e.id === 'rest') + 1}`});
     assert.equal(s.contextCategory, 'rest');
     assert.deepEqual(wheelEntries(s).map(e => e.words), ['Wait', 'Sit', 'Lie down', 'Groom']);

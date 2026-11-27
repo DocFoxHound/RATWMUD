@@ -5,7 +5,12 @@
 // Some commands are the story's own: the server reads /sit, /lay, /stand, /pose, /me and /sigh in what is written
 // (Core/RatwSocialCore.cpp), and the storyteller's /narrate, /npc, /roll and /tick go to the tale (storyteller.ts).
 // Those are listed for their help and sent as written; the rest are run here.
+//
+// The moods (Docs/Design/87-poses-and-emotions.md): /neutral, /happy ... /surprised choose the emotion the wolf shows
+// in the GUI (the status panel, cards, In Sight), seen by everyone; /playful and /rollover are brief poses while
+// standing still. Never on the map's W; never written in the story.
 import {bool, obj, str} from './json.ts';
+import {EmotionWords, Emotions, readEmotion, type Emotion} from './poses.ts';
 import type {GameState} from './state.ts';
 
 export interface SlashCommand {
@@ -26,6 +31,24 @@ const notFighting = (s: GameState) => !s.battle;
 const lying = (s: GameState) => str(self(s), 'posture', 'standing') !== 'standing';
 const storyteller = (s: GameState) => str(obj(self(s), 'storyteller'), 'state') === 'approved';
 const page = (name: string) => (s: GameState) => s.activate({rect: {left: 0, top: 0, right: 0, bottom: 0}, action: name, target: ''});
+const standingStill = (s: GameState) => notFighting(s) && str(self(s), 'posture', 'standing') === 'standing' && !s.entities.get(s.selfId)?.moving;
+
+const MoodHelp: Record<Emotion, string> = {
+    neutral: 'Your wolf at ease: no particular mood (clears the others)',
+    happy: 'Your wolf looks happy, to all who see it', sad: 'Your wolf looks sad, to all who see it',
+    angry: 'Your wolf looks angry, to all who see it', scared: 'Your wolf looks scared, to all who see it',
+    dominant: 'Your wolf stands dominant, to all who see it', threatening: 'Your wolf looks threatening, to all who see it',
+    hurt: 'Your wolf shows it is hurt (only when you choose)', tired: 'Your wolf looks tired (only when you choose)',
+    surprised: 'Your wolf looks surprised, to all who see it',
+};
+/** The moods (doc 87): run here, sent to the server, shown in the GUI. */
+const Moods: SlashCommand[] = Emotions.map(emotion => ({
+    name: emotion, help: MoodHelp[emotion], wheel: EmotionWords[emotion],
+    run: (s: GameState) => {
+        s.send({type: 'emotion', emotion});
+        if (readEmotion(self(s)) !== emotion) s.showToast(emotion === 'neutral' ? 'Your wolf is at ease.' : `Your wolf looks ${emotion}.`);
+    },
+}));
 
 export const Commands: SlashCommand[] = [
     {name: 'listen', help: 'Listen to what is around you', key: 'L', wheel: 'Listen', run: s => s.sendAction('listen')},
@@ -55,6 +78,11 @@ export const Commands: SlashCommand[] = [
         when: s => notFighting(s) && !!archive(s) && !str(archive(s), 'task'), run: s => s.send({type: 'archive', verb: 'ask', kind: 'copy'})},
     {name: 'perform', help: 'Sing, tell a tale or play: those resting here rest better (again to stop)', wheel: 'Perform',
         when: s => notFighting(s) && bool(self(s), 'commonRoom'), run: page('perform')},
+    ...Moods,
+    {name: 'playful', help: 'A play-bow, for a few seconds, standing still', wheel: 'Play-bow', when: standingStill,
+        run: s => s.send({type: 'gesture', gesture: 'playful'})},
+    {name: 'rollover', help: 'Roll over, for a few seconds, standing still', wheel: 'Roll over', when: standingStill,
+        run: s => s.send({type: 'gesture', gesture: 'roll'})},
     {name: 'pose', args: '<what you do>', help: 'Write what your wolf does', story: true},
     {name: 'me', args: '<how you are>', help: 'Set what others see you doing', story: true},
     {name: 'sigh', help: 'Sigh softly', story: true},
