@@ -17,8 +17,22 @@ into Client/src/assets/wolves/:
                          (layer 3 share is 255 - R - G)
   <sex>-<size>-ink.png   R = shadow alpha (multiply at 131/255), G = lineart alpha, B = lineart luma
 
+Poses and expressions (Docs/Design/87-poses-and-emotions.md): `--poses` packs every pose and expression of the six
+dolls in Data/Wolves/assets/<doll>/{poses,expressions}/ (see its README.md and manifest.json) for the status panel,
+cards and In Sight. Each is halved to a 512x512 canvas (POSE_CANVAS; the panel and cards never show more), cropped to
+its own wolf, and written as ONE opaque RGB lossless WebP holding idx, wt and ink stacked top to bottom:
+
+  Client/src/assets/wolves/poses/<sex>-<size>/<pose>.webp            the neutral pose
+  Client/src/assets/wolves/poses/<sex>-<size>/<pose>-<expression>.webp
+
+Unlike the standing dolls above, posed dolls keep the painter's place on the shared canvas (no recentring: every pose
+of every doll is painted at one scale on one ground line), and Client/src/ui/wolfPoses.generated.ts records each
+one's rectangle on that canvas so the client can frame them consistently and load each one only when it is shown.
+
 Usage:
   python3 tools/doll_prep.py                  generate all six dolls into Client/src/assets/wolves
+  python3 tools/doll_prep.py --poses          pack every pose and expression (Client/src/assets/wolves/poses)
+  python3 tools/doll_prep.py --poses --pose-sheet FILE   ...and render a check sheet of them in a few coats
   python3 tools/doll_prep.py --spots          also print FurSpotsAt coordinates for each doll
   python3 tools/doll_prep.py --sheet FILE     render a visual contact sheet of ready coats
 """
@@ -109,6 +123,20 @@ def pack_doll(layers: list[np.ndarray], bounds: tuple[int, int, int, int], frame
         out[dy:dy + ch, dx:dx + cw] = arr[y0:y1 + 1, x0:x1 + 1]
         return out
 
+    alphas = [place(layers[k])[..., 3].astype(np.float32) / 255.0 for k in range(46)]
+    shadow = place(layers[46])
+    line = place(layers[47])
+    line_l = line[..., 0] * 0.299 + line[..., 1] * 0.587 + line[..., 2] * 0.114
+    idx_rgb, wt_rgb, ink_rgb = pack_alphas(alphas, shadow[..., 3].astype(np.float32) / 255.0,
+                                           line[..., 3].astype(np.float32) / 255.0, line_l)
+    return idx_rgb, wt_rgb, ink_rgb, (dx - x0, dy - y0)
+
+
+def pack_alphas(alphas: list[np.ndarray], shadow_alpha: np.ndarray, line_alpha: np.ndarray,
+                line_luma: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The packing itself, from the 46 colour layers' alphas (0..1), the shadow's and the lineart's alphas (0..1) and
+    the lineart's luma (0..255), all of one size: (idx_rgb, wt_rgb, ink_rgb)."""
+    fh, fw = alphas[0].shape
     rem = np.ones((fh, fw), np.float32)
     gt_a = np.zeros((fh, fw), np.float32)
     w0 = np.zeros((fh, fw), np.float32)
@@ -120,8 +148,7 @@ def pack_doll(layers: list[np.ndarray], bounds: tuple[int, int, int, int], frame
 
     # Porter-Duff source-over from top (46) down to bottom (1)
     for k in range(45, -1, -1):
-        arr = place(layers[k])
-        a = arr[..., 3].astype(np.float32) / 255.0
+        a = alphas[k]
         w = a * rem
         rem *= (1.0 - a)
         gt_a += w
@@ -149,18 +176,16 @@ def pack_doll(layers: list[np.ndarray], bounds: tuple[int, int, int, int], frame
     i2 = np.where(q2 > 0, i2, 0).astype(np.uint8)
     base_a = np.round(gt_a * 255.0).clip(0, 255).astype(np.uint8)
 
-    shadow = place(layers[46])
-    line = place(layers[47])
     # Mask shadow strictly to inside the wolf silhouette
-    shadow_a = np.where(base_a > 0, shadow[..., 3], 0).astype(np.uint8)
-    line_a = line[..., 3].astype(np.uint8)
-    line_l = np.round(line[..., 0] * 0.299 + line[..., 1] * 0.587 + line[..., 2] * 0.114).clip(0, 255).astype(np.uint8)
+    shadow_a = np.where(base_a > 0, np.round(shadow_alpha * 255.0), 0).clip(0, 255).astype(np.uint8)
+    line_a = np.round(line_alpha * 255.0).clip(0, 255).astype(np.uint8)
+    line_l = np.round(line_luma).clip(0, 255).astype(np.uint8)
     line_l = np.where(line_a > 0, line_l, 0).astype(np.uint8)
 
     idx_rgb = np.dstack([i0, i1, i2])
     wt_rgb = np.dstack([q0, q1, base_a])
     ink_rgb = np.dstack([shadow_a, line_a, line_l])
-    return idx_rgb, wt_rgb, ink_rgb, (dx - x0, dy - y0)
+    return idx_rgb, wt_rgb, ink_rgb
 
 
 def compute_fur_spots(layers: list[np.ndarray], offset: tuple[int, int]) -> dict[str, list[int]]:
@@ -282,13 +307,181 @@ def write_sheet(packed: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]], pa
     sheet.convert('RGB').save(out_path)
 
 
+POSE_ASSETS = ROOT / 'Data/Wolves/assets'
+POSE_OUT = ASSETS / 'poses'
+POSE_TS = ROOT / 'Client/src/ui/wolfPoses.generated.ts'
+POSE_CANVAS = 512          # The painted 1024x1024 canvas, halved: enough for the panel, cards and In Sight.
+POSE_MARGIN = 2            # Pixels kept round each wolf's own rectangle.
+DOLL_KEYS = tuple(key for key, _ in DOLL_ARCHIVES)
+
+
+def load_layers(path: Path) -> list[np.ndarray]:
+    """All 48 RGBA layers of a pose or expression doll, checked as load_archive checks the standing ones."""
+    return load_archive(path)
+
+
+def shrink(values: np.ndarray, size: int) -> np.ndarray:
+    """A float32 plane shrunk to size x size by area averaging (Pillow's box filter)."""
+    return np.asarray(Image.fromarray(values.astype(np.float32), 'F').resize((size, size), Image.BOX), np.float32)
+
+
+def pack_pose(path: Path, size: int = POSE_CANVAS) -> tuple[np.ndarray, list[int]]:
+    """One posed doll packed at `size`: the idx, wt and ink planes cropped to the wolf and stacked into one opaque RGB
+    picture (idx on top, wt, ink), and its rectangle [x, y, w, h] on the shrunk canvas."""
+    layers = load_layers(path)
+    alphas = [shrink(arr[..., 3].astype(np.float32) / 255.0, size).clip(0.0, 1.0) for arr in layers[:46]]
+    shadow_a = shrink(layers[46][..., 3].astype(np.float32) / 255.0, size).clip(0.0, 1.0)
+    line = layers[47].astype(np.float32)
+    la_full = line[..., 3] / 255.0
+    luma_full = line[..., 0] * 0.299 + line[..., 1] * 0.587 + line[..., 2] * 0.114
+    line_a = shrink(la_full, size).clip(0.0, 1.0)
+    # The ink's luma averaged by its own coverage (premultiplied), so thin black lines stay black.
+    line_l = shrink(luma_full * la_full, size) / np.maximum(line_a, 1e-6)
+    line_l = np.where(line_a > 1e-6, line_l, 0.0)
+    idx_rgb, wt_rgb, ink_rgb = pack_alphas(alphas, shadow_a, line_a, line_l)
+    seen = (wt_rgb[..., 2] > 0) | (ink_rgb[..., 1] > 0)
+    ys, xs = np.nonzero(seen)
+    x0, y0 = max(0, int(xs.min()) - POSE_MARGIN), max(0, int(ys.min()) - POSE_MARGIN)
+    x1, y1 = min(size - 1, int(xs.max()) + POSE_MARGIN), min(size - 1, int(ys.max()) + POSE_MARGIN)
+    crop = lambda a: a[y0:y1 + 1, x0:x1 + 1]
+    stacked = np.concatenate([crop(idx_rgb), crop(wt_rgb), crop(ink_rgb)], axis=0)
+    return stacked, [x0, y0, x1 - x0 + 1, y1 - y0 + 1]
+
+
+def pose_jobs(assets: Path) -> list[tuple[str, str, str]]:
+    """(doll, pose, expression or '') for every posed doll the manifest lists."""
+    manifest = json.loads((assets / 'manifest.json').read_text(encoding='utf-8'))
+    jobs = []
+    for doll in DOLL_KEYS:
+        entry = manifest['dolls'][doll]
+        for pose in sorted(entry['poses']):
+            jobs.append((doll, pose, ''))
+        for pose, expressions in sorted(entry.get('expressions', {}).items()):
+            for expression in sorted(expressions):
+                jobs.append((doll, pose, expression))
+    return jobs
+
+
+def _pose_job(args: tuple[str, str, str, str, str]) -> tuple[str, str, str, list[int], int]:
+    assets, out, doll, pose, expression = args
+    src = Path(assets) / doll / ('poses' if not expression else f'expressions/{pose}') / f'{expression or pose}.zip'
+    stacked, rect = pack_pose(src)
+    target = Path(out) / doll / (f'{pose}-{expression}.webp' if expression else f'{pose}.webp')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # Lossless WebP: exact like PNG (checked below), a third smaller on this soft-edged art.
+    Image.fromarray(stacked).save(target, 'WEBP', lossless=True, quality=100, method=6)
+    if not np.array_equal(np.asarray(Image.open(target).convert('RGB')), stacked):
+        raise SystemExit(f'{target}: lossless WebP did not round-trip')
+    return doll, pose, expression, rect, target.stat().st_size
+
+
+def write_pose_manifest(results: list[tuple[str, str, str, list[int], int]], path: Path) -> None:
+    """The TypeScript list of what was packed: each posed doll's rectangle on the shrunk canvas."""
+    by_doll: dict[str, dict[str, list[int]]] = {}
+    for doll, pose, expression, rect, _ in results:
+        by_doll.setdefault(doll, {})[f'{pose}-{expression}' if expression else pose] = rect
+    lines = [
+        '// Generated by tools/doll_prep.py --poses (Docs/Design/87-poses-and-emotions.md). Do not edit.',
+        '// Each posed doll: its rectangle [x, y, w, h] on the shrunk painted canvas (PoseCanvas square), keyed',
+        '// "<pose>" (neutral) or "<pose>-<expression>". Its picture is assets/wolves/poses/<doll>/<key>.webp:',
+        '// idx, wt and ink (fur.ts, DollSource) stacked top to bottom, each h tall.',
+        f'export const PoseCanvas = {POSE_CANVAS};',
+        '',
+        'export const PosedDolls: Record<string, Record<string, readonly [number, number, number, number]>> = {',
+    ]
+    for doll in DOLL_KEYS:
+        lines.append(f"    '{doll}': {{")
+        for key in sorted(by_doll.get(doll, {})):
+            x, y, w, h = by_doll[doll][key]
+            lines.append(f"        '{key}': [{x}, {y}, {w}, {h}],")
+        lines.append('    },')
+    lines.append('};')
+    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def pack_all_poses(assets: Path, out: Path, workers: int) -> list[tuple[str, str, str, list[int], int]]:
+    from concurrent.futures import ProcessPoolExecutor
+    jobs = [(str(assets), str(out), *job) for job in pose_jobs(assets)]
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(_pose_job, jobs))
+    total = sum(r[4] for r in results)
+    print(f'Packed {len(results)} posed dolls into {out}: {total // 1024} KB ({total / (1024 * 1024):.2f} MB)')
+    for doll in DOLL_KEYS:
+        mine = [r for r in results if r[0] == doll]
+        print(f'  {doll:14s}: {len(mine)} pictures, {sum(r[4] for r in mine) // 1024} KB, largest {max(r[4] for r in mine) // 1024} KB')
+    return results
+
+
+def unstack(picture: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    h = picture.shape[0] // 3
+    return picture[:h], picture[h:2 * h], picture[2 * h:]
+
+
+def coat_lut(palette: dict, coat: dict) -> np.ndarray:
+    fur_hex = {c['id']: hex_rgb(c['hex']) for c in palette['fur']}
+    eye_hex = {c['id']: hex_rgb(c['hex']) for c in palette['eyes']}
+    lut = np.zeros((47, 3), np.float32)
+    shades = coat['coat']
+    claw_col = fur_hex[coat.get('claws', 'straw')]
+    overrides = coat.get('layers', {})
+    for idx, ldef in enumerate(palette['layers'], start=1):
+        lid = ldef['id']
+        if lid == 'eyes':
+            lut[idx] = eye_hex[coat['eyes']]
+        elif lid in overrides:
+            lut[idx] = fur_hex[overrides[lid]]
+        elif ldef['shade'] == 'claws':
+            lut[idx] = claw_col
+        else:
+            lut[idx] = fur_hex[shades[ldef['shade']]]
+    return lut
+
+
+def write_pose_sheet(out: Path, sheet: Path, picks: list[tuple[str, str]]) -> None:
+    """A check sheet: the given (doll, key) posed dolls, each in three ready coats, on paper."""
+    palette = json.loads(PALETTE.read_text(encoding='utf-8'))
+    coats = [palette['coats'][i] for i in (0, len(palette['coats']) // 2, len(palette['coats']) - 1)]
+    cell = 300
+    w, h = 24 + len(coats) * cell, 24 + len(picks) * (cell // 2 + 40)
+    page = Image.new('RGBA', (w + 220, h), (230, 220, 203, 255))
+    draw = ImageDraw.Draw(page)
+    for r, (doll, key) in enumerate(picks):
+        picture = np.asarray(Image.open(out / doll / f'{key}.webp').convert('RGB'))
+        y = 12 + r * (cell // 2 + 40)
+        draw.text((12, y + 20), f'{doll}\n{key}', fill=(40, 34, 28, 255))
+        for c, coat in enumerate(coats):
+            im = Image.fromarray(render_packed(*unstack(picture), coat_lut(palette, coat)))
+            im.thumbnail((cell - 12, cell // 2 + 30), Image.LANCZOS)
+            page.alpha_composite(im, (220 + c * cell, y))
+    sheet.parent.mkdir(parents=True, exist_ok=True)
+    page.convert('RGB').save(sheet)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('--sources', type=Path, default=DOLLS_DIR)
     p.add_argument('--out', type=Path, default=ASSETS)
     p.add_argument('--spots', action='store_true', help='print FurSpotsAt coordinates for each doll')
     p.add_argument('--sheet', type=Path, help='render a contact sheet of all ready coats here')
+    p.add_argument('--poses', action='store_true', help='pack every pose and expression (doc 87) instead')
+    p.add_argument('--pose-assets', type=Path, default=POSE_ASSETS)
+    p.add_argument('--pose-out', type=Path, default=POSE_OUT)
+    p.add_argument('--pose-manifest', type=Path, default=POSE_TS)
+    p.add_argument('--pose-sheet', type=Path, help='with --poses: render a check sheet of a few posed dolls here')
+    p.add_argument('--workers', type=int, default=8)
     args = p.parse_args()
+
+    if args.poses:
+        results = pack_all_poses(args.pose_assets, args.pose_out, args.workers)
+        write_pose_manifest(results, args.pose_manifest)
+        print(f'Manifest written to {args.pose_manifest}')
+        if args.pose_sheet:
+            picks = [('female-medium', 'standing'), ('female-medium', 'standing-angry'), ('male-large', 'sprinting-scared'),
+                     ('male-small', 'sitting-happy'), ('female-large', 'lying-angry_dominant'), ('male-medium', 'sleeping'),
+                     ('female-small', 'knocked_out'), ('male-large', 'stalking'), ('female-medium', 'playful'), ('male-medium', 'roll')]
+            write_pose_sheet(args.pose_out, args.pose_sheet, picks)
+            print(f'Pose sheet written to {args.pose_sheet}')
+        return 0
 
     raw: dict[str, list[np.ndarray]] = {}
     bounds: dict[str, tuple[int, int, int, int]] = {}

@@ -78,6 +78,8 @@ game keeps its glyph. Each look is painted once at the size it is shown and kept
 forgotten first), and each place draws again only when the look changes or a painting arrives (`Portraits.version`):
 with 34 wolves in sight the page's work per frame was 1.3 ms at the median and 2.3 ms at p99 (1.0 and 1.6 with 12).
 The code-drawn wolf (`ui/wolfArt.ts`) is gone; the Editor's NPC pages draw from `Data/Portraits` themselves.
+Since doc 87 (poses and emotions) the status panel, In Sight, the cards' profile and the dialogue window draw the
+wolf's posed doll instead: its pose and the emotion its player chose.
 
 **Left.** The map's W is a glyph. Open: one age and one species painted (species is words; a pup is painted as an
 adult); claws take the legs' fur; Atlas's roster gets the derived look only; the client has no screen to change a
