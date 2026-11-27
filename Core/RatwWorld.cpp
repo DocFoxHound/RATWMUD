@@ -2188,6 +2188,8 @@ World::PoseCheck World::placeByClient(const std::string& id, std::uint32_t seq, 
     a->clientMoved += moved;
     const double since = a->lastPoseAt < 0 ? .05 : std::max(.05, time_ - a->lastPoseAt);
     a->velocity = {(to.x - was.x) / since, (to.y - was.y) / since};
+    if (moved > 1e-6)
+        a->clientMovedAt = time_;
     a->lastPoseAt = time_;
     a->poseSeq = seq;
     a->poseStrikes = 0;

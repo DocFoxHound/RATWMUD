@@ -3,6 +3,7 @@
 #include "RatwCalendar.h"
 #include "RatwGifts.h"
 #include "RatwStep.h"
+#include "RatwPose.h"
 
 #include <algorithm>
 #include <initializer_list>
@@ -257,6 +258,8 @@ Value entity(const Entity& e, double time)
     o.add("shoulderHeightCm", shoulderHeightCm(e.appearance, e.age));
     o.add("color", e.speakingColor);
     o.add("posture", e.posture);
+    if (!e.emotion.empty())
+        o.add("emotion", e.emotion);                // (Doc 87: chosen by its player, seen by all; saved. None: neutral.)
     o.add("state", e.state);
     o.add("description", e.description);
     o.add("activity", e.activity);
@@ -566,6 +569,9 @@ Entity readEntity(const Value& o)
         e.appearance = readAppearance(o["appearance"]);
     e.speakingColor = int(std::clamp(number(o, "color"), 0.0, 31.0));
     e.posture = o.string("posture", "standing");
+    // Doc 87: an emotion it doesn't know (or "neutral") is neutral.
+    if (const auto emotion = o.string("emotion"); emotion != "neutral" && pose::validEmotion(emotion))
+        e.emotion = emotion;
     e.state = o.string("state");
     e.description = o.string("description");
     e.activity = o.string("activity");

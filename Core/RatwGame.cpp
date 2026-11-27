@@ -9,6 +9,7 @@
 #include "RatwLevels.h"
 #include "RatwItems.h"
 #include "RatwWild.h"
+#include "RatwPose.h"
 
 #include <algorithm>
 #include <chrono>
@@ -4174,6 +4175,7 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
     root.add("revision", revision_);
     stampFrame(c, root, view.cell.id);
     auto self = wire::entity(*world_.entity(id), view.time);
+    self.set("pose", poseOf(*world_.entity(id), view.time));   // (Doc 87.)
     if (const auto* portrait = portraitOf(id))
     {
         self.set("artwork", portrait->id);           // The owner sees their own at once, and how it stands.
@@ -4769,6 +4771,7 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
     for (const auto& e : view.entities)
     {
         auto j = wire::entity(e, view.time);
+        j.set("pose", poseOf(e, view.time));            // What it is doing, for the GUI's pictures (doc 87).
         if (e.id != id)
         {
             j.set("name", names::capitalised(called[e.id]));
@@ -6192,6 +6195,16 @@ void Game::command(Connection* c, const std::string& raw)
     else if (type == "pace")
     {
         result = wire::paceCommand(world_, id, j);
+        report = !result.ok;
+    }
+    else if (type == "emotion")
+    {
+        result = chooseEmotion(id, j.string("emotion"));
+        report = !result.ok;
+    }
+    else if (type == "gesture")
+    {
+        result = makeGesture(id, j.string("gesture"));
         report = !result.ok;
     }
     else if (type == "travel")

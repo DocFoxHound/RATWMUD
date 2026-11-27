@@ -291,6 +291,14 @@ struct Entity
     // A rise never translates the actor; retained movement resumes afterward.
     double postureRemaining = 0.0;
     std::string postureTarget;
+    // The emotion its player chose (Docs/Design/87-poses-and-emotions.md): "" is neutral, else one of pose::emotions().
+    // Shown in the GUI only, to everyone who sees the wolf; never changed by the game itself. Saved.
+    std::string emotion;
+    // A brief pose (doc 87: "playful", the play-bow, or "roll"), held while it stands still where it began, until
+    // `gestureUntil` (world seconds). Not saved.
+    std::string gesture;
+    double gestureUntil = 0.0;
+    Vec2 gestureAt;
     int speakingColor = 0;
     // `hurt` (at the top): how badly hurt (0..100): health is 100 − hurt. At 100 a character is Downed
     // (Docs/Design/33-combat.md): lying, with `downedLeft` seconds until a player gets up (doc 38), or an NPC dies,
@@ -385,6 +393,7 @@ struct Entity
     double clientMoved = 0;                       // Distance accepted since the last tick (for stamina).
     double poseBudget = 0, poseRefilled = -1;     // How far poses may still go, refilled at walking speed.
     double lastPoseAt = -1;                       // When the last pose was accepted.
+    double clientMovedAt = -1;                    // When the last accepted pose moved it (doc 87: its gait).
     int poseStrikes = 0;                          // Poses refused since the last one accepted.
     std::uint32_t poseSeq = 0;                    // The last pose accepted.
     std::uint32_t inputSeq = 0;                   // Held movement: the last input applied.

@@ -879,6 +879,12 @@ class Game
     // Doc 84 Phase 13, stage 4's review: whether a resident gives its name in the window now (willing, awake, and told the
     // player's name first): the one rule for the wheel's Introduce, the name choices, typed words and the name node.
     bool givesName(const std::string& npcId, const std::string& playerId) const;
+    // Doc 87: what a wolf is doing, as the GUI paints it (pose::of), with whether it lies asleep: a player lying in a
+    // bed, a resident at its sleep. Read only (snapshots are built in parallel).
+    std::string poseOf(const Entity& e, double time) const;
+    // Doc 87: {"type":"emotion","emotion":...} and {"type":"gesture","gesture":"playful"|"roll"}.
+    Result chooseEmotion(const std::string& id, const std::string& emotion);
+    Result makeGesture(const std::string& id, const std::string& gesture);
     bool learnName(const std::string& knower, const std::string& known, const std::string& name, const std::string& how);
     void noticeIntroduction(const std::string& author, const std::string& listener, const std::string& heard);
     void sendIntroductionReceipt(const std::string& author);

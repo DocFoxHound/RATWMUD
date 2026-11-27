@@ -6,6 +6,7 @@
 #include "RatwStanding.h"
 #include "RatwPractice.h"
 #include "RatwGame.h"
+#include "RatwPose.h"
 
 #include <cctype>
 #include <functional>
@@ -1338,5 +1339,58 @@ json::Value Game::sceneMoments(const std::string& viewer, const SocialSession& s
         for (const auto& n : notes->second.second)
             add("noticed", n);
     return out;
+}
+
+// ------------------------------------------------------------------ Poses and emotions (Docs/Design/87-poses-and-emotions.md)
+
+std::string Game::poseOf(const Entity& e, double time) const
+{
+    bool asleep = false;
+    if (e.posture == "lying")
+    {
+        if (e.npc)
+        {
+            const auto* life = world_.society().resident(e.id);
+            asleep = life && (life->task == "sleep" || life->task == "sleeping by the warm wall");
+        }
+        else
+            asleep = world_.inBed(e);
+    }
+    return pose::of(e, asleep, time);
+}
+
+Result Game::chooseEmotion(const std::string& id, const std::string& emotion)
+{
+    auto* e = world_.entity(id);
+    if (!e)
+        return {false, "", {}};
+    if (!pose::validEmotion(emotion))
+        return {false, "There's no such mood. Try /neutral, /happy, /sad, /angry, /scared, /dominant, /threatening, /hurt, /tired or /surprised.", {}};
+    const std::string kept = emotion == "neutral" ? std::string{} : emotion;
+    if (e->emotion != kept)
+    {
+        e->emotion = kept;
+        record(Character, id);                  // (Saved with the character.)
+    }
+    return {true, "", {}};
+}
+
+Result Game::makeGesture(const std::string& id, const std::string& gesture)
+{
+    auto* e = world_.entity(id);
+    if (!e)
+        return {false, "", {}};
+    if (!pose::validGesture(gesture))
+        return {false, "There's no such pose.", {}};
+    if (e->dead || e->downedLeft > 0)
+        return {false, "You can't do that now.", {}};
+    if (world_.inBattle(id))
+        return {false, "Not in a fight.", {}};
+    if (e->posture != "standing" || pose::moving(*e, world_.time()))
+        return {false, "Stand still first.", {}};
+    e->gesture = gesture;
+    e->gestureUntil = world_.time() + pose::GestureSeconds;
+    e->gestureAt = e->position;
+    return {true, "", {}};
 }
 } // namespace ratw::game
