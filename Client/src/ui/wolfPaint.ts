@@ -1,12 +1,12 @@
-// The wolf dolls on the page (Docs/Design/81-painted-wolves.md): six layered wolf dolls (female/male x small/medium/
-// large; packed by tools/doll_prep.py into three lossless RGB PNGs per doll: idx, wt, ink) plus the shared face
-// painting (face.png + face-map.png, kept until new faces are added). All six dolls share one ground-aligned frame
-// (1033x821), so drawn in boxes of one size they keep their exact painted relative scale.
+// The wolf dolls and face on the page (Docs/Design/81-painted-wolves.md): six layered wolf dolls (female/male x
+// small/medium/large) plus the shared layered face (Mouth_Closed), all packed by tools/doll_prep.py into three
+// lossless RGB PNGs per sheet (idx, wt, ink). All six body dolls share one ground-aligned frame (1033x821), so drawn
+// in boxes of one size they keep their exact painted relative scale.
 //
-// Rendering strategy: each doll's three packed PNGs are read once at native resolution; each wolf look is composited
+// Rendering strategy: each sheet's three packed PNGs are read once at native resolution; each wolf look is composited
 // cleanly at native resolution into a shared scratch canvas and downscaled with high-quality smoothing into a cached
 // display-sized canvas (LRU). This keeps lineart razor-sharp at every size and repaints live in ~2 ms.
-import {dollColours, eyeRgb, paintDoll, paintFur, zoneRamps, type Build, type DollKey, type DollSource, type Fur, type FurSource} from './fur.ts';
+import {dollColours, paintDoll, type Build, type DollKey, type DollSource, type Fur} from './fur.ts';
 
 /** A painting: the face, one of the six sex/size dolls, or a legacy bare build (maps to male-<build>). */
 export type Painting = 'face' | DollKey | Build;
@@ -14,10 +14,7 @@ export type Painting = 'face' | DollKey | Build;
 /** The paper a wolf is shown on when paper is requested. */
 export const WolfPaper = '#e6dccb';
 
-interface FaceSheet {
-    picture: HTMLImageElement;
-    map: HTMLImageElement;
-}
+type SheetKey = 'face' | DollKey;
 
 interface DollSheet {
     idx: HTMLImageElement;
@@ -25,15 +22,14 @@ interface DollSheet {
     ink: HTMLImageElement;
 }
 
-function normalizeDoll(painting: DollKey | Build): DollKey {
+function normalizeSheet(painting: Painting): SheetKey {
+    if (painting === 'face') return 'face';
     return painting.includes('-') ? painting as DollKey : `male-${painting}` as DollKey;
 }
 
 export class PaintedWolves {
-    private faceSheet: FaceSheet | null = null;
-    private dollSheets = new Map<DollKey, DollSheet>();
-    private faceSources = new Map<string, FurSource>();
-    private dollSources = new Map<DollKey, DollSource>();
+    private sheets = new Map<SheetKey, DollSheet>();
+    private sources = new Map<SheetKey, DollSource>();
     private made = new Map<string, HTMLCanvasElement>();
     private scratch: HTMLCanvasElement | null = null;
     private scratchImg: ImageData | null = null;
@@ -51,38 +47,23 @@ export class PaintedWolves {
         return i.complete && i.naturalWidth > 0;
     }
 
-    private getFaceSheet(): FaceSheet | null {
-        if (!this.faceSheet) {
-            if (typeof Image === 'undefined') return null;
-            this.faceSheet = {
-                picture: this.loadImg(new URL('../assets/wolves/face.png', import.meta.url).href),
-                map: this.loadImg(new URL('../assets/wolves/face-map.png', import.meta.url).href),
-            };
-        }
-        return this.ready(this.faceSheet.picture) && this.ready(this.faceSheet.map) ? this.faceSheet : null;
-    }
-
-    private getDollSheet(doll: DollKey): DollSheet | null {
-        let s = this.dollSheets.get(doll);
+    private getSheet(key: SheetKey): DollSheet | null {
+        let s = this.sheets.get(key);
         if (!s) {
             if (typeof Image === 'undefined') return null;
             s = {
-                idx: this.loadImg(new URL(`../assets/wolves/${doll}-idx.png`, import.meta.url).href),
-                wt: this.loadImg(new URL(`../assets/wolves/${doll}-wt.png`, import.meta.url).href),
-                ink: this.loadImg(new URL(`../assets/wolves/${doll}-ink.png`, import.meta.url).href),
+                idx: this.loadImg(new URL(`../assets/wolves/${key}-idx.png`, import.meta.url).href),
+                wt: this.loadImg(new URL(`../assets/wolves/${key}-wt.png`, import.meta.url).href),
+                ink: this.loadImg(new URL(`../assets/wolves/${key}-ink.png`, import.meta.url).href),
             };
-            this.dollSheets.set(doll, s);
+            this.sheets.set(key, s);
         }
         return this.ready(s.idx) && this.ready(s.wt) && this.ready(s.ink) ? s : null;
     }
 
     /** How wide a painting is for its height (0 until its assets have arrived). */
     aspect(painting: Painting): number {
-        if (painting === 'face') {
-            const s = this.getFaceSheet();
-            return s ? s.picture.naturalWidth / s.picture.naturalHeight : 0;
-        }
-        const s = this.getDollSheet(normalizeDoll(painting));
+        const s = this.getSheet(normalizeSheet(painting));
         return s ? s.idx.naturalWidth / s.idx.naturalHeight : 0;
     }
 
@@ -98,25 +79,10 @@ export class PaintedWolves {
         return c.getImageData(0, 0, width, height).data;
     }
 
-    private faceSource(width: number, height: number): FurSource | null {
-        const key = `face-${width}x${height}`;
-        const kept = this.faceSources.get(key);
+    private sheetSource(key: SheetKey): DollSource | null {
+        const kept = this.sources.get(key);
         if (kept) return kept;
-        const s = this.getFaceSheet();
-        if (!s) return null;
-        const picture = this.readImageData(s.picture, width, height, true);
-        const map = this.readImageData(s.map, width, height, false);
-        if (!picture || !map) return null;
-        forgetOldest(this.faceSources, 24);
-        const source = {width, height, picture, map};
-        this.faceSources.set(key, source);
-        return source;
-    }
-
-    private dollSource(doll: DollKey): DollSource | null {
-        const kept = this.dollSources.get(doll);
-        if (kept) return kept;
-        const s = this.getDollSheet(doll);
+        const s = this.getSheet(key);
         if (!s) return null;
         const w = s.idx.naturalWidth, h = s.idx.naturalHeight;
         const idx = this.readImageData(s.idx, w, h, false);
@@ -124,7 +90,7 @@ export class PaintedWolves {
         const ink = this.readImageData(s.ink, w, h, false);
         if (!idx || !wt || !ink) return null;
         const source: DollSource = {width: w, height: h, idx, wt, ink};
-        this.dollSources.set(doll, source);
+        this.sources.set(key, source);
         return source;
     }
 
@@ -134,7 +100,7 @@ export class PaintedWolves {
         if (!aspect || typeof document === 'undefined') return null;
         const width = Math.max(1, Math.round(Math.min(boxWidth, boxHeight * aspect)));
         const height = Math.max(1, Math.round(width / aspect));
-        const norm = painting === 'face' ? 'face' : normalizeDoll(painting);
+        const norm = normalizeSheet(painting);
         const key = `${norm}-${width}x${height}-${JSON.stringify([fur.coat, fur.eyes, fur.claws ?? null, fur.zones ?? null, fur.layers ?? null])}`;
         const kept = this.made.get(key);
         if (kept) {
@@ -148,29 +114,21 @@ export class PaintedWolves {
         const c = canvas.getContext('2d');
         if (!c) return null;
 
-        if (norm === 'face') {
-            const source = this.faceSource(width, height);
-            if (!source) return null;
-            const image = c.createImageData(width, height);
-            paintFur(source, zoneRamps(fur), eyeRgb(fur.eyes), image.data);
-            c.putImageData(image, 0, 0);
-        } else {
-            const source = this.dollSource(norm);
-            if (!source) return null;
-            if (!this.scratch || this.scratch.width !== source.width || this.scratch.height !== source.height) {
-                this.scratch = document.createElement('canvas');
-                this.scratch.width = source.width;
-                this.scratch.height = source.height;
-                this.scratchImg = this.scratch.getContext('2d')!.createImageData(source.width, source.height);
-            }
-            const sc = this.scratch.getContext('2d');
-            if (!sc || !this.scratchImg) return null;
-            paintDoll(source, dollColours(fur), this.scratchImg.data);
-            sc.putImageData(this.scratchImg, 0, 0);
-            c.imageSmoothingEnabled = true;
-            c.imageSmoothingQuality = 'high';
-            c.drawImage(this.scratch, 0, 0, width, height);
+        const source = this.sheetSource(norm);
+        if (!source) return null;
+        if (!this.scratch || this.scratch.width !== source.width || this.scratch.height !== source.height) {
+            this.scratch = document.createElement('canvas');
+            this.scratch.width = source.width;
+            this.scratch.height = source.height;
+            this.scratchImg = this.scratch.getContext('2d')!.createImageData(source.width, source.height);
         }
+        const sc = this.scratch.getContext('2d');
+        if (!sc || !this.scratchImg) return null;
+        paintDoll(source, dollColours(fur), this.scratchImg.data);
+        sc.putImageData(this.scratchImg, 0, 0);
+        c.imageSmoothingEnabled = true;
+        c.imageSmoothingQuality = 'high';
+        c.drawImage(this.scratch, 0, 0, width, height);
 
         forgetOldest(this.made, 256);
         this.made.set(key, canvas);
