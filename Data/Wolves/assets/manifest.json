@@ -513,7 +513,9 @@
       },
       "markings": {},
       "wearables": {},
-      "faces": []
+      "faces": [
+        "mouth_closed.zip"
+      ]
     },
     "female-large": {
       "poses": [
