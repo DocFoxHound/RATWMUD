@@ -173,7 +173,7 @@ test('an older wolf or NPC derives a 5-shade layered look and sex/size doll dete
     assert.deepEqual(coatOf(furRgb('charcoal')).map(isFurColour), [true, true, true]);
 });
 
-test('the doll assets: six sex/size dolls in one shared ground-aligned frame, plus the face painting', () => {
+test('the doll assets: six sex/size dolls in one shared ground-aligned frame, plus the layered face', () => {
     const size = (name: string) => {
         const bytes = readFileSync(new URL(`../assets/wolves/${name}.png`, import.meta.url));
         assert.equal(bytes.toString('latin1', 1, 4), 'PNG', name);
@@ -186,7 +186,8 @@ test('the doll assets: six sex/size dolls in one shared ground-aligned frame, pl
         assert.deepEqual(size(`${doll}-wt`), frame, `${doll}-wt matches shared frame`);
         assert.deepEqual(size(`${doll}-ink`), frame, `${doll}-ink matches shared frame`);
     }
-    const face = size('face');
-    assert.deepEqual(size('face-map'), face);
+    const face = size('face-idx');
+    assert.deepEqual(size('face-wt'), face, 'face-wt matches face-idx');
+    assert.deepEqual(size('face-ink'), face, 'face-ink matches face-idx');
     assert.ok(face[1] > face[0], 'the face is taller than wide');
 });

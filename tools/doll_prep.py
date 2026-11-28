@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Prepare the layered wolf dolls (Data/Wolves/sources/dolls/*.zip) for the client and editor.
+"""Prepare the layered wolf dolls (Data/Wolves/sources/dolls/*.zip) and shared face
+(Data/Wolves/assets/faces/mouth_closed.zip) for the client and editor.
 
 Each doll archive contains 48 numbered 1024x1024 RGBA layers stacked 1 (bottom) through 48 (top):
   01      eyes
@@ -7,18 +8,24 @@ Each doll archive contains 48 numbered 1024x1024 RGBA layers stacked 1 (bottom) 
   47      shadow (neutral grey multiply shading)
   48      lineart (black ink plus white catchlights)
 
-All six dolls (female/male x small/medium/large) are cropped to one shared ground-aligned frame so
-every size keeps its painted relative scale and paws sit on the same ground line. For each doll,
-this writes three fully opaque RGB PNGs (so canvas premultiplied-alpha never alters data channels)
-into Client/src/assets/wolves/:
+Shared face archives contain numbered 1024x1024 RGBA layers whose suffixes map to the same 1..46
+DollLayers indices (head/ear/eye fur), plus fixed grayscale features (NOSE, EYE_WHITES, LINEART)
+and SHADOW. Fixed features are folded into the ink channel using exact Porter-Duff top-to-bottom
+weights so paintDoll renders the face identically to the artist's stack with zero shader changes.
 
-  <sex>-<size>-idx.png   R, G, B = top 3 contributing layer indices (1..46; 0 = empty)
-  <sex>-<size>-wt.png    R = layer 1 share (0..255), G = layer 2 share (0..255), B = base alpha
-                         (layer 3 share is 255 - R - G)
-  <sex>-<size>-ink.png   R = shadow alpha (multiply at 131/255), G = lineart alpha, B = lineart luma
+All six dolls (female/male x small/medium/large) are cropped to one shared ground-aligned frame so
+every size keeps its painted relative scale and paws sit on the same ground line. For each doll and
+the face, this writes three fully opaque RGB PNGs (so canvas premultiplied-alpha never alters data
+channels) into Client/src/assets/wolves/:
+
+  <key>-idx.png   R, G, B = top 3 contributing layer indices (1..46; 0 = empty)
+  <key>-wt.png    R = layer 1 share (0..255), G = layer 2 share (0..255), B = base alpha
+                  (layer 3 share is 255 - R - G)
+  <key>-ink.png   R = shadow alpha (multiply at 131/255), G = fixed/lineart alpha, B = fixed/lineart luma
 
 Usage:
-  python3 tools/doll_prep.py                  generate all six dolls into Client/src/assets/wolves
+  python3 tools/doll_prep.py                  generate all six dolls and the shared face
+  python3 tools/doll_prep.py --face-only      generate only face-{idx,wt,ink}.png
   python3 tools/doll_prep.py --spots          also print FurSpotsAt coordinates for each doll
   python3 tools/doll_prep.py --sheet FILE     render a visual contact sheet of ready coats
 """
@@ -31,11 +38,16 @@ import sys
 import zipfile
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:
+    np = None  # type: ignore[assignment]
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 DOLLS_DIR = ROOT / 'Data/Wolves/sources/dolls'
+FACES_DIR = ROOT / 'Data/Wolves/assets/faces'
+DEFAULT_FACE = FACES_DIR / 'mouth_closed.zip'
 PALETTE = ROOT / 'Data/Wolves/palette.json'
 ASSETS = ROOT / 'Client/src/assets/wolves'
 MARGIN = 6
@@ -282,13 +294,208 @@ def write_sheet(packed: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]], pa
     sheet.convert('RGB').save(out_path)
 
 
+FIXED_FACE_SUFFIXES = ('EYE_WHITES', 'NOSE', 'TEETH')
+_FUR_SUFFIX_MAP = {suf: idx + 1 for idx, suf in enumerate(EXPECTED_SUFFIXES)}
+_ALL_FACE_SUFFIXES = sorted(
+    [(suf, 'fur', idx) for suf, idx in _FUR_SUFFIX_MAP.items()]
+    + [(suf, 'fixed', 0) for suf in FIXED_FACE_SUFFIXES]
+    + [('LINEART', 'lineart', 0), ('SHADOW', 'shadow', 0)],
+    key=lambda item: -len(item[0]),
+)
+
+
+def _classify_face_layer(filename: str) -> tuple[str, int, str]:
+    """Classify a face archive PNG by its trailing suffix -> (kind, layer_idx, suffix)."""
+    stem = Path(filename).stem.upper()
+    for suf, kind, idx in _ALL_FACE_SUFFIXES:
+        if stem == suf or stem.endswith('_' + suf):
+            return kind, idx, suf
+    raise SystemExit(f'Unrecognized face layer suffix in {filename}')
+
+
+def pack_face_archive(path: Path) -> tuple[Image.Image, Image.Image, Image.Image, tuple[int, int]]:
+    """Pack a layered face .zip archive into (idx_im, wt_im, ink_im, (fw, fh)) opaque RGB PNGs.
+
+    Works with pure Pillow (no numpy required) so face packing runs anywhere Python + Pillow exist.
+    Uses exact Porter-Duff top-to-bottom weights so fixed grayscale features (NOSE, EYE_WHITES,
+    LINEART) and fur/eye layers composite identically to the artist's stack through paintDoll().
+    """
+    with zipfile.ZipFile(path) as z:
+        names = sorted(n for n in z.namelist() if n.lower().endswith('.png') and not Path(n).name.startswith('.'))
+        if not names:
+            raise SystemExit(f'{path}: no PNG layers found')
+        layers: list[tuple[str, int, Image.Image]] = []
+        for n in names:
+            kind, idx, _ = _classify_face_layer(n)
+            layers.append((kind, idx, Image.open(io.BytesIO(z.read(n))).convert('RGBA')))
+
+    # Tight silhouette bounding box across all layers (ignoring alpha <= 12 specks)
+    sw, sh = layers[0][2].size
+    x0, y0, x1, y1 = sw, sh, -1, -1
+    for _, _, im in layers:
+        a_band = im.getchannel('A').point(lambda v: 255 if v > 12 else 0)
+        bb = a_band.getbbox()
+        if bb:
+            x0 = min(x0, bb[0])
+            y0 = min(y0, bb[1])
+            x1 = max(x1, bb[2] - 1)
+            y1 = max(y1, bb[3] - 1)
+    if x1 < x0 or y1 < y0:
+        raise SystemExit(f'{path}: all layers are empty')
+
+    cw, ch = x1 - x0 + 1, y1 - y0 + 1
+    fw, fh = cw + 2 * MARGIN, ch + 2 * MARGIN
+    n_px = fw * fh
+    crop_box = (x0, y0, x1 + 1, y1 + 1)
+
+    shadow_im: Image.Image | None = None
+    lineart_ims: list[Image.Image] = []
+    stack: list[tuple[str, int, Image.Image]] = []
+    for kind, idx, im in layers:
+        cropped = im.crop(crop_box)
+        if kind == 'shadow':
+            shadow_im = cropped
+        elif kind == 'lineart':
+            lineart_ims.append(cropped)
+        else:
+            stack.append((kind, idx, cropped))
+
+    shadow_a = bytearray(n_px)
+    if shadow_im is not None:
+        sb = shadow_im.getchannel('A').tobytes()
+        for y in range(ch):
+            src_off = y * cw
+            dst_off = (y + MARGIN) * fw + MARGIN
+            shadow_a[dst_off:dst_off + cw] = sb[src_off:src_off + cw]
+
+    rem = [1.0] * n_px
+    w_fur = [0.0] * n_px
+    w_fixed = [0.0] * n_px
+    fixed_luma_num = [0.0] * n_px
+    w0 = [0.0] * n_px
+    w1 = [0.0] * n_px
+    w2 = [0.0] * n_px
+    i0 = bytearray(n_px)
+    i1 = bytearray(n_px)
+    i2 = bytearray(n_px)
+
+    # Walk top-to-bottom: LINEART first, then layers in reverse archive order
+    ordered: list[tuple[str, int, Image.Image]] = [('lineart', 0, im) for im in reversed(lineart_ims)] + list(reversed(stack))
+    shadow_scale = (1.0 - SHADOW_LUMA) / 255.0
+
+    for kind, lidx, cropped in ordered:
+        bb = cropped.getbbox()
+        if not bb:
+            continue
+        bx0, by0, bx1, by1 = bb
+        raw = cropped.tobytes()
+        for y in range(by0, by1):
+            row_src = y * cw
+            row_dst = (y + MARGIN) * fw + MARGIN
+            for x in range(bx0, bx1):
+                soff = (row_src + x) * 4
+                a_byte = raw[soff + 3]
+                if not a_byte:
+                    continue
+                p = row_dst + x
+                r_rem = rem[p]
+                if r_rem <= 1e-6:
+                    continue
+                a = a_byte / 255.0
+                w = a * r_rem
+                rem[p] = r_rem * (1.0 - a)
+                if kind == 'fur':
+                    w_fur[p] += w
+                    if w > w0[p]:
+                        w2[p], i2[p] = w1[p], i1[p]
+                        w1[p], i1[p] = w0[p], i0[p]
+                        w0[p], i0[p] = w, lidx
+                    elif w > w1[p]:
+                        w2[p], i2[p] = w1[p], i1[p]
+                        w1[p], i1[p] = w, lidx
+                    elif w > w2[p]:
+                        w2[p], i2[p] = w, lidx
+                else:
+                    luma = raw[soff] * 0.299 + raw[soff + 1] * 0.587 + raw[soff + 2] * 0.114
+                    if kind == 'fixed':
+                        sa = shadow_a[p]
+                        if sa:
+                            luma *= (1.0 - sa * shadow_scale)
+                    w_fixed[p] += w
+                    fixed_luma_num[p] += w * luma
+
+    idx_bytes = bytearray(n_px * 3)
+    wt_bytes = bytearray(n_px * 3)
+    ink_bytes = bytearray(n_px * 3)
+    for p in range(n_px):
+        wf = w_fur[p]
+        wx = w_fixed[p]
+        if wf <= 1e-6 and wx <= 1e-6:
+            continue
+        o = p * 3
+        la = min(255, max(0, round(wx * 255.0)))
+        ll = min(255, max(0, round(fixed_luma_num[p] / wx))) if la > 0 and wx > 1e-6 else 0
+        la_q = la / 255.0
+        if wf > 1e-6 and (1.0 - la_q) > 1e-6:
+            ba = min(255, max(0, round(min(1.0, wf / (1.0 - la_q)) * 255.0)))
+        else:
+            ba = 0
+
+        if ba > 0:
+            wsum = w0[p] + w1[p] + w2[p]
+            if wsum > 1e-6:
+                q0 = min(255, max(0, round(w0[p] / wsum * 255.0)))
+                q1 = min(255, max(0, round(w1[p] / wsum * 255.0)))
+                if q0 + q1 > 255:
+                    q1 = 255 - q0
+                q2 = 255 - q0 - q1
+                idx_bytes[o] = i0[p]
+                idx_bytes[o + 1] = i1[p] if q1 > 0 else 0
+                idx_bytes[o + 2] = i2[p] if q2 > 0 else 0
+                wt_bytes[o] = q0
+                wt_bytes[o + 1] = q1
+                wt_bytes[o + 2] = ba
+                ink_bytes[o] = shadow_a[p]
+        ink_bytes[o + 1] = la
+        ink_bytes[o + 2] = ll
+
+    return (
+        Image.frombytes('RGB', (fw, fh), bytes(idx_bytes)),
+        Image.frombytes('RGB', (fw, fh), bytes(wt_bytes)),
+        Image.frombytes('RGB', (fw, fh), bytes(ink_bytes)),
+        (fw, fh),
+    )
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('--sources', type=Path, default=DOLLS_DIR)
+    p.add_argument('--face', type=Path, default=DEFAULT_FACE, help='shared face .zip archive')
+    p.add_argument('--face-only', action='store_true', help='pack only face-{idx,wt,ink}.png')
     p.add_argument('--out', type=Path, default=ASSETS)
     p.add_argument('--spots', action='store_true', help='print FurSpotsAt coordinates for each doll')
     p.add_argument('--sheet', type=Path, help='render a contact sheet of all ready coats here')
     args = p.parse_args()
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    if args.face.exists():
+        f_idx, f_wt, f_ink, (fw, fh) = pack_face_archive(args.face)
+        p_idx = args.out / 'face-idx.png'
+        p_wt = args.out / 'face-wt.png'
+        p_ink = args.out / 'face-ink.png'
+        f_idx.save(p_idx, optimize=True)
+        f_wt.save(p_wt, optimize=True)
+        f_ink.save(p_ink, optimize=True)
+        fsz = p_idx.stat().st_size + p_wt.stat().st_size + p_ink.stat().st_size
+        print(f'  {"face":14s}: {fw}x{fh} from {args.face.name} ({fsz // 1024} KB)')
+    elif args.face_only:
+        raise SystemExit(f'Missing face archive: {args.face}')
+
+    if args.face_only:
+        return 0
+
+    if np is None:
+        raise SystemExit('numpy is required to pack the full-body dolls (use --face-only without numpy)')
 
     raw: dict[str, list[np.ndarray]] = {}
     bounds: dict[str, tuple[int, int, int, int]] = {}
@@ -304,7 +511,6 @@ def main() -> int:
     frame = (max_h + 2 * MARGIN, max_w + 2 * MARGIN)
     print(f'Shared ground-aligned frame: {frame[1]}x{frame[0]}')
 
-    args.out.mkdir(parents=True, exist_ok=True)
     packed: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
     spots: dict[str, dict[str, list[int]]] = {}
     total = 0

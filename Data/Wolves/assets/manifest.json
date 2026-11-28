@@ -1532,5 +1532,7 @@
       "faces": []
     }
   },
-  "sharedFaces": []
+  "sharedFaces": [
+    "mouth_closed.zip"
+  ]
 }
