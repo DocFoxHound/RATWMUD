@@ -267,7 +267,8 @@
         "missing_ear_left.zip",
         "missing_ear_right.zip",
         "mouth_closed.zip"
-      ]
+      ],
+      "faceExpressions": []
     },
     "female-medium": {
       "poses": [
@@ -529,7 +530,8 @@
         "missing_ear_left.zip",
         "missing_ear_right.zip",
         "mouth_closed.zip"
-      ]
+      ],
+      "faceExpressions": []
     },
     "female-large": {
       "poses": [
@@ -791,7 +793,8 @@
         "missing_ear_left.zip",
         "missing_ear_right.zip",
         "mouth_closed.zip"
-      ]
+      ],
+      "faceExpressions": []
     },
     "male-small": {
       "poses": [
@@ -1053,7 +1056,8 @@
         "missing_ear_left.zip",
         "missing_ear_right.zip",
         "mouth_closed.zip"
-      ]
+      ],
+      "faceExpressions": []
     },
     "male-medium": {
       "poses": [
@@ -1315,6 +1319,28 @@
         "missing_ear_left.zip",
         "missing_ear_right.zip",
         "mouth_closed.zip"
+      ],
+      "faceExpressions": [
+        "alert",
+        "amused",
+        "anger",
+        "anxious",
+        "betrayed",
+        "concern",
+        "cruel",
+        "dejected",
+        "desperation",
+        "disgust",
+        "doubt",
+        "fear",
+        "happy",
+        "indignant",
+        "pain",
+        "sad",
+        "satisfied",
+        "scared",
+        "stern",
+        "surprise"
       ]
     },
     "male-large": {
@@ -1577,7 +1603,8 @@
         "missing_ear_left.zip",
         "missing_ear_right.zip",
         "mouth_closed.zip"
-      ]
+      ],
+      "faceExpressions": []
     }
   },
   "sharedFaces": [

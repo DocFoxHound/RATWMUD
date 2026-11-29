@@ -49,7 +49,9 @@ def scan_doll(doll_dir: Path) -> dict:
             items = sorted(p.stem for p in pose_dir.glob('*.png'))
             if items:
                 wearables[pose_dir.name] = items
-    faces = sorted(p.name for p in (doll_dir / 'faces').glob('*') if p.name != '.gitkeep') if (doll_dir / 'faces').exists() else []
+    faces = sorted(p.name for p in (doll_dir / 'faces').glob('*.zip')) if (doll_dir / 'faces').exists() else []
+    face_expr_dir = doll_dir / 'faces' / 'expressions'
+    face_expressions = sorted(p.stem for p in face_expr_dir.glob('*.zip')) if face_expr_dir.exists() else []
     return {
         'poses': poses,
         'expressions': expressions,
@@ -58,6 +60,7 @@ def scan_doll(doll_dir: Path) -> dict:
         'markings': markings,
         'wearables': wearables,
         'faces': faces,
+        'faceExpressions': face_expressions,
     }
 
 
