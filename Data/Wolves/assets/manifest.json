@@ -260,6 +260,12 @@
       "markings": {},
       "wearables": {},
       "faces": [
+        "blind_eye_both.zip",
+        "blind_eye_left.zip",
+        "blind_eye_right.zip",
+        "clipped_ear_both.zip",
+        "missing_ear_left.zip",
+        "missing_ear_right.zip",
         "mouth_closed.zip"
       ]
     },
@@ -516,6 +522,12 @@
       "markings": {},
       "wearables": {},
       "faces": [
+        "blind_eye_both.zip",
+        "blind_eye_left.zip",
+        "blind_eye_right.zip",
+        "clipped_ear_both.zip",
+        "missing_ear_left.zip",
+        "missing_ear_right.zip",
         "mouth_closed.zip"
       ]
     },
@@ -772,6 +784,12 @@
       "markings": {},
       "wearables": {},
       "faces": [
+        "blind_eye_both.zip",
+        "blind_eye_left.zip",
+        "blind_eye_right.zip",
+        "clipped_ear_both.zip",
+        "missing_ear_left.zip",
+        "missing_ear_right.zip",
         "mouth_closed.zip"
       ]
     },
@@ -1028,6 +1046,12 @@
       "markings": {},
       "wearables": {},
       "faces": [
+        "blind_eye_both.zip",
+        "blind_eye_left.zip",
+        "blind_eye_right.zip",
+        "clipped_ear_both.zip",
+        "missing_ear_left.zip",
+        "missing_ear_right.zip",
         "mouth_closed.zip"
       ]
     },
@@ -1284,6 +1308,12 @@
       "markings": {},
       "wearables": {},
       "faces": [
+        "blind_eye_both.zip",
+        "blind_eye_left.zip",
+        "blind_eye_right.zip",
+        "clipped_ear_both.zip",
+        "missing_ear_left.zip",
+        "missing_ear_right.zip",
         "mouth_closed.zip"
       ]
     },
@@ -1540,6 +1570,12 @@
       "markings": {},
       "wearables": {},
       "faces": [
+        "blind_eye_both.zip",
+        "blind_eye_left.zip",
+        "blind_eye_right.zip",
+        "clipped_ear_both.zip",
+        "missing_ear_left.zip",
+        "missing_ear_right.zip",
         "mouth_closed.zip"
       ]
     }
