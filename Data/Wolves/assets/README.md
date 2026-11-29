@@ -59,9 +59,9 @@ Every standalone `.zip` under `poses/`, `expressions/`, and tail `anatomy/` cont
 
 All 6 flat base colours match `Female_Average.zip` (`#302921`, `#665747`, `#877360`, `#ab9178`, `#f2e3d4`, `#f2d97e`), and lower layers are filled solid beneath upper layers so standard `source-over` compositing produces zero translucent seams.
 
-## Shared Face Schema (`faces/*.zip`)
+## Face Schema (`<sex>-<size>/faces/*.zip`)
 
-Shared face archives under `Data/Wolves/assets/faces/` (starting with `mouth_closed.zip`, the default neutral face) contain numbered `1024×1024` RGBA PNGs packed by `tools/doll_prep.py --face-only` into `Client/src/assets/wolves/face-{idx,wt,ink}.png`:
+Per-doll face archives under `Data/Wolves/assets/<sex>-<size>/faces/` (starting with `mouth_closed.zip` for each of the six dolls, with `Data/Wolves/assets/faces/mouth_closed.zip` as fallback) contain numbered `1024×1024` RGBA PNGs packed by `tools/doll_prep.py --face-only` into `Client/src/assets/wolves/<sex>-<size>-face-{idx,wt,ink}.png`:
 
 - Fur and eye layers map by suffix onto the same `1..46` `DollLayers` indices (`EYES`, `CHIN_JAW`, `CHEEKS`, `CHEEKS_ACCENT`, `UPR_HEAD`, `CHEEKS_FRONT`, `MUZZLE`, `EYEBROW`, `LWR_EYE`, `UPR_EYE`, `HEAD_ACCENTS`, `INNR_EAR`, `LWR_EAR`, `UPR_EAR`), so every coat, eye colour, and per-layer override in the Character Editor applies identically to both body and face.
 - Fixed grayscale features (`NOSE`, `EYE_WHITES`, `LINEART`) are folded into the ink channel in exact Porter-Duff stack order, with `SHADOW` multiply-blended at `rgb(131,131,131)`.

@@ -44,6 +44,9 @@ export const AllDolls: readonly DollKey[] = [
     'female-small', 'female-medium', 'female-large',
     'male-small', 'male-medium', 'male-large',
 ];
+export type FaceKey = `${DollKey}-face`;
+export const AllFaces: readonly FaceKey[] = AllDolls.map(d => `${d}-face` as FaceKey);
+export const faceKey = (doll: DollKey): FaceKey => `${doll}-face`;
 
 export type Rgb = [number, number, number];
 
@@ -393,6 +396,11 @@ export function buildOf(a: OlderLook): Build {
 /** The exact doll key (`<sex>-<build>`) for an appearance. */
 export function dollOf(a: OlderLook): DollKey {
     return `${sexOf(a)}-${buildOf(a)}`;
+}
+
+/** The exact face key (`<sex>-<build>-face`) matching an appearance's body type. */
+export function faceOf(a: OlderLook): FaceKey {
+    return `${dollOf(a)}-face`;
 }
 
 /**

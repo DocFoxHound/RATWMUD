@@ -1,20 +1,20 @@
-// The wolf dolls and face on the page (Docs/Design/81-painted-wolves.md): six layered wolf dolls (female/male x
-// small/medium/large) plus the shared layered face (Mouth_Closed), all packed by tools/doll_prep.py into three
-// lossless RGB PNGs per sheet (idx, wt, ink). All six body dolls share one ground-aligned frame (1033x821), so drawn
-// in boxes of one size they keep their exact painted relative scale.
+// The wolf dolls and faces on the page (Docs/Design/81-painted-wolves.md): six layered wolf dolls and six matching
+// layered faces (female/male x small/medium/large), all packed by tools/doll_prep.py into three lossless RGB PNGs per
+// sheet (idx, wt, ink). All six body dolls share one ground-aligned frame (1033x821), so drawn in boxes of one size
+// they keep their exact painted relative scale.
 //
 // Rendering strategy: each sheet's three packed PNGs are read once at native resolution; each wolf look is composited
 // cleanly at native resolution into a shared scratch canvas and downscaled with high-quality smoothing into a cached
 // display-sized canvas (LRU). This keeps lineart razor-sharp at every size and repaints live in ~2 ms.
-import {dollColours, paintDoll, type Build, type DollKey, type DollSource, type Fur} from './fur.ts';
+import {dollColours, paintDoll, type Build, type DollKey, type DollSource, type FaceKey, type Fur} from './fur.ts';
 
-/** A painting: the face, one of the six sex/size dolls, or a legacy bare build (maps to male-<build>). */
-export type Painting = 'face' | DollKey | Build;
+/** A painting: one of the six sex/size faces (or bare 'face' -> 'male-medium-face'), one of the six sex/size dolls, or a legacy bare build (maps to male-<build>). */
+export type Painting = 'face' | FaceKey | DollKey | Build;
 
 /** The paper a wolf is shown on when paper is requested. */
 export const WolfPaper = '#e6dccb';
 
-type SheetKey = 'face' | DollKey;
+type SheetKey = FaceKey | DollKey;
 
 interface DollSheet {
     idx: HTMLImageElement;
@@ -22,8 +22,13 @@ interface DollSheet {
     ink: HTMLImageElement;
 }
 
+function isFacePainting(painting: Painting): boolean {
+    return painting === 'face' || painting.endsWith('-face');
+}
+
 function normalizeSheet(painting: Painting): SheetKey {
-    if (painting === 'face') return 'face';
+    if (painting === 'face') return 'male-medium-face';
+    if (painting.endsWith('-face')) return painting as FaceKey;
     return painting.includes('-') ? painting as DollKey : `male-${painting}` as DollKey;
 }
 
@@ -147,7 +152,7 @@ export class PaintedWolves {
     drawOnPaper(ctx: CanvasRenderingContext2D, painting: Painting, fur: Fur, x: number, y: number, w: number, h: number): boolean {
         if (!this.aspect(painting)) return false;
         const pad = Math.min(w, h) * 0.07;
-        paper(ctx, x, y, w, h, Math.min(w, h) * (painting === 'face' ? 0.14 : 0.06));
+        paper(ctx, x, y, w, h, Math.min(w, h) * (isFacePainting(painting) ? 0.14 : 0.06));
         return this.draw(ctx, painting, fur, x + pad, y + pad, w - 2 * pad, h - 2 * pad);
     }
 }

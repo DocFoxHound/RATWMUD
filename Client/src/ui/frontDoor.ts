@@ -12,7 +12,7 @@
 // there). A host's account also has the Host page (3.2). In central mode its commands go to the client (client.ts),
 // which answers with lobby events of the same shape.
 import {lifeStage, Portraits, readAppearance, shoulderHeightCm, drawPortrait} from './portrait.ts';
-import {baseLayerColour, buildOf, BuildNames, Builds, BuildStature, clawColour, coatShades, dollOf, DollLayerGroups, DollLayers, EyeColours, eyeName, FurColours, furHex, furName, furOf, layerName, olderLook, ReadyCoats, sexOf, ShadeNames,
+import {baseLayerColour, buildOf, BuildNames, Builds, BuildStature, clawColour, coatShades, dollOf, DollLayerGroups, DollLayers, EyeColours, eyeName, faceOf, FurColours, furHex, furName, furOf, layerName, olderLook, ReadyCoats, sexOf, ShadeNames,
     type Build, type DollKey, type Fur, type FurCoat5, type ReadyCoat, type Sex} from './fur.ts';
 import {artCache, sendPortrait, squarePixels} from './artwork.ts';
 import {ask, askText} from './dialog.ts';
@@ -810,7 +810,7 @@ export class FrontDoor {
                     const g = face.getContext('2d');
                     if (!g) return;
                     g.clearRect(0, 0, face.width, face.height);
-                    this.wolves.draw(g, 'face', furOf(look), 0, 0, face.width, face.height);
+                    this.wolves.draw(g, faceOf(look), furOf(look), 0, 0, face.width, face.height);
                 };
                 this.pagePainters.push(paint);
                 paint();
@@ -1169,7 +1169,7 @@ export class FrontDoor {
                     const g = face.getContext('2d');
                     if (!g) return;
                     g.clearRect(0, 0, face.width, face.height);
-                    this.wolves.draw(g, 'face', furOf(look), 0, 0, face.width, face.height);
+                    this.wolves.draw(g, faceOf(look), furOf(look), 0, 0, face.width, face.height);
                 };
                 this.pagePainters.push(paint);
                 paint();
@@ -2235,7 +2235,7 @@ export class FrontDoor {
         const face = this.faceCanvas, f = face?.getContext('2d');
         if (face && f) {
             f.clearRect(0, 0, face.width, face.height);
-            if (look) this.wolves.draw(f, 'face', furOf(look), 0, 0, face.width, face.height);
+            if (look) this.wolves.draw(f, faceOf(look), furOf(look), 0, 0, face.width, face.height);
         }
     }
 }

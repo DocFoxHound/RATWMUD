@@ -4,7 +4,7 @@
 // for a hunt's game (its glyph).
 import {isObject, type Json} from '../game/json.ts';
 import {artCache} from './artwork.ts';
-import {AllDolls, buildOf, dollOf, furOf, readFur, sexOf, type Build, type DollKey, type Fur, type Sex} from './fur.ts';
+import {AllDolls, AllFaces, buildOf, dollOf, faceKey, furOf, readFur, sexOf, type Build, type DollKey, type Fur, type Sex} from './fur.ts';
 import {PaintedWolves, WolfPaper, type Painting} from './wolfPaint.ts';
 
 export interface Appearance {
@@ -87,7 +87,7 @@ export function shoulderHeightCm(a: Appearance, age: number): number {
     return baseline * stature * maturity;
 }
 
-/** Which painting a portrait shows (doc 81): the face (one painting, every wolf's), or the profile of the wolf's sex & size. */
+/** Which painting a portrait shows (doc 81): the wolf's face (matching its sex & size), or its full-body profile. */
 export type PortraitView = 'face' | 'profile';
 
 export interface PortraitOptions {
@@ -99,8 +99,8 @@ export interface PortraitOptions {
 }
 
 /**
- * The wolves' portraits for one page (doc 81): the face and six layered dolls (wolfPaint.ts) asked for at once, so
- * they have arrived by the first portrait, and each look painted once at the size it is shown and kept.
+ * The wolves' portraits for one page (doc 81): the six layered faces and six layered dolls (wolfPaint.ts) asked for at
+ * once, so they have arrived by the first portrait, and each look painted once at the size it is shown and kept.
  */
 export class Portraits {
     readonly wolves = new PaintedWolves();
@@ -112,7 +112,7 @@ export class Portraits {
             ++this.version;
             for (const f of this.listeners) f();
         };
-        for (const painting of ['face', ...AllDolls] as const) this.wolves.aspect(painting);
+        for (const painting of [...AllFaces, ...AllDolls] as const) this.wolves.aspect(painting);
     }
 
     /** Called as each asset arrives; returns a function that stops it. */
@@ -146,7 +146,8 @@ export function drawPortrait(ctx: CanvasRenderingContext2D, portraits: Portraits
     }
     const look = paintedLook(appearanceJson);
     if (!look) return false;
-    const painting: Painting = options.view === 'face' ? 'face' : look.doll;
+    const isFace = options.view === 'face';
+    const painting: Painting = isFace ? faceKey(look.doll) : look.doll;
     const wolves = portraits.wolves;
     if (!wolves.aspect(painting)) return false;
     const short = Math.min(w, h), pad = short * (options.pad ?? 0.07);
@@ -154,7 +155,7 @@ export function drawPortrait(ctx: CanvasRenderingContext2D, portraits: Portraits
     if (options.paper === true) {
         ctx.fillStyle = WolfPaper;
         ctx.beginPath();
-        ctx.roundRect(x, y, w, h, options.radius ?? short * (painting === 'face' ? 0.14 : 0.06));
+        ctx.roundRect(x, y, w, h, options.radius ?? short * (isFace ? 0.14 : 0.06));
         ctx.fill();
     }
     if (options.flip) {

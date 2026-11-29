@@ -46,7 +46,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 DOLLS_DIR = ROOT / 'Data/Wolves/sources/dolls'
-FACES_DIR = ROOT / 'Data/Wolves/assets/faces'
+ASSETS_DIR = ROOT / 'Data/Wolves/assets'
+FACES_DIR = ASSETS_DIR / 'faces'
 DEFAULT_FACE = FACES_DIR / 'mouth_closed.zip'
 PALETTE = ROOT / 'Data/Wolves/palette.json'
 ASSETS = ROOT / 'Client/src/assets/wolves'
@@ -478,18 +479,27 @@ def main() -> int:
     args = p.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
-    if args.face.exists():
-        f_idx, f_wt, f_ink, (fw, fh) = pack_face_archive(args.face)
-        p_idx = args.out / 'face-idx.png'
-        p_wt = args.out / 'face-wt.png'
-        p_ink = args.out / 'face-ink.png'
+    face_total = 0
+    for key, _ in DOLL_ARCHIVES:
+        face_zip = ASSETS_DIR / key / 'faces' / 'mouth_closed.zip'
+        if not face_zip.exists():
+            face_zip = args.face
+        if not face_zip.exists():
+            if args.face_only:
+                raise SystemExit(f'Missing face archive for {key}: {face_zip}')
+            continue
+        f_idx, f_wt, f_ink, (fw, fh) = pack_face_archive(face_zip)
+        p_idx = args.out / f'{key}-face-idx.png'
+        p_wt = args.out / f'{key}-face-wt.png'
+        p_ink = args.out / f'{key}-face-ink.png'
         f_idx.save(p_idx, optimize=True)
         f_wt.save(p_wt, optimize=True)
         f_ink.save(p_ink, optimize=True)
         fsz = p_idx.stat().st_size + p_wt.stat().st_size + p_ink.stat().st_size
-        print(f'  {"face":14s}: {fw}x{fh} from {args.face.name} ({fsz // 1024} KB)')
-    elif args.face_only:
-        raise SystemExit(f'Missing face archive: {args.face}')
+        face_total += fsz
+        print(f'  {key + "-face":19s}: {fw}x{fh} from {face_zip.relative_to(ROOT)} ({fsz // 1024} KB)')
+    if face_total:
+        print(f'Total packed face assets: {face_total // 1024} KB ({face_total / (1024 * 1024):.2f} MB)')
 
     if args.face_only:
         return 0

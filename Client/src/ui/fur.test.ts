@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {AllDolls, buildOf, BuildNames, Builds, BuildStature, coatOf, coatShades, coatThree, dollColours, dollOf, DollLayers, EyeColours, FurColours,
+import {AllDolls, AllFaces, buildOf, BuildNames, Builds, BuildStature, coatOf, coatShades, coatThree, dollColours, dollOf, DollLayers, EyeColours, faceKey, faceOf, FurColours,
     furOf, furRamp, furRgb, FurZones, hexRgb, isEyeColour, isFurColour, isFurLayer, layerColour, nearestEye, nearestFur, olderLook, paintDoll,
     paintFur, RampStops, readFur, ReadyCoats, sexOf, ShadowLuma, zoneRamps, type DollSource, type Fur, type FurSource, type OlderLook, type Rgb} from './fur.ts';
 import {readAppearance} from './portrait.ts';
@@ -160,6 +160,13 @@ test('an older wolf or NPC derives a 5-shade layered look and sex/size doll dete
     assert.equal(sexOf({...older, sex: 'female'}), 'female');
     assert.equal(dollOf({...older, sex: 'female', stature: 'tall'}), 'female-large');
     assert.equal(dollOf({...older, sex: 'male', stature: 'short'}), 'male-small');
+    assert.equal(faceOf({...older, sex: 'female', stature: 'tall'}), 'female-large-face');
+    assert.equal(faceOf({...older, sex: 'female', stature: 'average'}), 'female-medium-face');
+    assert.equal(faceOf({...older, sex: 'female', stature: 'short'}), 'female-small-face');
+    assert.equal(faceOf({...older, sex: 'male', stature: 'tall'}), 'male-large-face');
+    assert.equal(faceOf({...older, sex: 'male', stature: 'average'}), 'male-medium-face');
+    assert.equal(faceOf({...older, sex: 'male', stature: 'short'}), 'male-small-face');
+    assert.equal(faceKey('female-small'), 'female-small-face');
     assert.deepEqual(['lean', 'heavy', 'average'].map(build => buildOf({...older, stature: 'short', build})), ['large', 'medium', 'small']);
     // olderLook summarizes layered look cleanly
     const chosen: Fur = {coat: ['black', 'charcoal', 'iron', 'pewter', 'silver'], eyes: 'gold', claws: 'ivory',
@@ -173,7 +180,7 @@ test('an older wolf or NPC derives a 5-shade layered look and sex/size doll dete
     assert.deepEqual(coatOf(furRgb('charcoal')).map(isFurColour), [true, true, true]);
 });
 
-test('the doll assets: six sex/size dolls in one shared ground-aligned frame, plus the layered face', () => {
+test('the doll assets: six sex/size dolls in one shared ground-aligned frame, plus six matching layered faces', () => {
     const size = (name: string) => {
         const bytes = readFileSync(new URL(`../assets/wolves/${name}.png`, import.meta.url));
         assert.equal(bytes.toString('latin1', 1, 4), 'PNG', name);
@@ -186,8 +193,11 @@ test('the doll assets: six sex/size dolls in one shared ground-aligned frame, pl
         assert.deepEqual(size(`${doll}-wt`), frame, `${doll}-wt matches shared frame`);
         assert.deepEqual(size(`${doll}-ink`), frame, `${doll}-ink matches shared frame`);
     }
-    const face = size('face-idx');
-    assert.deepEqual(size('face-wt'), face, 'face-wt matches face-idx');
-    assert.deepEqual(size('face-ink'), face, 'face-ink matches face-idx');
-    assert.ok(face[1] > face[0], 'the face is taller than wide');
+    assert.equal(AllFaces.length, 6);
+    for (const faceName of AllFaces) {
+        const face = size(`${faceName}-idx`);
+        assert.deepEqual(size(`${faceName}-wt`), face, `${faceName}-wt matches idx`);
+        assert.deepEqual(size(`${faceName}-ink`), face, `${faceName}-ink matches idx`);
+        assert.ok(face[1] > face[0], `${faceName} is taller than wide`);
+    }
 });
