@@ -259,7 +259,9 @@
       },
       "markings": {},
       "wearables": {},
-      "faces": []
+      "faces": [
+        "mouth_closed.zip"
+      ]
     },
     "female-medium": {
       "poses": [
@@ -769,7 +771,9 @@
       },
       "markings": {},
       "wearables": {},
-      "faces": []
+      "faces": [
+        "mouth_closed.zip"
+      ]
     },
     "male-small": {
       "poses": [
@@ -1023,7 +1027,9 @@
       },
       "markings": {},
       "wearables": {},
-      "faces": []
+      "faces": [
+        "mouth_closed.zip"
+      ]
     },
     "male-medium": {
       "poses": [
@@ -1277,7 +1283,9 @@
       },
       "markings": {},
       "wearables": {},
-      "faces": []
+      "faces": [
+        "mouth_closed.zip"
+      ]
     },
     "male-large": {
       "poses": [
@@ -1531,7 +1539,9 @@
       },
       "markings": {},
       "wearables": {},
-      "faces": []
+      "faces": [
+        "mouth_closed.zip"
+      ]
     }
   },
   "sharedFaces": [
