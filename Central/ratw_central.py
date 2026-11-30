@@ -88,6 +88,8 @@ HEARTBEAT_BODY = 512 * 1024         # (Up to 10,000 online wolf ids.)
 WOLF_PATH = re.compile(r'^/wolves/(wolf-[0-9a-f]{32})$')
 HOST_WORLD_PATH = re.compile(r'^/host/worlds/(world-[0-9a-f]{32})$')
 HOST_TOKEN_PATH = re.compile(r'^/host/worlds/(world-[0-9a-f]{32})/token$')
+READS = ('/rules', '/keys', '/worlds')  # GET: public reads, limited in a bucket of their own (GET /health in none)
+BODY_WAIT = 10                          # seconds a request's body may pause before it is refused (408)
 
 
 def routes(central: central_service.Central) -> dict:
@@ -125,8 +127,17 @@ def handler_class(central: central_service.Central, trust_proxy: bool = False, c
             pass        # (Passwords and tokens travel in bodies and headers; nothing of a request is logged.)
 
         def address(self) -> str:
+            """Where the request came from. Behind Caddy (--trust-proxy, and only from loopback): `X-Real-IP`, which
+            Caddy sets to the client it saw (through the old address's forward too: Docs/Central-server.md), else the
+            last `X-Forwarded-For` entry; otherwise the peer."""
             peer = self.client_address[0]
             if trust_proxy and ipaddress.ip_address(peer).is_loopback:
+                real = self.headers.get_all('X-Real-IP', [])
+                if len(real) == 1:
+                    try:
+                        return str(ipaddress.ip_address(real[0].strip()))
+                    except ValueError:
+                        pass
                 forwarded = [p.strip() for p in ','.join(self.headers.get_all('X-Forwarded-For', [])).split(',')]
                 if forwarded and forwarded[-1]:
                     try:
@@ -167,11 +178,20 @@ def handler_class(central: central_service.Central, trust_proxy: bool = False, c
                 return {}
             if self.headers.get('Content-Type', '').split(';')[0].strip().lower() != 'application/json':
                 raise central_service.Reply(415, 'Send JSON.', 'bad_request')
-            self.connection.settimeout(10)
-            raw = self.rfile.read(size)
+            self.connection.settimeout(BODY_WAIT)
+            try:
+                raw = self.rfile.read(size)
+            except TimeoutError:            # (socket.timeout: the body stopped coming. Pentest #9.)
+                raise central_service.Reply(408, 'The request did not arrive in time.', 'timeout') from None
+            if len(raw) != size:
+                raise central_service.Reply(400, 'The body was cut short.', 'bad_request')
             try:
                 value = json.loads(raw.decode('utf-8'))
-            except (UnicodeDecodeError, json.JSONDecodeError):
+                # A lone surrogate (JSON's "\ud800") is JSON but no text: refused here, before anything takes it to
+                # the identity checker or the database (pentest #12).
+                json.dumps(value, ensure_ascii=False).encode('utf-8')
+            except (ValueError, RecursionError):     # (Bad UTF-8 or JSON, an integer past Python's digit limit
+                # (pentest #7, #8), a lone surrogate (UnicodeEncodeError), or nesting too deep.)
                 raise central_service.Reply(400, 'The body is not JSON.', 'bad_request') from None
             if not isinstance(value, dict):
                 raise central_service.Reply(400, 'The body is not a JSON object.', 'bad_request')
@@ -186,14 +206,20 @@ def handler_class(central: central_service.Central, trust_proxy: bool = False, c
         def handle_call(self, method: str):
             try:
                 path = urlsplit(self.path).path
+                if method == 'GET' and path == '/health':
+                    # No limit (as cheap as a refusal) and no body read: a body sent along closes the connection.
+                    if self.headers.get('Transfer-Encoding') or self.headers.get('Content-Length', '0') != '0':
+                        self.close_connection = True
+                    self.send(200, {'ok': True, 'time': central.clock()})
+                    return
                 address = self.address()
-                wait = central.limiter.hit(('any', address), central.settings.limits.any_per_address)
+                limits = central.settings.limits
+                bucket = ('read', limits.reads_per_address) if method == 'GET' and path in READS else \
+                    ('any', limits.any_per_address)
+                wait = central.limiter.hit((bucket[0], address), bucket[1])
                 if wait:
                     raise central_service.Reply(429, 'Too many requests from here.', 'rate_limited', wait)
                 body = self.body(HEARTBEAT_BODY if path == '/worlds/heartbeat' else MAX_BODY)
-                if method == 'GET' and path == '/health':
-                    self.send(200, {'ok': True, 'time': central.clock()})
-                    return
                 match = WOLF_PATH.match(path)
                 hosted, token = HOST_WORLD_PATH.match(path), HOST_TOKEN_PATH.match(path)
                 if method == 'PATCH' and match:
