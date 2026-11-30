@@ -47,6 +47,8 @@ ACCESS_LIFETIME = 15 * 60
 REFRESH_LIFETIME = 30 * 86400       # "Remember me".
 SESSION_LIFETIME = 12 * 3600        # Otherwise.
 NAME_RESERVED = 30 * 86400          # A deleted account's names, held back.
+KNOWN_SIGN_IN = 30 * 86400          # An address an account signed in from is let past the account's failure ceiling
+                                    # this long (security fixes 2026-11-30, pentest #11).
 USERNAME = re.compile(r'^[a-z][a-z0-9_-]{2,31}$')
 WORLD_ID = re.compile(r'^world-[0-9a-f]{32}$')
 WOLF_ID = re.compile(r'^wolf-[0-9a-f]{32}$')
@@ -119,6 +121,23 @@ def invisible(c: str) -> bool:
     hyphens, direction marks), an enclosing mark, a variation selector or the grapheme joiner."""
     return unicodedata.category(c) in ('Cf', 'Me') or '\ufe00' <= c <= '\ufe0f' or \
         '\U000e0100' <= c <= '\U000e01ef' or c in '\u034f\u180b\u180c\u180d\u180f'
+
+
+def name_controls(name: str) -> bool:
+    """A control character (C0, DEL, C1): never in a name. (The identity checker refuses C0 and DEL in a new wolf's
+    name; central refuses the C1 ones too, and the name check refuses them all, pentest #5.)"""
+    return any(unicodedata.category(c) == 'Cc' for c in name)
+
+
+def remembered(body: dict) -> bool:
+    """`remember` is true, false or absent (null as absent); anything else is refused, so "false" is never a 30-day
+    session (pentest #15)."""
+    value = body.get('remember')
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise Reply(400, 'Remember me is true or false.', 'invalid')
+    return value
 
 
 def name_key(name: str) -> str:
@@ -313,12 +332,17 @@ def read_status(sock, deadline: float) -> bytes | str:
 
 @dataclass
 class Limits:
-    """(count, seconds) per key. Sign-ins and registrations per address; failed sign-ins per account; tickets per
-    account and per world; new wolves per account; and every call per address."""
+    """(count, seconds) per key. Sign-ins and registrations per address; failed sign-ins per account and address, and
+    a higher ceiling per account; tickets per account and per world; new wolves per account; every call per address,
+    the public reads (GET /rules, /keys, /worlds) in a bucket of their own and GET /health in none (security fixes
+    2026-11-30: reads can't use up what sign-ins, refreshes and heartbeats need)."""
     any_per_address: tuple = (300, 60)
+    reads_per_address: tuple = (600, 60)
     register_per_address: tuple = (5, 3600)
     login_per_address: tuple = (30, 600)
-    login_failures_per_account: tuple = (10, 900)
+    login_failures_per_address: tuple = (10, 900)   # per account and address (per /64 for IPv6): the lockout
+    login_failures_per_account: tuple = (100, 900)  # per account from everywhere (distributed guessing); an address
+                                                    # that signed in to the account in the last 30 days still may
     refresh_per_address: tuple = (60, 600)
     wolves_per_account: tuple = (10, 3600)
     changes_per_account: tuple = (60, 3600)
@@ -370,6 +394,12 @@ class RateLimiter:
             events.append(now)
             return 0.0
 
+    def clear(self, key):
+        """Forgets a key's events (a successful sign-in clears that address's failures)."""
+        with self._lock:
+            self._events.pop(key, None)
+            self._spans.pop(key, None)
+
     def sweep(self, longest: float = 86400):
         """Drops every key whose events have all left its window (or are older than `longest`)."""
         now = self.clock()
@@ -418,6 +448,8 @@ class Central:
         self.limiter = RateLimiter(clock)
         self._hashers = threading.BoundedSemaphore(self.settings.hash_threads)
         self._rules: dict | None = None
+        self._known: dict[tuple, float] = {}     # (username, address block) -> its last successful sign-in
+        self._known_lock = threading.Lock()
 
     # ---------------------------------------------------------------- Plumbing
 
@@ -434,6 +466,33 @@ class Central:
             return work()
         finally:
             self._hashers.release()
+
+    def _password_gate(self, username: str, address: str, error: str):
+        """Before a password is checked (sign-in, deleting the account or a wolf): 429 if this address has failed too
+        often for this account, or the account has from everywhere (unless this address signed in to it lately). A
+        guesser at one address can't lock the owner out at another (pentest #11)."""
+        limits, block = self.settings.limits, address_block(address)
+        wait = self.limiter.peek(('login-fail', username, block), limits.login_failures_per_address)
+        if not wait and not self._known_address(username, block):
+            wait = self.limiter.peek(('login-fail', username), limits.login_failures_per_account)
+        if wait:
+            raise Reply(429, f'{error} Try again in {int(wait) + 1} seconds.', 'rate_limited', wait)
+
+    def _password_failed(self, username: str, address: str):
+        limits = self.settings.limits
+        self.limiter.hit(('login-fail', username, address_block(address)), limits.login_failures_per_address)
+        self.limiter.hit(('login-fail', username), limits.login_failures_per_account)
+
+    def _password_matched(self, username: str, address: str):
+        block = address_block(address)
+        self.limiter.clear(('login-fail', username, block))
+        with self._known_lock:
+            self._known[(username, block)] = self.clock()
+
+    def _known_address(self, username: str, block: str) -> bool:
+        with self._known_lock:
+            when = self._known.get((username, block))
+        return when is not None and when > self.clock() - KNOWN_SIGN_IN
 
     def _session(self, token: str | None) -> dict:
         if not token:
@@ -493,6 +552,7 @@ class Central:
     def register(self, address: str, token, body: dict) -> tuple[int, dict]:
         """{"username", "password", "birth_year", "birth_month"?, "remember"?} -> the account and its tokens."""
         self._limit(('register', address), self.settings.limits.register_per_address, 'new accounts from here')
+        remember = remembered(body)
         username = normalize_username(body.get('username'))
         password = body.get('password')
         if username is None or not valid_password(password):
@@ -514,7 +574,7 @@ class Central:
             raise refused(409, 'This account cannot be registered. Try another username, or sign in to an '
                                'existing account.', 'taken') from None
         account = self.store.account(account_id)
-        return ok(account=self._public_account(account), **self._tokens(account_id, bool(body.get('remember')), now))
+        return ok(account=self._public_account(account), **self._tokens(account_id, remember, now))
 
     def login(self, address: str, token, body: dict) -> tuple[int, dict]:
         """{"username", "password", "remember"?} -> the account and its tokens."""
@@ -524,20 +584,19 @@ class Central:
         password = body.get('password')
         if username is None or not isinstance(password, str) or len(password) > 256:
             raise refused(401, BAD_SIGN_IN, 'bad_sign_in')
-        if self.limiter.peek(('login-fail', username), limits.login_failures_per_account):
-            wait = self.limiter.peek(('login-fail', username), limits.login_failures_per_account)
-            raise Reply(429, f'Too many failed sign-ins for this account. Try again in {int(wait) + 1} seconds.',
-                        'rate_limited', wait)
+        remember = remembered(body)
+        self._password_gate(username, address, 'Too many failed sign-ins for this account.')
         account = self.store.account_by_username(username)
         matched = self._hash(lambda: password_matches(account['password'] if account else None, password,
                                                       self.settings.iterations))
         if not matched:
-            self.limiter.hit(('login-fail', username), limits.login_failures_per_account)
+            self._password_failed(username, address)
             raise refused(401, BAD_SIGN_IN, 'bad_sign_in')
+        self._password_matched(username, address)
         if account['banned']:
             raise refused(403, 'This account is banned.', 'banned')
         now = self.clock()
-        return ok(account=self._public_account(account), **self._tokens(account['id'], bool(body.get('remember')), now))
+        return ok(account=self._public_account(account), **self._tokens(account['id'], remember, now))
 
     def refresh(self, address: str, token, body: dict) -> tuple[int, dict]:
         """{"refresh_token"} -> new tokens (both change; the old refresh token is spent)."""
@@ -579,11 +638,11 @@ class Central:
         password = body.get('password')
         if account is None or not isinstance(password, str) or len(password) > 256:
             raise refused(401, 'Give your password to delete your account.', 'bad_sign_in')
-        if self.limiter.peek(('login-fail', account['username']), self.settings.limits.login_failures_per_account):
-            raise Reply(429, 'Too many failed attempts for this account. Try again later.', 'rate_limited', 60)
+        self._password_gate(account['username'], address, 'Too many failed attempts for this account.')
         if not self._hash(lambda: password_matches(account['password'], password, self.settings.iterations)):
-            self.limiter.hit(('login-fail', account['username']), self.settings.limits.login_failures_per_account)
+            self._password_failed(account['username'], address)
             raise refused(401, 'Give your password to delete your account.', 'bad_sign_in')
+        self._password_matched(account['username'], address)
         now = self.clock()
         gone = self.store.delete_account(account['id'], now, now + NAME_RESERVED)
         return ok(deleted=account['id'], wolves=gone['wolves'] if gone else [])
@@ -630,6 +689,8 @@ class Central:
         hidden = refused(400, "A wolf's name cannot hold invisible or decorative characters (zero-width spaces, "
                               'joiners, soft hyphens, variation selectors, enclosing marks).', 'invalid')
         if isinstance(wolf_in.get('name'), str):
+            if name_controls(wolf_in['name']):
+                raise refused(400, "A wolf's name cannot hold control characters.", 'invalid')
             if any(invisible(c) for c in wolf_in['name']):
                 raise hidden
             if central_words.refused(wolf_in['name']):
@@ -678,6 +739,11 @@ class Central:
         name = body.get('name')
         if not isinstance(name, str) or len(name) > 256:
             raise refused(400, 'Give a name.', 'invalid')
+        if name_controls(name):
+            raise refused(400, "A wolf's name cannot hold control characters.", 'invalid')
+        if any(invisible(c) for c in name):
+            raise refused(400, "A wolf's name cannot hold invisible or decorative characters (zero-width spaces, "
+                               'joiners, soft hyphens, variation selectors, enclosing marks).', 'invalid')
         return ok(free=self.store.name_free(name_key(name.strip()), self.clock()))
 
     def patch_wolf(self, address: str, token, body: dict, wolf_id: str) -> tuple[int, dict]:
@@ -726,12 +792,11 @@ class Central:
         password = body.get('password')
         if set(body) - {'password'} or not isinstance(password, str) or len(password) > 256:
             raise refused(401, 'Give your password to delete a wolf.', 'bad_sign_in')
-        limit = self.settings.limits.login_failures_per_account
-        if self.limiter.peek(('login-fail', account['username']), limit):
-            raise Reply(429, 'Too many failed attempts for this account. Try again later.', 'rate_limited', 60)
+        self._password_gate(account['username'], address, 'Too many failed attempts for this account.')
         if not self._hash(lambda: password_matches(account['password'], password, self.settings.iterations)):
-            self.limiter.hit(('login-fail', account['username']), limit)
+            self._password_failed(account['username'], address)
             raise refused(401, 'Give your password to delete a wolf.', 'bad_sign_in')
+        self._password_matched(account['username'], address)
         now = self.clock()
         if not WOLF_ID.match(wolf_id or '') or not self.store.delete_wolf(account['id'], wolf_id, now, now + NAME_RESERVED):
             raise refused(404, 'That wolf is not on this account.', 'not_found')
@@ -825,17 +890,18 @@ class Central:
         unknown tokens are counted per address (per /64 for IPv6), so made-up ones can't grow the limiter's keys."""
         bad = refused(401, 'Central does not know this host token (it was revoked, replaced or never made). Make a '
                            'new one on the Host page.', 'bad_token')
-        guesses = ('bad_token', address_block(address))
-        wait = self.limiter.peek(guesses, self.settings.limits.bad_tokens_per_address)
-        if wait:
-            raise Reply(429, f'Too many unknown host tokens from here. Try again in {int(wait) + 1} seconds.',
-                        'rate_limited', wait)
         world = None
         if token and token.startswith(HOST_TOKEN_PREFIX) and len(token) <= 128:
             hashed = token_hash(token)
             world = self.store.world_by_token(hashed)
         if world is None:
-            self.limiter.hit(guesses, self.settings.limits.bad_tokens_per_address)
+            # Only an unknown token counts, and is refused, here: a known one is never held back by others' guesses
+            # from its address (pentest #10). (Every call per address still bounds the lookups.)
+            guesses = ('bad_token', address_block(address))
+            wait = self.limiter.hit(guesses, self.settings.limits.bad_tokens_per_address)
+            if wait:
+                raise Reply(429, f'Too many unknown host tokens from here. Try again in {int(wait) + 1} seconds.',
+                            'rate_limited', wait)
             raise bad
         world['token_hash'] = hashed
         self._limit(('heartbeat', world['id']), self.settings.limits.heartbeats_per_token, 'heartbeats')
@@ -1354,4 +1420,7 @@ class Central:
         done = self.keys.maintain(now)
         pruned = self.store.prune(now)
         self.limiter.sweep()
+        with self._known_lock:
+            for key in [k for k, when in self._known.items() if when <= now - KNOWN_SIGN_IN]:
+                del self._known[key]
         return done + [f'pruned {k}: {v}' for k, v in pruned.items() if v]

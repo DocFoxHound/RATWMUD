@@ -1065,11 +1065,15 @@ What was built:
 - **Deletion** (`DELETE /account` with the password): the account, its sessions and its wolves go at once. The username
   and the wolves' names are reserved for 30 days. The wolves' ids go to `central.deleted_wolves` (no personal data),
   for the heartbeat reply to pass to worlds (Phase 4).
-- **Rate limits,** in memory, as sliding windows (one central process). Per address: every call 300 a minute, 5
-  registrations an hour, 30 sign-ins in 10 minutes, 60 refreshes in 10 minutes, 10 deletions an hour. Per account: 10
-  failed sign-ins in 15 minutes locks that account's sign-in for the rest of the window (from any address), 10 new
-  wolves an hour, 60 changes or checks an hour, 20 tickets a minute. Per world: 600 tickets a minute. A refusal is 429
-  with `Retry-After`. Behind Caddy, `--trust-proxy` takes the address from `X-Forwarded-For` (only from loopback).
+- **Rate limits,** in memory, as sliding windows (one central process). Per address: every call 300 a minute (the
+  public reads `/rules`, `/keys`, `/worlds` 600 a minute in a bucket of their own, `/health` none), 5 registrations an
+  hour, 30 sign-ins in 10 minutes, 60 refreshes in 10 minutes, 10 deletions an hour. Per account and address: 10
+  failed sign-ins in 15 minutes locks that address out of the account for the rest of the window (a sign-in clears
+  them); per account, 100 from everywhere locks it but for addresses that signed in to it in the last 30 days. 10 new
+  wolves an hour, 60 changes or checks an hour, 20 tickets a minute per account. Per world: 600 tickets a minute. A
+  refusal is 429 with `Retry-After`. Behind Caddy, `--trust-proxy` takes the address from `X-Real-IP`, else the last
+  `X-Forwarded-For` (only from loopback). (Changed 2026-11-30 after a pentest: Docs/Central-server.md, "Security
+  fixes 2026-11-30".)
 - **By hand:** `worlds add --name N --kind official|community` (prints the world id) and `worlds list`;
   `accounts flag USERNAME --banned|--unbanned|--host|--admin...` (a ban also ends its sessions); `accounts
   set-password USERNAME` (Q7: no email in the closed beta, the user resets a password by hand; it ends every session).

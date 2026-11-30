@@ -12,6 +12,7 @@ list's tests run stand-in worlds' /status on loopback, with central listing loca
 from __future__ import annotations
 
 import base64
+import dataclasses
 import datetime as dt
 import hashlib
 import hmac
@@ -291,7 +292,8 @@ class Accounts(Base):
 
 class RateLimits(Base):
     limits = cs.Limits(register_per_address=(3, 3600), login_per_address=(5, 600),
-                       login_failures_per_account=(3, 900), tickets_per_account=(4, 60), tickets_per_world=(6, 60),
+                       login_failures_per_address=(3, 900), login_failures_per_account=(6, 900),
+                       tickets_per_account=(4, 60), tickets_per_world=(6, 60),
                        wolves_per_account=(2, 3600))
 
     def test_registrations_per_address(self):
@@ -314,16 +316,81 @@ class RateLimits(Base):
             self.call('login', {'username': 'ash', 'password': PASSWORD}, address='203.0.113.9')
         self.assertEqual(self.call('login', {'username': 'ash', 'password': PASSWORD}, address='203.0.113.9')[0], 429)
 
-    def test_failed_sign_ins_per_account(self):
+    def test_failed_sign_ins_per_account_and_address(self):
+        """Security fixes 2026-11-30 (pentest #11): a guesser locks only its own address out of the account."""
         self.register('ash')
+        bad, good = {'username': 'ash', 'password': 'wrong password!'}, {'username': 'ash', 'password': PASSWORD}
         for _ in range(3):
-            self.assertEqual(self.call('login', {'username': 'ash', 'password': 'wrong password!'})[0], 401)
-        status, reply = self.call('login', {'username': 'ash', 'password': PASSWORD})
-        self.assertEqual(status, 429, 'locked for a while, from any address, even with the right password')
-        self.assertEqual(self.call('login', {'username': 'other', 'password': PASSWORD})[0], 401,
-                         'other accounts are not affected')
+            self.assertEqual(self.call('login', bad, address='203.0.113.66')[0], 401)
+        status, reply = self.call('login', good, address='203.0.113.66')
+        self.assertEqual((status, reply['code']), (429, 'rate_limited'), 'that address is locked, even with the '
+                         'right password')
+        self.assertIn('failed sign-ins for this account', reply['error'])
+        self.assertEqual(self.call('login', good, address='203.0.113.1')[0], 200, 'the owner, elsewhere, is not')
+        self.assertEqual(self.call('login', {'username': 'other', 'password': PASSWORD}, address='203.0.113.66')[0],
+                         401, 'other accounts are not affected')
+        self.assertEqual(self.call('login', good, address='2001:db8:7::1')[0], 200)
+        for _ in range(3):
+            self.call('login', bad, address='2001:db8:6::1')
+        self.assertEqual(self.call('login', good, address='2001:db8:6::ff')[0], 429, 'an IPv6 /64 counts as one')
         self.clock.advance(900)
-        self.assertEqual(self.call('login', {'username': 'ash', 'password': PASSWORD})[0], 200)
+        self.assertEqual(self.call('login', good, address='203.0.113.66')[0], 200, 'the window passed')
+
+    def test_a_sign_in_clears_its_addresss_failures(self):
+        self.central.settings.limits = dataclasses.replace(self.limits, login_per_address=(30, 600))
+        self.register('ash')
+        bad, good = {'username': 'ash', 'password': 'wrong password!'}, {'username': 'ash', 'password': PASSWORD}
+        for _ in range(2):
+            self.assertEqual(self.call('login', bad, address='203.0.113.5')[0], 401)
+        self.assertEqual(self.call('login', good, address='203.0.113.5')[0], 200)
+        for _ in range(2):
+            self.assertEqual(self.call('login', bad, address='203.0.113.5')[0], 401, 'counted from nought again')
+        self.assertEqual(self.call('login', good, address='203.0.113.5')[0], 200)
+
+    def test_failed_sign_ins_from_everywhere_have_a_higher_ceiling(self):
+        """Guessing from many addresses still stops (6 here, 100 by default); an address that signed in to the
+        account lately is let past it, so the owner's own computer still signs in."""
+        self.register('ash')
+        bad, good = {'username': 'ash', 'password': 'wrong password!'}, {'username': 'ash', 'password': PASSWORD}
+        self.assertEqual(self.call('login', good, address='203.0.113.1')[0], 200, "the owner's address, known")
+        for i in range(6):
+            self.assertEqual(self.call('login', bad, address=f'198.18.0.{i // 2}')[0], 401)
+        status, reply = self.call('login', good, address='198.18.1.1')
+        self.assertEqual(status, 429, 'a new address is held back by the ceiling')
+        self.assertEqual(self.call('login', bad, address='198.18.1.2')[0], 429, 'guesses too')
+        self.assertEqual(self.call('login', good, address='203.0.113.1')[0], 200, 'the known address is not')
+        self.clock.advance(900)
+        self.assertEqual(self.call('login', good, address='198.18.1.1')[0], 200)
+        self.clock.advance(cs.KNOWN_SIGN_IN)
+        self.central.maintain()
+        self.assertEqual(len(self.central._known), 0, 'known addresses are forgotten after 30 days')
+
+    def test_deleting_the_account_uses_the_same_counts(self):
+        token = self.register('ash')['access_token']
+        for _ in range(3):
+            self.assertEqual(self.call('delete_account', {'password': 'wrong password!'}, token,
+                                       '203.0.113.66')[0], 401)
+        self.assertEqual(self.call('delete_account', {'password': PASSWORD}, token, '203.0.113.66')[0], 429)
+        self.assertEqual(self.call('login', {'username': 'ash', 'password': PASSWORD}, address='203.0.113.66')[0],
+                         429, 'and sign-ins from there')
+        self.assertEqual(self.call('delete_account', {'password': PASSWORD}, token, '203.0.113.7')[0], 200,
+                         'the owner, elsewhere')
+
+    def test_remember_me_is_true_or_false(self):
+        """Pentest #15: "false" or "0" never gives a 30-day session; only true does."""
+        now = self.clock()
+        self.assertEqual(self.register('ash', remember=True)['refresh_expires'], now + cs.REFRESH_LIFETIME)
+        for given, lasts in ((True, cs.REFRESH_LIFETIME), (False, cs.SESSION_LIFETIME), (None, cs.SESSION_LIFETIME)):
+            status, reply = self.call('login', {'username': 'ash', 'password': PASSWORD, 'remember': given})
+            self.assertEqual((status, reply['refresh_expires']), (200, now + lasts), given)
+        status, reply = self.call('login', {'username': 'ash', 'password': PASSWORD})
+        self.assertEqual(reply['refresh_expires'], now + cs.SESSION_LIFETIME, 'absent')
+        for given in ('false', '0', 'true', 1, 0, [], {}):
+            status, reply = self.call('login', {'username': 'ash', 'password': PASSWORD, 'remember': given})
+            self.assertEqual((status, reply['code']), (400, 'invalid'), given)
+            status, reply = self.call('register', {'username': 'birch', 'password': PASSWORD, 'birth_year': 1990,
+                                                   'remember': given})
+            self.assertEqual((status, reply['code']), (400, 'invalid'), given)
 
     def test_tickets_per_account_and_per_world(self):
         world = self.world()
@@ -432,6 +499,16 @@ class Wolves(Base):
             self.assertEqual((status, reply['code']), (409, 'name_taken'), name)
         self.assertFalse(self.call('name_free', {'name': 'ash tallow'}, other)[1]['free'])
         self.assertTrue(self.call('name_free', {'name': 'Ash Other'}, other)[1]['free'])
+
+    def test_the_name_check_refuses_what_a_new_wolf_refuses(self):
+        """Pentest #5: control characters (a NUL reached the database: 503) and invisible ones are a clean 400 from
+        POST /wolves/name, as from POST /wolves."""
+        for bad in ('Ab\x00cd', '\x00', 'Ab\x01cd', 'Ab\x1fcd', 'Ab\x7fcd', 'Ab\x85cd', 'Ab\u200bcd', 'Ab\u00adcd'):
+            status, reply = self.call('name_free', {'name': bad}, self.token)
+            self.assertEqual((status, reply['code']), (400, 'invalid'), repr(bad))
+            status, reply = self.call('create_wolf', {'name': bad, 'age': 7, 'appearance': LOOK}, self.token)
+            self.assertEqual(status, 400, (repr(bad), reply))
+        self.assertTrue(self.call('name_free', {'name': 'Ash \U0001f43a'}, self.token)[1]['free'], 'an emoji is fine')
 
     def test_six_wolves_an_account(self):
         for i in range(6):
@@ -704,9 +781,12 @@ class Deletion(Base):
         token = self.register('ash')['access_token']
         ash = self.wolf(token, 'Ash Tallow')['id']
         for _ in range(10):
-            self.assertEqual(self.call('delete_wolf', {'password': 'wrong password!'}, token, None, ash)[0], 401)
-        self.assertEqual(self.call('delete_wolf', {'password': PASSWORD}, token, None, ash)[0], 429)
+            self.assertEqual(self.call('delete_wolf', {'password': 'wrong password!'}, token, '203.0.113.66',
+                                       ash)[0], 401)
+        self.assertEqual(self.call('delete_wolf', {'password': PASSWORD}, token, '203.0.113.66', ash)[0], 429)
         self.assertIsNotNone(STORE.wolf(ash))
+        self.assertEqual(self.call('delete_wolf', {'password': PASSWORD}, token, '203.0.113.7', ash)[0], 200,
+                         'the owner, elsewhere (pentest #11)')
 
     def test_deletion_needs_a_signed_in_account(self):
         self.assertEqual(self.call('delete_account', {'password': PASSWORD}, None)[0], 401)
@@ -794,6 +874,94 @@ class Http(Base):
         self.assertGreater(int(headers['Retry-After']), 3500)
         self.assertEqual(self.http('POST', '/account/register', {**body, 'username': 'birch'},
                                    headers={'X-Forwarded-For': '203.0.113.8'})[0], 200)
+
+    def test_x_real_ip_names_the_client_behind_two_proxies(self):
+        """Security fixes 2026-11-30: through the old address every request's last X-Forwarded-For is the old server;
+        Caddy's X-Real-IP (its {client_ip}) is the client, and is taken first."""
+        self.central.settings.limits = cs.Limits(register_per_address=(1, 3600))
+        body = {'username': 'ash', 'password': PASSWORD, 'birth_year': 1990}
+        old = {'X-Forwarded-For': '203.0.113.200, 188.68.41.241'}
+        self.assertEqual(self.http('POST', '/account/register', body, headers={**old, 'X-Real-IP': '203.0.113.7'})[0],
+                         200)
+        self.assertEqual(self.http('POST', '/account/register', {**body, 'username': 'birch'},
+                                   headers={**old, 'X-Real-IP': '203.0.113.7'})[0], 429, 'the same client')
+        self.assertEqual(self.http('POST', '/account/register', {**body, 'username': 'birch'},
+                                   headers={**old, 'X-Real-IP': ' 2001:db8::9 '})[0], 200, 'another client')
+        self.assertEqual(self.http('POST', '/account/register', {**body, 'username': 'cedar'},
+                                   headers={**old, 'X-Real-IP': 'nonsense'})[0], 200,
+                         'not an address: the last X-Forwarded-For, as before')
+        self.assertEqual(self.http('POST', '/account/register', {**body, 'username': 'dale'},
+                                   headers={**old, 'X-Real-IP': 'nonsense'})[0], 429)
+
+    def test_x_real_ip_only_from_a_trusted_proxy(self):
+        self.server.stop()
+        self.server = ratw_central.Server(self.central, '127.0.0.1', 0, trust_proxy=False, every=3600).start()
+        self.base = f'http://127.0.0.1:{self.server.port}'
+        self.central.settings.limits = cs.Limits(register_per_address=(1, 3600))
+        body = {'username': 'ash', 'password': PASSWORD, 'birth_year': 1990}
+        self.assertEqual(self.http('POST', '/account/register', body, headers={'X-Real-IP': '203.0.113.7'})[0], 200)
+        self.assertEqual(self.http('POST', '/account/register', {**body, 'username': 'birch'},
+                                   headers={'X-Real-IP': '203.0.113.8'})[0], 429, 'without --trust-proxy: the peer')
+
+    def test_reads_cannot_use_up_sign_ins(self):
+        """Pentest #2: GET /health is not limited, and the public reads have a bucket of their own."""
+        self.central.settings.limits = cs.Limits(any_per_address=(5, 60), reads_per_address=(8, 60))
+        for _ in range(20):
+            self.assertEqual(self.http('GET', '/health')[0], 200)
+        for i in range(8):
+            self.assertEqual(self.http('GET', ('/rules', '/keys', '/worlds')[i % 3])[0], 200)
+        status, reply, headers = self.http('GET', '/worlds')
+        self.assertEqual((status, reply['code']), (429, 'rate_limited'), 'the reads have a limit')
+        self.assertIn('Retry-After', headers)
+        self.assertEqual(self.http('GET', '/health')[0], 200)
+        self.assertEqual(self.http('POST', '/account/register', {'username': 'ash', 'password': PASSWORD,
+                                                                 'birth_year': 1990})[0], 200, 'sign-ups still go')
+        for _ in range(4):
+            self.assertEqual(self.http('POST', '/account/login', {'username': 'ash', 'password': PASSWORD})[0], 200)
+        self.assertEqual(self.http('POST', '/account/login', {'username': 'ash', 'password': PASSWORD})[0], 429,
+                         'every other call keeps its limit')
+        self.assertEqual(self.http('GET', '/health', raw=b'{}')[0], 200, 'a body sent to /health is never read')
+
+    def test_bodies_that_are_not_json_are_400(self):
+        """Pentest #7, #8 and #12: an integer past Python's digit limit, nesting too deep, and a lone surrogate are
+        refused at intake as 400 (they were 503s)."""
+        token = self.http('POST', '/account/register', {'username': 'ash', 'password': PASSWORD,
+                                                        'birth_year': 1990})[1]['access_token']
+        cases = [b'{"a":' + b'1' * 4301 + b'}', b'{"username":"ash","password":"x","remember":' + b'9' * 5000 + b'}',
+                 b'[' * 16000, b'{"name":"Ab\\ud83d"}',
+                 b'{"name":"\\udc00"}', b'{"\\ud800":1}', b'{"profile":{"title":"x \\udc00 y"}}']
+        for raw in cases:
+            for path in ('/account/login', '/wolves/name', '/wolves'):
+                status, reply, _ = self.http('POST', path, raw=raw, token=token)
+                self.assertEqual((status, reply.get('code')), (400, 'bad_request'), (path, raw[:40]))
+        self.assertEqual(self.http('POST', '/wolves/name', {'name': 'Ab\U0001f43a'}, token)[0], 200,
+                         'a real emoji (a surrogate pair in JSON) is fine')
+        self.assertEqual(self.http('POST', '/wolves/name', raw=b'{"name":"Ab\\ud83d\\udc3a"}', token=token)[0], 200)
+        self.assertEqual(self.http('POST', '/account/login', raw=b'{"a":' + b'1' * 4300 + b'}')[0], 401,
+                         '4300 digits is a number')
+        status, reply, _ = self.http('POST', '/account/login', {'username': 'ash', 'password': PASSWORD,
+                                                                'remember': 'false'})
+        self.assertEqual((status, reply['code']), (400, 'invalid'), 'pentest #15 over HTTP')
+
+    def test_a_body_that_stops_coming_is_408(self):
+        """Pentest #9: a body that pauses past the wait is a clean 408, not a 503."""
+        wait, ratw_central.BODY_WAIT = ratw_central.BODY_WAIT, 0.5
+        try:
+            with socket.create_connection(('127.0.0.1', self.server.port), timeout=10) as sock:
+                sock.sendall(b'POST /account/login HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n'
+                             b'Content-Length: 60\r\n\r\n{"username":')
+                reply = b''
+                while b'\r\n\r\n' not in reply or not reply.rstrip().endswith(b'}'):
+                    got = sock.recv(4096)
+                    if not got:
+                        break
+                    reply += got
+        finally:
+            ratw_central.BODY_WAIT = wait
+        head, _, body = reply.partition(b'\r\n\r\n')
+        self.assertTrue(head.startswith(b'HTTP/1.1 408'), head)
+        self.assertEqual(json.loads(body)['code'], 'timeout')
+        self.assertEqual(self.http('GET', '/health')[0], 200)
 
 
 # --------------------------------------------------------------------------- What the client shows (doc 77, Phase 3)
@@ -1068,6 +1236,8 @@ class ServerList(ServerListBase):
         self.assertEqual((status, reply['code']), (429, 'rate_limited'), 'the same /64')
         self.assertEqual(self.beat('rh_x', stand_in.port, address='2001:db8:2::5')[0], 401, 'another /64')
         self.assertEqual(self.beat(host_token, stand_in.port)[0], 200, 'a real token from elsewhere is fine')
+        self.assertEqual(self.beat(host_token, stand_in.port, address='2001:db8:1::5')[0], 200,
+                         'and from the guessing address (pentest #10): known tokens never count here')
         self.clock.advance(61)
         self.assertEqual(self.beat('rh_x', stand_in.port, address='2001:db8:1::5')[0], 401)
         # A key whose events have all left its window is swept, not kept for a day.
@@ -1279,6 +1449,11 @@ class ServerList(ServerListBase):
         self.assertEqual((status, reply), (200, {'ok': True}))
         self.assertEqual(self.listed(), [], 'leaving takes it off at once')
         self.assertEqual(self.call('leave', {}, 'rh_nonsense')[1]['code'], 'bad_token')
+        for _ in range(30):
+            self.call('leave', {}, 'rh_nonsense', '203.0.113.50')
+        self.assertEqual(self.call('leave', {}, 'rh_nonsense', '203.0.113.50')[1]['code'], 'rate_limited')
+        self.assertEqual(self.call('leave', {}, host_token, '203.0.113.50')[0], 200,
+                         "unknown tokens from its address never hold back a world's own leave (pentest #10)")
         self.assertTrue(self.beat(host_token, stand_in.port)[1]['listed'], 'and the next heartbeat brings it back')
 
     def test_honest_counts(self):
