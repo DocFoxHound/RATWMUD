@@ -154,7 +154,7 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
     inst.originY0 = SumpOriginY;
     inst.step = 0;
     inst.subPhase = 0;
-    inst.totalSteps = 4;
+    inst.totalSteps = 5;
     inst.phaseAt = world_.time();
     inst.playerLocked = true; // Briefly locked while Pip wakes you up and bolts from the Watch patrol.
     inst.partnerId = "tut_pip_" + playerId;
@@ -316,69 +316,73 @@ void Game::tutorialTick(double real)
 
         // ------------------------------------------------------------------
         // BEAT 0: Dozed off on lookout -> Pip startled & flees -> Watch arrives -> player released
+        // Unhurried ~7.2s opening so a brand-new player comfortably reads every line and sees Pip bolt.
         // ------------------------------------------------------------------
         if (inst.step == 0)
         {
             const double elapsed = nowT - inst.phaseAt;
             auto* pip = world_.entity(inst.partnerId);
 
-            if (inst.subPhase == 0 && elapsed >= 0.45)
+            if (inst.subPhase == 0 && elapsed >= 0.85)
             {
                 inst.subPhase = 1;
                 tutorialSpeak(inst.partnerId, "Hey — did you doze off? You're supposed to be keeping watch!");
             }
-            else if (inst.subPhase == 1 && elapsed >= 2.35)
+            else if (inst.subPhase == 1 && elapsed >= 4.0)
             {
                 inst.subPhase = 2;
                 if (pip)
                     pip->facing = 3.14159; // Ears snap west toward approaching Watch lanterns!
                 tutorialSpeak(inst.partnerId, "Wait... lanterns! Watch patrol at the corner — run!");
             }
-            else if (inst.subPhase == 2 && elapsed >= 2.85)
+            else if (inst.subPhase == 2 && elapsed >= 5.6)
             {
                 inst.subPhase = 3;
-                // Spawn two Sump Watch guards stepping into the west alley mouth!
-                auto& g1 = world_.addInstanceNpc(inst.guardIds[0], "Sump Watch Guard", inst.cellId, {38.5, 5.5}, 0.0,
+                // Spawn two Sump Watch guards stepping into the west alley mouth (6+ tiles back for a fair chase head start!).
+                auto& g1 = world_.addInstanceNpc(inst.guardIds[0], "Sump Watch Guard", inst.cellId, {38.0, 5.5}, 0.0,
                                                  sumpWolfLook(inst.guardIds[0], true));
                 g1.description = "A rain-slick Ridgemere Watch guard sweeping the Sump alleys with a hooded lantern.";
-                g1.visionConeRange = 8.2;
-                g1.visionConeAngle = 0.58;
+                g1.visionConeRange = 7.8;
+                g1.visionConeAngle = 0.56;
 
-                auto& g2 = world_.addInstanceNpc(inst.guardIds[1], "Sump Watch Guard", inst.cellId, {37.2, 6.2}, 0.0,
+                auto& g2 = world_.addInstanceNpc(inst.guardIds[1], "Sump Watch Guard", inst.cellId, {36.8, 6.2}, 0.0,
                                                  sumpWolfLook(inst.guardIds[1], true));
                 g2.description = "A Ridgemere Watch patrolman backing up the alley sweep.";
-                g2.visionConeRange = 8.2;
-                g2.visionConeAngle = 0.58;
+                g2.visionConeRange = 7.8;
+                g2.visionConeAngle = 0.56;
 
                 tutorialSpeak(inst.guardIds[0], "There! Don't let them slip the alley!");
             }
 
             // Pip bolts fast east and south down the real Sump alley and despawns around the corner!
-            if (inst.subPhase >= 2 && pip)
+            if (inst.subPhase >= 2 && elapsed >= 4.5 && pip)
             {
                 const Vec2 target = (pip->position.x < 52.0) ? Vec2{52.5, 6.2} : Vec2{53.5, 16.5};
-                if (stepToward(*pip, target, 6.2, real) && pip->position.y >= 15.5)
+                if (stepToward(*pip, target, 6.4, real) && pip->position.y >= 15.5)
                     world_.removeInstanceNpc(inst.partnerId);
             }
 
-            // Guards begin striding down the alley toward you.
+            // Guards stride into the alley while shouting (stopping well behind the player before release).
             if (inst.subPhase >= 3)
             {
                 if (auto* g1 = world_.entity(inst.guardIds[0]))
-                    stepToward(*g1, {43.2, 5.5}, 2.8, real);
+                    stepToward(*g1, {40.2, 5.5}, 2.2, real);
                 if (auto* g2 = world_.entity(inst.guardIds[1]))
-                    stepToward(*g2, {41.8, 6.0}, 2.5, real);
+                    stepToward(*g2, {39.0, 6.0}, 2.0, real);
             }
 
-            // Release the player once the Watch is shouting down the lane!
-            if (inst.subPhase == 3 && elapsed >= 4.1)
+            // Release the player cleanly after the Watch shout lands (~1.6s after guards appear).
+            if (inst.subPhase == 3 && elapsed >= 7.1)
             {
                 inst.step = 1;
                 inst.subPhase = 0;
                 inst.phaseAt = nowT;
                 inst.playerLocked = false;
-                inst.prompt = "RUN · Bolt east and south down the Sump alley before the Watch catches you!";
-                inst.hint = "Move with WASD or click ahead along the alley.";
+                // Bump starting chase pace slightly above slow walk so running feels responsive immediately.
+                if (player->pace < 4)
+                    world_.setPace(playerId, 5);
+                inst.prompt = "RUN · Bolt east and south down the Sump alley — the Watch is right behind you!";
+                inst.hint = "Move with WASD or click ahead along the alley (scroll wheel adjusts pace).";
                 updateMovementModes();
                 if (conn)
                     sendSnapshot(conn);
@@ -404,7 +408,9 @@ void Game::tutorialTick(double real)
 
             if (inst.subPhase == 0)
             {
-                // Lead guard pursues along the alley path toward the player.
+                const double chaseElapsed = nowT - inst.phaseAt;
+                // Lead guard pursues along the alley — matches player's pace for the first ~3.5s so there's
+                // always a real chase down the lane even if the player walks, then closes in to grab them!
                 if (g1)
                 {
                     Vec2 chaseGoal = player->position;
@@ -412,12 +418,22 @@ void Game::tutorialTick(double real)
                         chaseGoal = {52.5, 6.2};
                     else if (g1->position.y < 18.0 && player->position.y > 19.0)
                         chaseGoal = {53.5, 18.5};
-                    // Close steadily so the guard catches up midway down the alley even if the player sprints!
                     const double d = std::hypot(player->position.x - g1->position.x, player->position.y - g1->position.y);
-                    const double speed = d > 4.0 ? 5.8 : 4.6;
+                    const double playerSpd = std::hypot(player->velocity.x, player->velocity.y);
+                    double speed = 3.2;
+                    if (chaseElapsed < 3.5)
+                        speed = std::clamp(playerSpd + 0.4, 2.2, 4.4);
+                    else
+                        speed = std::max(4.6, playerSpd + 1.3);
+                    // Don't grab in the first 2.8s unless the player stands still right in front of the guard.
+                    if (chaseElapsed < 2.8 && d <= 2.4 && playerSpd > 0.3)
+                        speed = std::min(speed, std::max(1.5, playerSpd * 0.85));
                     stepToward(*g1, chaseGoal, speed, real);
 
-                    if (d <= 2.0 || (player->position.y >= 15.5 && d <= 3.6) || (nowT - inst.phaseAt >= 8.5))
+                    const bool canCatch = (chaseElapsed >= 3.2 && d <= 2.1) ||
+                                          (player->position.y >= 16.0 && d <= 3.6) ||
+                                          (chaseElapsed >= 9.5);
+                    if (canCatch)
                     {
                         // Guard catches up! Brief scripted grapple & slip (NO combat screen).
                         inst.subPhase = 1;
@@ -428,12 +444,11 @@ void Game::tutorialTick(double real)
                         g1->velocity = {};
                         if (g2)
                             g2->velocity = {};
-                        // Position guard right beside player for the grab moment.
                         g1->position = {std::clamp(player->position.x, 36.0, 53.5),
                                         std::max(5.5, player->position.y - 1.1)};
                         g1->facing = std::atan2(player->position.y - g1->position.y, player->position.x - g1->position.x);
                         tutorialSpeak(inst.guardIds[0], "Got you, gutter-rat! Hold still!");
-                        inst.prompt = "CAUGHT · A Watch guard grabs your scruff — twisting to slip free!";
+                        inst.prompt = "CAUGHT · A Watch guard grabs your scruff — twisting hard to break free!";
                         inst.hint = "Hold tight for a heartbeat...";
                         updateMovementModes();
                         if (conn)
@@ -445,29 +460,38 @@ void Game::tutorialTick(double real)
                     Vec2 follow = g1 ? Vec2{g1->position.x - 1.2, std::max(5.5, g1->position.y - 1.5)} : player->position;
                     if (g2->position.x < 52.0 && follow.y > 7.5)
                         follow = {52.0, 6.2};
-                    stepToward(*g2, follow, 4.1, real);
+                    stepToward(*g2, follow, 3.4, real);
                 }
             }
-            else if (inst.subPhase == 1 && nowT - inst.phaseAt >= 1.45)
+            else if (inst.subPhase == 1 && nowT - inst.phaseAt >= 1.5)
             {
-                // Player slips loose! Guards stumble back and give breathing room to run and hide!
+                // Mid-beat: you wrench free and kick grit in his eyes, visibly pushing him back!
+                inst.subPhase = 2;
+                inst.phaseAt = nowT;
+                if (g1)
+                    g1->position.y = std::max(5.5, g1->position.y - 1.6);
+                if (conn)
+                    system(conn, "You twist hard out of the guard's grip, kick wet grit into his eyes, and tear loose!");
+                tutorialSpeak(inst.guardIds[0], "Agh — my eyes! Fan out, check the alleys!");
+                if (conn)
+                    sendSnapshot(conn);
+            }
+            else if (inst.subPhase == 2 && nowT - inst.phaseAt >= 0.85)
+            {
+                // Player is released with generous space (7s stun/search pause) to run south and hide!
                 inst.step = 2;
                 inst.subPhase = 0;
                 inst.phaseAt = nowT;
                 inst.hiddenSeconds = 0.0;
                 inst.playerLocked = false;
-                inst.spottedGraceUntil = nowT + 5.0; // Generous window to break sight and duck behind a building!
-                if (conn)
-                    system(conn, "You twist hard out of the guard's grip, kick wet grit into his eyes, and tear loose!");
-                tutorialSpeak(inst.guardIds[0], "Agh — my eyes! Fan out, check the alleys!");
+                inst.spottedGraceUntil = nowT + 9.0;
 
-                // Guard 1 stumbles back a bit north in the alley; Guard 2 sweeps south toward the plaza.
                 inst.patrols.clear();
                 inst.patrols.push_back({
                     inst.guardIds[0],
                     {{51.5, 23.5}, {42.5, 23.5}, {51.5, 23.5}, {51.5, 32.5}, {36.5, 32.5}, {51.5, 32.5}},
                     0,
-                    3.2, // 3.2s pause rubbing his eyes so the player gets clean space to run and hide!
+                    7.0, // 7s rubbing eyes & regrouping so a human player comfortably reads & ducks into cover!
                 });
                 if (g2)
                 {
@@ -479,11 +503,11 @@ void Game::tutorialTick(double real)
                     inst.guardIds[1],
                     {{26.5, 32.5}, {26.5, 20.5}, {15.5, 20.5}, {15.5, 32.5}},
                     1,
-                    1.5,
+                    2.0,
                 });
 
-                inst.prompt = "HIDE · Duck behind a Sump building or alley wall and crouch (X or right-click → Crouch). Guards only see in a cone in front of them!";
-                inst.hint = "Stay out of their forward sight — their vision cones aren't drawn on the ground.";
+                inst.prompt = "HIDE · Run south, duck behind a Sump building or alley wall, and crouch (X or right-click → Crouch). Guards only see in a cone in front of them!";
+                inst.hint = "Their vision cones aren't drawn — keep walls between you and where they're facing.";
                 updateMovementModes();
                 if (conn)
                     sendSnapshot(conn);
@@ -510,14 +534,13 @@ void Game::tutorialTick(double real)
                 continue;
             }
             const Vec2 target = pat.waypoints[pat.nextIndex % pat.waypoints.size()];
-            // If Guard 1 is still north of the alley exit (y < 23), guide him cleanly down x=53.5 first!
             Vec2 stepTarget = target;
             if (g->position.y < 22.8 && target.y >= 23.0)
                 stepTarget = {53.5, 23.2};
-            if (stepToward(*g, stepTarget, 1.85, real) && stepTarget.x == target.x && stepTarget.y == target.y)
+            if (stepToward(*g, stepTarget, 1.6, real) && stepTarget.x == target.x && stepTarget.y == target.y)
             {
                 pat.nextIndex = (pat.nextIndex + 1) % pat.waypoints.size();
-                pat.pauseLeft = 1.6;
+                pat.pauseLeft = 1.9;
             }
         }
 
@@ -538,25 +561,34 @@ void Game::tutorialTick(double real)
         if (inst.step == 2)
         {
             const bool crouched = player->posture == "crouching";
-            const bool still = std::hypot(player->velocity.x, player->velocity.y) < 0.2;
-            const bool movedSouth = player->position.y >= 21.0 || player->position.x <= 48.0;
-            if (crouched && outOfSight() && movedSouth)
+            const bool still = std::hypot(player->velocity.x, player->velocity.y) < 0.25;
+            const bool brokeAway = player->position.y >= 19.5 || player->position.x <= 48.0;
+            if (crouched && outOfSight() && brokeAway)
             {
                 inst.hiddenSeconds += real * (still ? 1.0 : 0.6);
-                if (inst.hiddenSeconds >= 1.0)
+                if (inst.hiddenSeconds >= 1.1)
                 {
                     inst.step = 3;
                     inst.phaseAt = nowT;
                     inst.sensesSeconds = 0.0;
                     inst.hideSpot = player->position;
-                    // Bring Guard 1 smoothly into the nearby alley loop so the player watches him walk by
-                    // both out of view behind the tenements (droplet soundwaves + trails!) and in view!
+                    // Position Guard 1 just around the nearby tenement corner (~8-10 tiles away, behind cover)
+                    // so Listen immediately drops yellow ripples behind the wall before he walks past in view!
                     if (auto* g1 = world_.entity(inst.guardIds[0]))
                     {
-                        if (g1->position.y < 22.5)
+                        if (player->position.y >= 26.0)
+                        {
+                            g1->position = {46.5, 32.5};
+                            g1->facing = 3.14159; // Heading west toward (36.5, 32.5) right past the alley mouth!
+                            inst.patrols[0].nextIndex = 4;
+                        }
+                        else
+                        {
                             g1->position = {51.5, 23.5};
+                            g1->facing = 3.14159;
+                            inst.patrols[0].nextIndex = 1;
+                        }
                         inst.patrols[0].pauseLeft = 0.0;
-                        inst.patrols[0].nextIndex = 3; // Head south down (51.5, 32.5) then west past the alley mouth (36.5, 32.5)!
                     }
                     inst.prompt = "SENSES · Stay hidden and still — click LISTEN (L) and right-click → Smell to track the guards walking by.";
                     inst.hint = "Yellow droplet ripples spread from their footsteps; lavender mist lingers along their trail.";
@@ -573,12 +605,12 @@ void Game::tutorialTick(double real)
             if (inst.usedListen && inst.usedSmell)
             {
                 inst.sensesSeconds += real;
-                if (inst.sensesSeconds >= 3.0)
+                if (inst.sensesSeconds >= 4.2)
                 {
                     inst.step = 4;
                     inst.phaseAt = nowT;
                     inst.spottedGraceUntil = nowT + 1.5;
-                    inst.prompt = "ESCAPE · Stay crouched, read the patrol with Listen & Smell, and sneak west onto the main Sump street to slip clear!";
+                    inst.prompt = "ESCAPE · Stay crouched, read the patrol with Listen & Smell, and sneak south-west around the tenements toward The Knucklebones street (←)!";
                     inst.hint = "Keep buildings between you and the Watch guards' forward sight.";
                     if (conn)
                         sendSnapshot(conn);
@@ -590,8 +622,8 @@ void Game::tutorialTick(double real)
         // --- BEAT 4: Sneak the rest of the way out of the Sump back-alleys ---
         if (inst.step == 4)
         {
-            // Escaped onto the main cobbled Sump road (west avenue x <= 12.0, or clear of the alleys south-east)!
-            if (player->position.x <= 12.0 || (player->position.x >= 52.5 && player->position.y >= 35.5))
+            // Escaped clear of the back-alleys onto the open Sump street by The Knucklebones (x <= 18.0) or south-east cobbles!
+            if (player->position.x <= 18.0 || (player->position.x >= 52.5 && player->position.y >= 35.5))
             {
                 completed.push_back(playerId);
                 continue;
