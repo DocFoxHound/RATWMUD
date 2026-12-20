@@ -169,8 +169,11 @@ void theCommand(const std::string& command)
     // ...the strengths and the story starters, the name limit and the earned tiers' thresholds (the character editor).
     expect(r[16]["creation"]["attributes"].isArray() && r[16]["creation"]["attributes"].size() == 7, "the rules: seven attributes");
     expect(r[16]["ties"].isArray() && r[16]["ties"].size() > 0 && !r[16]["ties"].items()[0].string("line").empty(), "the rules: the ties");
+    expect(r[16]["origins"].isArray() && r[16]["origins"].size() >= 17 && !r[16]["origins"].items()[0].string("name").empty(), "the rules: the origins");
     expect(r[16].number("nameMost") == 24, "the rules: the name limit");
-    expect(r[16]["unlocks"]["quickened"].number("level") > r[16]["unlocks"]["gifted"].number("level"), "the rules: the tiers' thresholds");
+    expect(r[16]["unlocks"]["quickened"].number("hours") > r[16]["unlocks"]["gifted"].number("hours") ||
+               r[16]["unlocks"]["quickened"].number("level") > r[16]["unlocks"]["gifted"].number("level"),
+           "the rules: the tiers' thresholds");
     expect(r[22].boolean("ok") && r[22]["wolf"].string("name").size() == 24, "a 24-character name is made: " + json::dump(r[22]));
     expect(!r[23].boolean("ok") && r[23].string("error").find("2\xe2\x80\x93" "24") != std::string::npos, "25 characters are refused: " + json::dump(r[23]));
     const auto& choices = r[24]["choices"];

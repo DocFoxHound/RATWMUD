@@ -1,5 +1,7 @@
 #include "RatwOrigins.h"
 
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -17,16 +19,37 @@ std::string readFile(const std::string& path)
     return out.str();
 }
 
+std::filesystem::path originsFile()
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (const char* dir = std::getenv("RATW_DATA_DIR"); dir && *dir)
+        return fs::path(dir) / "Social" / "origins.json";
+    for (auto at = fs::current_path(ec); !ec && !at.empty(); at = at.parent_path())
+    {
+        if (fs::exists(at / "Data" / "Social" / "origins.json", ec))
+            return at / "Data" / "Social" / "origins.json";
+        if (at == at.parent_path())
+            break;
+    }
+#ifdef RATW_SOURCE_DIR
+    return fs::path(RATW_SOURCE_DIR) / "Data" / "Social" / "origins.json";
+#else
+    return fs::path("Data") / "Social" / "origins.json";
+#endif
+}
+
 std::vector<OriginSpec> loadCatalog()
 {
     std::vector<OriginSpec> out;
-    std::string raw;
-    for (const char* path : {"Data/Social/origins.json", "../Data/Social/origins.json", "../../Data/Social/origins.json"})
-    {
-        raw = readFile(path);
-        if (!raw.empty())
-            break;
-    }
+    std::string raw = readFile(originsFile().string());
+    if (raw.empty())
+        for (const char* path : {"Data/Social/origins.json", "../Data/Social/origins.json", "../../Data/Social/origins.json"})
+        {
+            raw = readFile(path);
+            if (!raw.empty())
+                break;
+        }
     if (raw.empty())
         return out;
 

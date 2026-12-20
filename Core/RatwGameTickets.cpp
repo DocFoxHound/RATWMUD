@@ -9,6 +9,7 @@
 #include "RatwCreation.h"
 #include "RatwGame.h"
 #include "RatwGifts.h"
+#include "RatwOrigins.h"
 #include "RatwSystemLibs.h"
 #include "RatwWire.h"
 
@@ -220,6 +221,7 @@ void Game::ticketLobby(Connection* c, bool ok, const std::string& message, const
             ties.push(o);
         }
         e.add("ties", ties);
+        e.add("origins", origins::catalogView());
         e.add("tieRequired", accounts_.characters(account).empty() && !newcomers::tieRules().starters.empty() && !options_.tiesOptional);
     }
     send(c, e);
@@ -404,7 +406,8 @@ bool Game::arrive(Connection* c, const Value& j)
         return true;
     }
     for (const auto& [key, v] : j.fields())
-        if (key != "type" && key != "commandId" && key != "start" && key != "tie" && key != "tier" && key != "build" && key != "warden")
+        if (key != "type" && key != "commandId" && key != "start" && key != "tie" && key != "tier" && key != "build" && key != "warden" &&
+            key != "origin" && key != "skipTutorial")
         {
             ticketLobby(c, false, "The arrival contains unsupported fields.", "invalid");
             return true;
@@ -445,6 +448,35 @@ bool Game::arrive(Connection* c, const Value& j)
         }
         warden = wv->asBool();
     }
+    std::string origin;
+    if (const auto* ov = j.find("origin"))
+    {
+        if (!ov->isString())
+        {
+            ticketLobby(c, false, "Invalid opening questline selection.", "invalid");
+            return true;
+        }
+        origin = ov->asString();
+        if (!origin.empty())
+        {
+            const auto* spec = origins::find(origin);
+            if (!spec || !origins::matchesTier(*spec, tier, warden))
+            {
+                ticketLobby(c, false, "Choose an opening questline that matches your wolf's Gift tier and allegiance.", "invalid");
+                return true;
+            }
+        }
+    }
+    bool skipTutorial = false;
+    if (const auto* sv = j.find("skipTutorial"))
+    {
+        if (!sv->isBool())
+        {
+            ticketLobby(c, false, "Invalid tutorial skip option.", "invalid");
+            return true;
+        }
+        skipTutorial = sv->asBool();
+    }
     std::string start, tie;
     practice::Build build;
     if (!arrivalChoices(c, j, tier, start, tie, build))
@@ -454,6 +486,10 @@ bool Game::arrive(Connection* c, const Value& j)
     canonical.add("tier", tier);
     if (warden)
         canonical.add("warden", true);
+    if (!origin.empty())
+        canonical.add("origin", origin);
+    if (skipTutorial)
+        canonical.add("skipTutorial", true);
     auto grades = Value::object();
     for (const auto& [attribute, grade] : build.grades)
         grades.add(attribute, grade);
@@ -515,6 +551,8 @@ bool Game::arrive(Connection* c, const Value& j)
     w.start = start.empty() ? suggestedStart() : start;
     w.tie = tie;
     w.warden = warden;
+    w.origin = origin;
+    w.skipTutorial = skipTutorial;
     w.commandId = commandId;
     w.print = print;
     if (!makeWolf(c, w))

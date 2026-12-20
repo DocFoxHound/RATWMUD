@@ -27,6 +27,7 @@
 #include "RatwIdentity.h"
 #include "RatwJsonDoc.h"
 #include "RatwNewcomers.h"
+#include "RatwOrigins.h"
 #include "RatwPeople.h"
 #include "RatwStanding.h"
 #include "RatwWire.h"
@@ -98,13 +99,16 @@ Value check(const Value& request)
             ties.push(t);
         }
         o.add("ties", ties);
+        o.add("origins", origins::catalogView());
         o.add("nameMost", identity::NewNameMost);
         // The earned tiers (doc 49): what a world's standing asks of an account before each opens there.
         const auto& t = standing::thresholds();
         auto gifted = Value::object();
+        gifted.add("hours", t.giftedHours);
         gifted.add("level", t.giftedLevel);
         gifted.add("scenes", t.giftedScenes);
         auto quickened = Value::object();
+        quickened.add("hours", t.quickenedHours);
         quickened.add("level", t.quickenedLevel);
         quickened.add("stars", t.quickenedStars);
         quickened.add("givers", t.quickenedGivers);
@@ -120,8 +124,8 @@ Value check(const Value& request)
         // A wolf's own strengths and tie (no specialty: it did nothing, the user 2026-11-14), checked as a world's
         // arrival checks them: the grades within the budget of a Normal or a Gifted wolf, the tie one of the starters.
         const auto& given = request["choices"];
-        if (!only(given, {"grades", "tie"}))
-            return refuse("A wolf's choices are its strengths and its tie, and nothing else.");
+        if (!only(given, {"grades", "tie", "origin", "skipTutorial", "warden"}))
+            return refuse("A wolf's choices are its strengths, opening questline, and tie, and nothing else.");
         std::string family;
         if (!identity::family(request.find("family"), family))
             return refuse("Choose one of the eight Gift families, or none.");
@@ -138,12 +142,30 @@ Value check(const Value& request)
         const std::string tie = tieValue ? tieValue->asString() : std::string();
         if (!tie.empty() && !newcomers::starter(tie))
             return refuse("Choose one of the story starters for your tie.");
+        const auto* originValue = given.find("origin");
+        if (originValue && !originValue->isString())
+            return refuse("Choose one of the opening questlines.");
+        const std::string origin = originValue ? originValue->asString() : std::string();
+        if (!origin.empty() && !origins::find(origin))
+            return refuse("Choose one of the opening questlines.");
+        const auto* skipValue = given.find("skipTutorial");
+        if (skipValue && !skipValue->isBool())
+            return refuse("Invalid tutorial skip option.");
+        const auto* wardenValue = given.find("warden");
+        if (wardenValue && !wardenValue->isBool())
+            return refuse("Invalid Warden allegiance option.");
         auto grades = Value::object();
         for (const auto& [attribute, grade] : checked.grades)
             grades.add(attribute, grade);
         auto out = Value::object();
         out.add("grades", grades);
         out.add("tie", tie);
+        if (!origin.empty())
+            out.add("origin", origin);
+        if (skipValue && skipValue->asBool())
+            out.add("skipTutorial", true);
+        if (wardenValue && wardenValue->asBool())
+            out.add("warden", true);
         auto o = Value::object();
         o.add("ok", true);
         o.add("choices", out);

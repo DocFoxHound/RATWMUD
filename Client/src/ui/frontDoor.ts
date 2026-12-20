@@ -223,6 +223,7 @@ export class FrontDoor {
     tieRequired = false;
     draftTie = '';
     origins: Json[] = [];                    // Opening tutorial questlines & distinct map spawns by tier/allegiance.
+    private worldAcceptsOrigins = false;     // True when the arriving world's ticketLobby advertised origins.
     draftOrigin = '';
     draftSkipTutorial = false;               // Recurring players may pass on the opening tutorial questline.
     draftGrades: Record<string, string> = {};   // An attribute to "weak" or "strong" (plain when absent).
@@ -434,6 +435,9 @@ export class FrontDoor {
             this.tiers = isObject(event.tiers) ? event.tiers : null;
             this.starts = arr(event, 'starts').filter(isObject);
             this.ties = arr(event, 'ties').filter(isObject);
+            const arrivedOrigins = arr(event, 'origins').filter(isObject);
+            this.worldAcceptsOrigins = arrivedOrigins.length > 0;
+            if (arrivedOrigins.length) this.origins = arrivedOrigins;
             this.tieRequired = event.tieRequired === true;
             this.firstCharacter = event.firstCharacter === true;
             this.tierChoices = arr(event, 'tierChoices').filter((t): t is string => typeof t === 'string');
@@ -450,16 +454,19 @@ export class FrontDoor {
                 const saved = obj(this.characters.find(c => str(c, 'id') === str(wolf, 'id')) ?? null, 'choices');
                 this.draftGrades = gradesOf(obj(saved, 'grades'));
                 this.draftWarden = this.draftTier === 'quickened' && saved?.warden !== false;
-                this.draftTie = this.ties.some(t => str(t, 'id') === str(saved, 'tie')) ? str(saved, 'tie') : '';
+                this.draftOrigin = str(saved, 'origin');
+                this.draftSkipTutorial = saved?.skipTutorial === true;
+                this.syncDraftOrigin();
+                this.draftTie = this.origins.length ? '' : (this.ties.some(t => str(t, 'id') === str(saved, 'tie')) ? str(saved, 'tie') : '');
                 this.arriveTieChosen = false;
-                if (this.tieRequired && !this.draftTie) {
+                if (!this.origins.length && this.tieRequired && !this.draftTie) {
                     // A first wolf here must take a tie, and this one has none of its own: one is picked for it.
                     this.draftTie = this.randomTie('');
                     this.arriveTieChosen = !!this.draftTie;
                 }
                 this.draftStart = str(this.starts.find(t => t.suggested === true) ?? this.starts[0], 'id');
                 this.creationRequestId = this.creationFingerprint = '';
-                this.creatorTab = this.draftFamily && this.tierChoices.length > 1 ? 'gift' : 'arrival';
+                this.creatorTab = this.draftFamily && this.tierChoices.length > 1 ? 'gift' : (this.origins.length ? 'origin' : 'arrival');
             }
             this.stage = 'characters';
             if (ok) this.setMessage(this.arriveWelcome());
@@ -978,13 +985,18 @@ export class FrontDoor {
         this.draftGrades = gradesOf(obj(saved, 'grades'));
         this.draftTie = str(saved, 'tie');
         this.draftFamily = str(c, 'family');
-        this.draftTier = this.draftFamily ? 'gifted' : 'normal';
-        if (!['strengths', 'tie'].includes(this.creatorTab)) this.creatorTab = 'strengths';
+        this.draftTier = c.quickened === true ? 'quickened' : (this.draftFamily ? 'gifted' : 'normal');
+        this.draftWarden = this.draftTier === 'quickened' && saved?.warden !== false;
+        this.draftOrigin = str(saved, 'origin');
+        this.draftSkipTutorial = saved?.skipTutorial === true;
+        this.syncDraftOrigin();
+        const secondTab = this.origins.length ? 'origin' : 'tie';
+        if (!['strengths', secondTab].includes(this.creatorTab)) this.creatorTab = 'strengths';
         this.setMessage('');
         this.show('choices');
     }
 
-    /** Strengths and tie for a wolf already made (the user, 2026-11-14: in the character editor, not at each arrival).
+    /** Strengths and opening questline/tie for a wolf already made (the user, 2026-11-14: in the character editor, not at each arrival).
      *  Kept with the wolf on central; each world takes them at the wolf's first arrival there. */
     private choicesPage(): HTMLElement {
         const wolf = this.characters.find(c => str(c, 'id') === this.choicesWolf) ?? null;
@@ -993,8 +1005,9 @@ export class FrontDoor {
         const age = num(wolf, 'age', 18);
         const canvas = el('canvas', {className: 'portrait painted', width: 960, height: 660});
         this.portraitCanvas = canvas;
+        const secondTab: [string, string] = this.origins.length ? ['origin', 'Opening Quest'] : ['tie', 'Tie'];
         const preview = el('section', {className: 'door-card door-preview'},
-            el('p', {className: 'gold small'}, 'STRENGTHS & TIE'),
+            el('p', {className: 'gold small'}, this.origins.length ? 'STRENGTHS & OPENING QUEST' : 'STRENGTHS & TIE'),
             this.wolfId(el('h2', {className: 'name'}, str(wolf, 'name')),
                 el('p', {className: 'sage large pre'}, `${stageName(age)} · age ${age.toFixed(0)}${this.caption(wolf, '\n')}`)),
             canvas,
@@ -1002,7 +1015,7 @@ export class FrontDoor {
         const tabs = el('div', {className: 'creator-tabs'});
         const panel = el('div', {className: 'creator-panel'});
         const render = () => {
-            tabs.replaceChildren(...([['strengths', 'Strengths'], ['tie', 'Tie']] as Array<[string, string]>).map(([id, label]) => {
+            tabs.replaceChildren(...([['strengths', 'Strengths'], secondTab] as Array<[string, string]>).map(([id, label]) => {
                 const b = el('button', {type: 'button', className: id === this.creatorTab ? 'tab active' : 'tab', textContent: label});
                 b.dataset.tab = id;
                 b.addEventListener('click', () => {
@@ -1011,9 +1024,10 @@ export class FrontDoor {
                 });
                 return b;
             }));
-            panel.replaceChildren(...(this.creatorTab === 'tie' ? this.tiePanel(render) : this.strengthsPanel(render)));
+            panel.replaceChildren(...(this.creatorTab === 'origin' ? this.originPanel(render)
+                : this.creatorTab === 'tie' ? this.tiePanel(render) : this.strengthsPanel(render)));
         };
-        if (!['strengths', 'tie'].includes(this.creatorTab)) this.creatorTab = 'strengths';
+        if (!['strengths', secondTab[0]].includes(this.creatorTab)) this.creatorTab = 'strengths';
         render();
         const save = this.button('SAVE', () => this.saveChoices(), true);
         save.dataset.action = 'save-choices';
@@ -1027,7 +1041,11 @@ export class FrontDoor {
         if (this.busy || this.page !== 'choices') return;
         if (this.creation && !this.buildFits(this.draftGrades)) return this.setMessage('That build costs more points than there are.', true);
         this.setMessage('Saving…');
-        this.submit({type: 'wolf_choices', id: this.choicesWolf, choices: {grades: {...this.draftGrades}, tie: this.draftTie}});
+        const choices: Json = {grades: {...this.draftGrades}, tie: this.origins.length ? '' : this.draftTie};
+        if (this.draftOrigin) choices.origin = this.draftOrigin;
+        if (this.draftSkipTutorial) choices.skipTutorial = true;
+        if (this.draftTier === 'quickened' && this.draftWarden) choices.warden = true;
+        this.submit({type: 'wolf_choices', id: this.choicesWolf, choices});
     }
 
     // ------------------------------------------------------------------ The servers (central mode)
@@ -1398,7 +1416,7 @@ export class FrontDoor {
         const canvas = el('canvas', {className: 'portrait painted', width: 960, height: 660});
         this.portraitCanvas = canvas;
         const tabNames: Array<[string, string]> = [...(this.draftFamily && this.tierChoices.length > 1 ? [['gift', 'Gift'] as [string, string]] : []),
-            ['arrival', 'Arrival']];
+            ...(this.origins.length ? [['origin', 'Opening Quest'] as [string, string]] : [['arrival', 'Arrival'] as [string, string]])];
         if (!tabNames.some(([id]) => id === this.creatorTab)) this.creatorTab = tabNames[0][0];
         const tabs = el('div', {className: 'creator-tabs'});
         const panel = el('div', {className: 'creator-panel'});
@@ -1415,14 +1433,17 @@ export class FrontDoor {
                 return b;
             }));
             const changed = () => render();
-            panel.replaceChildren(...(this.creatorTab === 'gift' ? this.arriveGiftPanel(changed) : this.arrivalPanel(changed)));
+            panel.replaceChildren(...(this.creatorTab === 'gift' ? this.arriveGiftPanel(changed)
+                : this.creatorTab === 'origin' ? this.originPanel(changed) : this.arrivalPanel(changed)));
         };
         render();
         const own = el('div', {className: 'arrive-own'},
             el('span', {className: 'gift-heading'}, 'FROM THE CHARACTER EDITOR'),
             el('p', {className: 'muted'}, this.gradesWords(this.draftGrades)),
-            el('p', {className: 'muted'}, `Tie: ${this.draftTie ? this.tieLine(this.draftTie) : 'none'}${this.arriveTieChosen
-                ? ' (a first wolf here takes a tie: this one was picked for them)' : ''}`));
+            ...(this.origins.length
+                ? [el('p', {className: 'gold'}, this.originReviewLine())]
+                : [el('p', {className: 'muted'}, `Tie: ${this.draftTie ? this.tieLine(this.draftTie) : 'none'}${this.arriveTieChosen
+                    ? ' (a first wolf here takes a tie: this one was picked for them)' : ''}`)]));
         const preview = el('section', {className: 'door-card door-preview'},
             el('p', {className: 'gold small'}, `FIRST TIME IN ${this.arriveWorld.toUpperCase()}`),
             this.wolfId(nameHeading, summary), canvas,
@@ -1439,7 +1460,7 @@ export class FrontDoor {
     /** The arrive page's line: what there is to choose in this world, and only that. */
     private arriveWelcome(): string {
         const choices = [...(this.draftFamily && this.tierChoices.length > 1 ? ['how their Gift shows here'] : []),
-            ...(this.starts.length > 1 ? ['where they arrive'] : [])];
+            ...(this.origins.length ? ['their opening questline'] : (this.starts.length > 1 ? ['where they arrive'] : []))];
         const list = choices.length > 1 ? `${choices.slice(0, -1).join(', ')} and ${choices.at(-1)}` : choices[0];
         return list ? `Welcome to ${this.arriveWorld || 'this world'}. Choose ${list}.` : `Welcome to ${this.arriveWorld || 'this world'}.`;
     }
@@ -1483,10 +1504,10 @@ export class FrontDoor {
         }
         const command: Json = {type: 'character_arrive', tier: this.draftTier};
         if (this.draftTier === 'quickened' && this.draftWarden) command.warden = true;
-        if (this.draftOrigin) command.origin = this.draftOrigin;
-        if (this.draftSkipTutorial) command.skipTutorial = true;
+        if (this.worldAcceptsOrigins && this.draftOrigin) command.origin = this.draftOrigin;
+        if (this.worldAcceptsOrigins && this.draftSkipTutorial) command.skipTutorial = true;
         if (this.draftStart && this.starts.some(t => str(t, 'id') === this.draftStart)) command.start = this.draftStart;
-        if (this.draftTie && !this.draftOrigin) command.tie = this.draftTie;
+        if (this.draftTie && !(this.worldAcceptsOrigins && this.draftOrigin)) command.tie = this.draftTie;
         if (Object.keys(this.draftGrades).length) command.build = {grades: {...this.draftGrades}};
         const fingerprint = JSON.stringify(command);
         if (!this.creationRequestId || this.creationFingerprint !== fingerprint) {
@@ -1628,7 +1649,9 @@ export class FrontDoor {
                     `${this.draftTier === 'quickened' ? ' (a world\'s host may keep Quickened wolves out).' : '.'}`
                     : 'Gift: none. Your wolf is Normal in every world.'),
                 ...this.buildReview(),
-                ...(this.ties.length ? [el('p', {className: 'muted'}, `Tie: ${this.draftTie ? this.tieLine(this.draftTie) : 'none'}`)] : []),
+                ...(this.origins.length
+                    ? [el('p', {className: 'gold'}, this.originReviewLine())]
+                    : (this.ties.length ? [el('p', {className: 'muted'}, `Tie: ${this.draftTie ? this.tieLine(this.draftTie) : 'none'}`)] : [])),
                 el('p', {className: 'muted large'}, 'Creating saves this wolf to your account on central: their name, age, sex and Gift never change; their ' +
                     'look, strengths and tie can. Each world takes the strengths and the tie at their first arrival there.'));
         } else {
@@ -2355,8 +2378,11 @@ export class FrontDoor {
         if (this.busy || !this.draftAppearance || this.page !== 'review') return;
         this.settleLook();
         if (this.mode === 'central') {
-            const wolf: Json = {type: 'wolf_create', name: this.draftName, age: this.draftAge, appearance: this.draftAppearance,
-                choices: {grades: {...this.draftGrades}, tie: this.draftTie, ...(this.draftTier === 'quickened' && this.draftWarden ? {warden: true} : {})}};
+            const choices: Json = {grades: {...this.draftGrades}, tie: this.origins.length ? '' : this.draftTie};
+            if (this.draftOrigin) choices.origin = this.draftOrigin;
+            if (this.draftSkipTutorial) choices.skipTutorial = true;
+            if (this.draftTier === 'quickened' && this.draftWarden) choices.warden = true;
+            const wolf: Json = {type: 'wolf_create', name: this.draftName, age: this.draftAge, appearance: this.draftAppearance, choices};
             if (this.draftFamily) wolf.family = this.draftFamily;
             if (this.draftFamily && this.draftTier === 'quickened') wolf.quickened = true;   // (For good: doc 49, 9.1.)
             this.setMessage('Creating your wolf…');

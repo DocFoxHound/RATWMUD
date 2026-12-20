@@ -850,7 +850,7 @@ class Central:
             if not got.get('ok') or not isinstance(got.get('gifts'), dict):
                 raise refused(503, 'The creator\'s rules cannot be read just now.', 'identity_unavailable')
             self._rules = {'gifts': got['gifts'], 'slots': WOLF_SLOTS, 'ages': [6, 99]}
-            for key in ('creation', 'ties', 'nameMost', 'unlocks'):
+            for key in ('creation', 'ties', 'origins', 'nameMost', 'unlocks'):
                 if key in got:
                     self._rules[key] = got[key]
         return ok(**self._rules)

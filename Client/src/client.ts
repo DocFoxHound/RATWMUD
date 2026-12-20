@@ -13,6 +13,7 @@ import {addressText, compatibility, fetchStatus, isLoopback, parseAddress, serve
     type WorldStatus} from './net/worlds.ts';
 import type {SessionView} from './net/session.ts';
 import {FrontDoor, type DoorWorld} from './ui/frontDoor.ts';
+import {DefaultOrigins} from './ui/defaultOrigins.ts';
 import {artCache} from './ui/artwork.ts';
 import {ask} from './ui/dialog.ts';
 import {Play} from './play.ts';
@@ -40,7 +41,8 @@ export class ClientApp {
     account: Json | null = null;
     wolves: Json[] = [];
     gifts: Json | null = null;
-    rules: Json = {};                                // Central's creator rules beyond the families: strengths, ties, unlocks, the name limit.
+    rules: Json = {};                                // Central's creator rules beyond the families: strengths, ties, origins, unlocks, the name limit.
+    private centralHasOrigins = false;               // True once central's /rules serves origins and accepts them in wolf choices.
     listed: ListedWorld[] = [];
     hostWorlds: HostWorld[] = [];                    // The Host page: the account's own worlds, and how many it may have.
     hostMost = 3;
@@ -109,7 +111,7 @@ export class ClientApp {
         }
         door.receive({type: 'lobby', stage: 'characters', ok: stage === 'characters' ? ok : true, message: stage === 'characters' ? text : '',
             characters: this.wolves.map(w => ({id: str(w, 'id'), name: str(w, 'name'), age: num(w, 'age', 18), appearance: w.appearance,
-                family: str(w, 'family'), quickened: w.quickened === true, choices: isObject(w.choices) ? w.choices : {}})),
+                family: str(w, 'family'), quickened: w.quickened === true, choices: this.mergedChoices(w)})),
             host: this.account?.host === true, quickened: this.account?.quickened === true, quickenedFanfare: this.takeFanfare(),
             who: str(this.account, 'username'), home,
             ...(this.gifts ? {gifts: this.gifts} : {}), ...this.rules});
@@ -219,20 +221,25 @@ export class ClientApp {
                 const wolf: Json = {name: c.name, age: c.age, appearance: c.appearance};
                 if (str(c, 'family')) wolf.family = str(c, 'family');
                 if (c.quickened === true) wolf.quickened = true;     // (Doc 49, 9.1: central refuses it for a locked account.)
-                if (isObject(c.choices)) wolf.choices = c.choices;
+                const rawChoices = isObject(c.choices) ? c.choices : null;
+                if (rawChoices) wolf.choices = this.choicesForCentral(rawChoices);
                 const made = await this.central.createWolf(wolf);
+                const madeId = str(made, 'id');
+                if (madeId && rawChoices) this.rememberLocalOrigin(madeId, rawChoices);
                 this.wolves = await this.central.wolves();
-                this.wolf = str(made, 'id');
+                this.wolf = madeId;
                 this.lobby('characters', true, `${str(made, 'name')} is made. Play from SERVERS on the main menu when you are ready.`);
             } else if (type === 'wolf_choices') {
-                // A wolf's strengths and tie (the Character Editor), kept on central for each world's first arrival.
+                // A wolf's strengths and opening questline/tie (the Character Editor), kept on central for each world's first arrival.
                 const id = str(c, 'id');
                 const wolf = this.wolves.find(w => str(w, 'id') === id);
                 if (!wolf) return this.lobby('characters', false, 'That wolf is not on this account any more.');
-                await this.central.patchWolf(id, num(wolf, 'revision', 1), {choices: isObject(c.choices) ? c.choices : {}});
+                const rawChoices = isObject(c.choices) ? c.choices : {};
+                this.rememberLocalOrigin(id, rawChoices);
+                await this.central.patchWolf(id, num(wolf, 'revision', 1), {choices: this.choicesForCentral(rawChoices)});
                 this.wolves = await this.central.wolves();
                 this.wolf = id;
-                this.lobby('characters', true, `${str(wolf, 'name')}'s strengths and tie are saved.`);
+                this.lobby('characters', true, `${str(wolf, 'name')}'s strengths and opening questline are saved.`);
             } else if (type === 'wolf_delete') {
                 const id = str(c, 'id');
                 const name = str(this.wolves.find(w => str(w, 'id') === id), 'name', 'The wolf');
@@ -293,14 +300,67 @@ export class ClientApp {
                 this.rules = {};
                 for (const key of ['creation', 'unlocks'] as const) if (isObject(rules[key])) this.rules[key] = rules[key];
                 if (Array.isArray(rules.ties)) this.rules.ties = rules.ties.filter(isObject);
+                if (Array.isArray(rules.origins) && rules.origins.length) {
+                    this.centralHasOrigins = true;
+                    this.rules.origins = rules.origins.filter(isObject);
+                } else {
+                    this.centralHasOrigins = false;
+                    this.rules.origins = DefaultOrigins;
+                }
                 if (typeof rules.nameMost === 'number') this.rules.nameMost = rules.nameMost;
             } catch {
                 // (The creator says the families haven't arrived; everything else works.)
+                this.centralHasOrigins = false;
+                this.rules.origins = DefaultOrigins;
             }
         }
         this.wolves = await this.central.wolves();
         if (!this.wolves.some(w => str(w, 'id') === this.wolf)) this.wolf = str(this.wolves[0], 'id');
         this.lobby('characters', true, text, true);
+    }
+
+    /** Choices sent to central: include origin/skipTutorial/warden when central supports them; strip for older central. */
+    private choicesForCentral(choices: Json): Json {
+        const out: Json = {grades: isObject(choices.grades) ? choices.grades : {}, tie: str(choices, 'tie')};
+        if (this.centralHasOrigins) {
+            if (str(choices, 'origin')) out.origin = str(choices, 'origin');
+            if (choices.skipTutorial === true) out.skipTutorial = true;
+            if (choices.warden === true) out.warden = true;
+        }
+        return out;
+    }
+
+    /** Remember a wolf's opening questline locally when talking to an older central so world arrival pre-fills it. */
+    private rememberLocalOrigin(wolfId: string, choices: Json) {
+        try {
+            const key = 'ratw.wolf.origins';
+            const map = JSON.parse(globalThis.localStorage?.getItem(key) || '{}') as Record<string, Json>;
+            map[wolfId] = {
+                origin: str(choices, 'origin'),
+                skipTutorial: choices.skipTutorial === true,
+                warden: choices.warden === true,
+            };
+            globalThis.localStorage?.setItem(key, JSON.stringify(map));
+        } catch {
+            // (Tests or sandboxed contexts without localStorage.)
+        }
+    }
+
+    private mergedChoices(w: Json): Json {
+        const base: Json = isObject(w.choices) ? {...w.choices} : {};
+        if (str(base, 'origin')) return base;
+        try {
+            const map = JSON.parse(globalThis.localStorage?.getItem('ratw.wolf.origins') || '{}') as Record<string, Json>;
+            const local = map[str(w, 'id')];
+            if (isObject(local)) {
+                if (str(local, 'origin')) base.origin = str(local, 'origin');
+                if (local.skipTutorial === true) base.skipTutorial = true;
+                if (local.warden === true) base.warden = true;
+            }
+        } catch {
+            // ignore
+        }
+        return base;
     }
 
     private signedOut(text: string, ok = true) {
