@@ -575,7 +575,12 @@ def _append_fd(path: Path, mode: int) -> int | None:
         except FileNotFoundError:
             pass
         try:
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK, mode)
+            try:
+                # Open existing file without O_CREAT first so Linux fs.protected_regular=2 (Ubuntu 26.04+) allows root
+                # to open a child-owned log file inside the sticky 1770 logs directory on container restart.
+                fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except FileNotFoundError:
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK, mode)
         except OSError as error:
             if error.errno not in (errno.ELOOP, errno.ENXIO, errno.EISDIR, errno.EEXIST, errno.EWOULDBLOCK):
                 raise
