@@ -290,6 +290,8 @@ bool World::recoveryAvailable(const Entity& e) const
 
 battle::Temperament World::temperamentOf(const Entity& e) const
 {
+    if (e.npc && e.id.rfind("tut_", 0) == 0)
+        return {36, "aggressive", 10};              // Instanced tutorial opponents stand and fight fairly.
     const auto* job = society_.jobOf(e.id);
     const auto folk = folk_.find(e.id);
     // A Dev Console fight's allies stand and fight like the watch.

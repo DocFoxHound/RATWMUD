@@ -2141,6 +2141,36 @@ class Game
     std::map<std::string, double> operatorActivity_, typingExpiry_, lastChat_, npcLastSpeech_, lastMovementSound_;
     // Cooldown map per (playerId + "|" + landmarkId) so ambient downwind scent whispers feel natural, never spammy.
     std::map<std::string, double> landmarkWhispered_;
+    // Playable instanced opening tutorials (Core/RatwGameTutorials.cpp)
+    struct TutorialPatrol
+    {
+        std::string npcId;
+        std::vector<Vec2> waypoints;
+        std::size_t nextIndex = 0;
+        double pauseLeft = 0.0;
+    };
+    struct TutorialInstance
+    {
+        std::string origin, title, cellId, returnCell;
+        Vec2 returnPos;
+        int step = 0, totalSteps = 4;
+        double phaseAt = 0.0, spottedGraceUntil = 0.0;
+        bool fightStarted = false, usedListen = false, usedSmell = false;
+        int spottedCount = 0;
+        std::string constableId;
+        std::vector<std::string> guardIds;
+        std::vector<TutorialPatrol> patrols;
+        std::string prompt, hint;
+    };
+    std::unordered_map<std::string, TutorialInstance> tutorials_;
+    static bool hasPlayableTutorial(const std::string& originId);
+    bool startPlayableTutorial(Connection* c, const std::string& playerId, const std::string& originId);
+    void onTutorialAction(const std::string& playerId, const std::string& action);
+    void finishPlayableTutorial(Connection* c, const std::string& playerId, bool skipped);
+    void abandonPlayableTutorial(const std::string& playerId);
+    void tutorialTick(double real);
+    void tutorialSpeak(const std::string& npcId, const std::string& line);
+    json::Value tutorialView(const std::string& playerId) const;
     // Active /smell & /listen sweep expiry + attentive stillness tracking per player.
     std::map<std::string, double> scentPulseUntil_;
     std::map<std::string, double> listenPulseUntil_;

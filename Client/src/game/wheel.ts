@@ -46,7 +46,7 @@ const Exact: Record<string, WheelGroup> = {
 };
 // The ground's commands (commands.ts), by kind.
 const Ground: Record<string, WheelGroup> = {
-    listen: 'senses', look: 'senses', smell: 'senses', track: 'senses',
+    listen: 'senses', look: 'senses', smell: 'senses', track: 'senses', crouch: 'senses',
     wait: 'rest', sit: 'rest', lay: 'rest', stand: 'rest',
     forage: 'wild', hunt: 'wild', giveup: 'wild',
     perform: 'social',

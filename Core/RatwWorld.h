@@ -266,6 +266,8 @@ struct Entity
     std::string id, name, cellId;
     Vec2 position, velocity;
     double facing = 0.0;
+    // Directional sight cone for patrolling guards / stealth encounters (0 = inactive).
+    double visionConeRange = 0.0, visionConeAngle = 0.0;
     // Stationary turns are authoritative, shortest-arc, and rate limited.
     double turnTarget = 0.0;
     bool turning = false;
@@ -1981,6 +1983,17 @@ class World
     std::vector<ScentInterestPoint> wolfTrailPoints(const std::string& observerId, bool activeSweep) const;
     // Audible movement/voice/fight sound pulses within hearing range for Listen mode's propagating soundwaves.
     std::vector<SoundPulse> audibleSounds(const std::string& observerId) const;
+    // Private instanced tutorial cell & NPC helpers + directional NPC vision cone checks.
+    bool createInstanceCell(const std::string& cellId, const std::string& name, const std::vector<std::string>& rows,
+                            bool outdoors = true, Weather weather = Weather::Rain, double windDir = 0.25, double windStrength = 0.65);
+    void removeInstanceCell(const std::string& cellId);
+    bool setInstanceTile(const std::string& cellId, int x, int y, char glyph);
+    Entity& addInstanceNpc(const std::string& id, const std::string& name, const std::string& cellId, Vec2 pos, double facing,
+                           const Appearance& look);
+    void removeInstanceNpc(const std::string& id);
+    bool inVisionCone(const Entity& watcher, const Entity& target) const;
+    Result startTutorialBattle(const std::string& attacker, const std::string& target);
+    void reviveTutorialEntity(const std::string& id, double health);
 
   private:
     // Reads one cell file named by the manifest into `text`; returns a problem, or "" on success.

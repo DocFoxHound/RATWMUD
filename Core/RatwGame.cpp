@@ -3219,13 +3219,18 @@ bool Game::enterCharacter(Connection* c, const std::string& actor, const std::st
         }
         else
         {
-            if (const auto* spec = origins::find(player.origin))
+            if (hasPlayableTutorial(player.origin) && startPlayableTutorial(c, actor, player.origin))
+                ;
+            else
             {
-                send(c, origins::introEvent(*spec));
-                system(c, "Opening Questline — " + spec->name + " (" + spec->region + "):\n" + spec->welcome +
-                              "\n(Check the Active Quests tracker on the right, or open your Journal anytime.)");
+                if (const auto* spec = origins::find(player.origin))
+                {
+                    send(c, origins::introEvent(*spec));
+                    system(c, "Opening Questline — " + spec->name + " (" + spec->region + "):\n" + spec->welcome +
+                                  "\n(Check the Active Quests tracker on the right, or open your Journal anytime.)");
+                }
+                world_.recordEvent({"welcome", actor, player.origin, player.cellId, 0, 0, player.origin, 0, 0, player.origin});
             }
-            world_.recordEvent({"welcome", actor, player.origin, player.cellId, 0, 0, player.origin, 0, 0, player.origin});
         }
     }
     for (const auto& words : hostNotes)
@@ -3259,7 +3264,10 @@ void Game::leaveCharacter(Connection* c)
     const auto id = c->entityId;
     const bool had = !id.empty();
     if (had)
+    {
+        abandonPlayableTutorial(id);
         cameOrWent(c, false);                      // (Their friends' lists change: doc 50, 4.)
+    }
     if (auto* e = world_.entity(id))
     {
         e->typing = false;
@@ -3925,6 +3933,7 @@ void Game::tick(double dt)
     storylineTick(dt);                              // (Storylines' places, chains, idle tales: doc 58.)
     storyWatchTick(real);                           // (What the live stories watch: the calendar, the weather; doc 85, Phase 8.)
     landmarkTick(real);                             // (First-visit landmark discovery & downwind scent pulls.)
+    tutorialTick(real);                             // (Instanced playable opening tutorial scenes & guard patrols.)
     tendStorytellers(dt);                           // (Visitors, the kept log, credits: doc 58.)
     holdTick(dt);
     refreshChapterViews(real);
@@ -4939,6 +4948,19 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
     if (auto party = partyView(id); !party.isNull())
         self.set("party", std::move(party));
     if (scene.isObject()) self.set("scene", std::move(scene));
+    if (auto tv = tutorialView(view.self.id); tv.isObject())
+        self.set("tutorial", std::move(tv));
+    {
+        const double nowT = world_.time();
+        const auto pulseIt = scentPulseUntil_.find(view.self.id);
+        const double pulseLeft = pulseIt != scentPulseUntil_.end() ? std::max(0.0, pulseIt->second - nowT) : 0.0;
+        const auto stillIt = stillSeconds_.find(view.self.id);
+        const double stillSecs = stillIt != stillSeconds_.end() ? stillIt->second : 0.0;
+        if (pulseLeft > 0.0)
+            self.set("scentPulse", pulseLeft);
+        if (pulseLeft > 0.0 || stillSecs >= 2.0)
+            self.set("scentAttentive", true);
+    }
     root.add("self", self);
     auto cell = Value::object();
     cell.add("id", view.cell.id);
@@ -5744,10 +5766,6 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
         const auto stillIt = stillSeconds_.find(view.self.id);
         const double stillSecs = stillIt != stillSeconds_.end() ? stillIt->second : 0.0;
         const bool attentive = pulseActive || stillSecs >= 2.0;
-        if (pulseLeft > 0.0)
-            self.set("scentPulse", pulseLeft);
-        if (attentive)
-            self.set("scentAttentive", true);
 
         // Effective nose reach for revealing POIs by scent.
         std::map<std::string, double> lmHitDist;
@@ -6971,12 +6989,21 @@ void Game::command(Connection* c, const std::string& raw)
         if (result.ok && type == "forage")
             record(Economy | Character, id);
     }
+    else if (type == "tutorial_skip")
+    {
+        finishPlayableTutorial(c, id, true);
+        result = {true, {}, {}};
+    }
     else if (type == "gather" || type == "eat")
     {
         result = type == "gather" ? world_.gather(id) : world_.eat(id);
         report = true;
         if (result.ok)
+        {
             record(Economy | Character, id);
+            if (type == "eat")
+                onTutorialAction(id, "eat");
+        }
     }
     else if (type == "front" && options_.devTools)
     {
@@ -7414,7 +7441,7 @@ void Game::command(Connection* c, const std::string& raw)
             return std::hypot(e.position.x - player->position.x, e.position.y - player->position.y);
         };
         if (target.empty() && (action == "look" || action == "listen" || action == "smell" || action == "wait" || action == "sit" ||
-                               action == "lay" || action == "stand" || action == "session_end"))
+                               action == "lay" || action == "crouch" || action == "stand" || action == "session_end"))
         {
             operatorActivity_[id] = now();
             if (action == "look")
@@ -7423,12 +7450,14 @@ void Game::command(Connection* c, const std::string& raw)
             else if (action == "listen")
             {
                 listenPulseUntil_[id] = world_.time() + 20.0;
+                onTutorialAction(id, "listen");
                 // Listening updates auditory awareness visually via soundwaves without dumping chatter into chat.
             }
             else if (action == "smell")
             {
                 // Active /smell sweep intensifies misty scent hazes for POIs, trails, and sneaking wolves for 18s.
                 scentPulseUntil_[id] = world_.time() + 18.0;
+                onTutorialAction(id, "smell");
                 const auto lmHits = world_.landmarkScentHits(id);
                 if (player->smell <= 0 || player->noseHealth <= 0)
                     system(c, "You cannot distinguish scents with your nose in its current condition.");
@@ -7476,15 +7505,23 @@ void Game::command(Connection* c, const std::string& raw)
             {
                 world_.stop(id);
             }
+            else if (action == "crouch")
+            {
+                result = world_.setPosture(id, "crouching");
+            }
             else
             {
+                const bool wasCrouching = player->posture == "crouching";
                 result = world_.setPosture(id, action == "sit" ? "sitting" : action == "lay" ? "lying" : "standing");
-                auto post = parsePost("/" + action);
-                if (player->posture == "rising")
-                    for (auto& segment : post.segments)
-                        if (segment.kind == "state" && segment.text == "stands up.")
-                            segment.text = "begins to stand.";
-                publish(id, post, Voice::Speak);
+                if (!(action == "stand" && wasCrouching))
+                {
+                    auto post = parsePost("/" + action);
+                    if (player->posture == "rising")
+                        for (auto& segment : post.segments)
+                            if (segment.kind == "state" && segment.text == "stands up.")
+                                segment.text = "begins to stand.";
+                    publish(id, post, Voice::Speak);
+                }
             }
         }
         else if (action == "mark" || action == "trace")

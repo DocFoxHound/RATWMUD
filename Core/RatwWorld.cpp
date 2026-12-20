@@ -6876,6 +6876,146 @@ std::vector<SoundPulse> World::audibleSounds(const std::string& observerId) cons
     return out;
 }
 
+bool World::createInstanceCell(const std::string& cellId, const std::string& name, const std::vector<std::string>& rows,
+                               bool outdoors, Weather weather, double windDir, double windStrength)
+{
+    if (cellId.empty() || rows.empty() || rows.front().empty())
+        return false;
+    Cell c;
+    c.id = cellId;
+    c.name = name;
+    c.description = "Rain lashes the slick cobblestones and timber alleys behind the Sump Watch warehouse.";
+    c.outdoors = outdoors;
+    c.weather = weather;
+    c.usual = weather;
+    c.seasonalWeather = false;
+    c.wind = {windDir, windStrength, false};
+    c.width = int(rows.front().size());
+    c.height = int(rows.size());
+    c.loaded = true;
+    c.tiles.reserve(std::size_t(c.width) * std::size_t(c.height));
+    for (const auto& row : rows)
+    {
+        if (int(row.size()) != c.width)
+            return false;
+        for (char glyph : row)
+            c.tiles.push_back(terrainInfo(glyph) ? fromGlyph(glyph) : fromGlyph('.'));
+    }
+    cells_[cellId] = std::move(c);
+    views_.clear();
+    entitiesChanged();
+    return true;
+}
+
+bool World::setInstanceTile(const std::string& cellId, int x, int y, char glyph)
+{
+    auto it = cells_.find(cellId);
+    if (it == cells_.end())
+        return false;
+    auto* t = it->second.tile(x, y);
+    if (!t || !terrainInfo(glyph))
+        return false;
+    *t = fromGlyph(glyph);
+    views_.clear();
+    return true;
+}
+
+void World::removeInstanceCell(const std::string& cellId)
+{
+    if (cellId.empty())
+        return;
+    std::vector<std::string> doomed;
+    for (const auto& [id, e] : entities_)
+        if (e.cellId == cellId && e.transient)
+            doomed.push_back(id);
+    for (const auto& id : doomed)
+        removeInstanceNpc(id);
+    landmarks_.erase(std::remove_if(landmarks_.begin(), landmarks_.end(),
+                                    [&](const Landmark& l) { return l.cellId == cellId; }),
+                     landmarks_.end());
+    cells_.erase(cellId);
+    views_.clear();
+    entitiesChanged();
+}
+
+Entity& World::addInstanceNpc(const std::string& id, const std::string& name, const std::string& cellId, Vec2 pos,
+                              double facing, const Appearance& look)
+{
+    Entity e;
+    e.id = id;
+    e.name = name;
+    e.cellId = cellId;
+    e.position = pos;
+    e.facing = facing;
+    e.turnTarget = facing;
+    e.npc = true;
+    e.transient = true;
+    e.offstage = false;
+    e.age = 28;
+    e.appearance = look;
+    e.speakingColor = int(std::hash<std::string>{}(id) % 32);
+    e.stamina = 100.0;
+    entities_[id] = std::move(e);
+    entitiesChanged();
+    return entities_.at(id);
+}
+
+void World::removeInstanceNpc(const std::string& id)
+{
+    wolfTrails_.erase(id);
+    entities_.erase(id);
+    entitiesChanged();
+}
+
+bool World::inVisionCone(const Entity& watcher, const Entity& target) const
+{
+    if (watcher.cellId != target.cellId || watcher.dead || watcher.downedLeft > 0 || watcher.visionConeRange <= 0.0 ||
+        watcher.visionConeAngle <= 0.0)
+        return false;
+    const double dx = target.position.x - watcher.position.x;
+    const double dy = target.position.y - watcher.position.y;
+    const double dist = std::hypot(dx, dy);
+    const double effectiveRange = target.posture == "crouching" ? watcher.visionConeRange * 0.86 : watcher.visionConeRange;
+    if (dist > effectiveRange)
+        return false;
+    if (dist > 0.35)
+    {
+        const double ang = std::atan2(dy, dx);
+        const double diff = std::abs(std::remainder(ang - watcher.facing, 2.0 * Pi));
+        if (diff > watcher.visionConeAngle)
+            return false;
+    }
+    if (!lineOfSight(watcher.cellId, watcher.position, target.position))
+        return false;
+    // Match the rendered vision cone 1-to-1: solid cover (crates, barrels, tables, pillars, walls) blocks sight!
+    if (const auto* c = cell(watcher.cellId); c && dist > 0.35)
+    {
+        const double ux = dx / dist, uy = dy / dist;
+        for (double d = 0.35; d < dist - 0.25; d += 0.25)
+        {
+            const int tx = int(std::floor(watcher.position.x + ux * d));
+            const int ty = int(std::floor(watcher.position.y + uy * d));
+            const auto* t = c->tile(tx, ty);
+            if (t && (t->opaque || t->solid))
+                return false;
+        }
+    }
+    return true;
+}
+
+Result World::startTutorialBattle(const std::string& attacker, const std::string& target)
+{
+    settleUntil_.erase(attacker);
+    settleUntil_.erase(target);
+    return startBattle(attacker, target, false, "spar");
+}
+
+void World::reviveTutorialEntity(const std::string& id, double health)
+{
+    if (auto* e = entity(id))
+        standUp(*e, health);
+}
+
 std::vector<ScentCue> World::scentCues(const std::string& observerId) const
 {
     const auto* observer = entity(observerId);

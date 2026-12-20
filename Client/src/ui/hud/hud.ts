@@ -98,6 +98,11 @@ export class Hud {
     private worldTab: HTMLButtonElement;
     private listenTab: HTMLButtonElement;
     private senseBanner: HTMLElement;
+    private tutorialBar: HTMLElement;
+    private tutorialPips: HTMLElement;
+    private tutorialPrompt: HTMLElement;
+    private tutorialHint: HTMLElement;
+    private tutorialKey = '';
     private trackingHint: HTMLElement;
     private trackingWords: HTMLElement;
     private huntButton: HTMLButtonElement;
@@ -212,6 +217,15 @@ export class Hud {
         // The keys, on the pointer (what the bottom bar used to say).
         this.keysHelp = el('span', 'env-icon keys-help', head);
         setIcon(this.keysHelp, NavIcons.help, MapKeys);
+        this.tutorialBar = el('div', 'tutorial-bar', center);
+        const tutLeft = el('div', 'tutorial-bar-left', this.tutorialBar);
+        this.tutorialPips = el('div', 'tutorial-pips', tutLeft);
+        const tutCopy = el('div', 'tutorial-copy', tutLeft);
+        this.tutorialPrompt = el('div', 'tutorial-prompt', tutCopy);
+        this.tutorialHint = el('div', 'tutorial-hint', tutCopy);
+        button('Skip', 'tutorial-skip', this.tutorialBar, () => state.send({type: 'tutorial_skip'})).title =
+            'Skip the opening tutorial and step straight into Ridgemere with your starting kit';
+        show(this.tutorialBar, false);
         this.mapWrap = el('div', 'map', center);
         this.canvas = el('canvas', '', this.mapWrap);
         this.canvas.tabIndex = 0;
@@ -364,6 +378,28 @@ export class Hud {
         setClass(this.localTab, 'active', !s.worldMap);
         setClass(this.worldTab, 'active', s.worldMap);
         setClass(this.listenTab, 'active', s.listening);
+        const tut = obj(self, 'tutorial');
+        const showTut = !!tut && !s.worldMap;
+        show(this.tutorialBar, showTut);
+        if (showTut) {
+            const step = Math.max(1, Math.trunc(num(tut, 'step', 1)));
+            const total = Math.max(1, Math.trunc(num(tut, 'total', 4)));
+            const prompt = str(tut, 'prompt');
+            const hint = str(tut, 'hint');
+            const tKey = `${step}|${total}|${prompt}|${hint}`;
+            if (tKey !== this.tutorialKey) {
+                this.tutorialKey = tKey;
+                this.tutorialPips.replaceChildren();
+                for (let i = 1; i <= total; ++i) {
+                    el('span', `tutorial-pip${i === step ? ' active' : i < step ? ' done' : ''}`, this.tutorialPips);
+                }
+                setText(this.tutorialPrompt, prompt);
+                setText(this.tutorialHint, hint);
+                show(this.tutorialHint, !!hint);
+            }
+        } else {
+            this.tutorialKey = '';
+        }
         const activeModes: string[] = [];
         if (s.scenting) activeModes.push('SCENTING · Stand still as trails and landmarks slowly appear');
         if (s.listening) activeModes.push('LISTENING · Stand still to watch soundwaves ripple');

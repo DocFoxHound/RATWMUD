@@ -34,6 +34,7 @@ export const Commands: SlashCommand[] = [
     {name: 'track', help: 'Toggle tracking: smell for trails, follow their marks, then hunt', wheel: 'Track game', when: notFighting,
         run: page('track')},
     {name: 'wait', help: 'Wait a moment, doing nothing', wheel: 'Wait', run: s => s.sendAction('wait')},
+    {name: 'crouch', help: 'Crouch low to sneak quietly past guards', key: 'X', wheel: 'Crouch / Sneak', when: s => notFighting(s) && str(self(s), 'posture', 'standing') !== 'crouching', run: s => s.sendAction('crouch')},
     {name: 'sit', help: 'Sit down (written in the story)', wheel: 'Sit', story: true, when: notFighting, run: s => s.sendAction('sit')},
     {name: 'lay', help: 'Lie down: six hours in a bed is a full rest', wheel: 'Lie down', story: true, when: notFighting, run: s => s.sendAction('lay')},
     {name: 'stand', help: 'Stand up', wheel: 'Stand', story: true, when: s => notFighting(s) && lying(s), run: s => s.sendAction('stand')},

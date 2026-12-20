@@ -173,6 +173,8 @@ export interface EntityView {
     mentorFree: boolean;        // ...and, for a newcomer's eyes, is free to take one now: marked on the map.
     groomed?: boolean;          // Freshly groomed by another (doc 55, 7): anyone who looks sees it.
     beyond?: boolean;           // In a cell beside this one, on the screen past a seam (doc 80): placed in this cell's tiles.
+    visionConeRange?: number;   // Directional sight cone range for patrolling guards (0 = none).
+    visionConeAngle?: number;   // Half-angle in radians of the directional sight cone.
     placed?: boolean;           // The own wolf has been drawn once (it then eases instead of jumping).
     // The last line heard from them, for its bubble over them (bubbles.ts), while it lasts; its colour is theirs.
     said?: string;
@@ -894,6 +896,8 @@ export class GameState {
             view.mentorFree = bool(e, 'mentorFree');
             view.groomed = bool(e, 'groomed');
             view.beyond = !!str(e, 'cell') && str(e, 'cell') !== newId && id !== this.selfId;
+            view.visionConeRange = num(e, 'visionConeRange', 0);
+            view.visionConeAngle = num(e, 'visionConeAngle', 0);
             view.gear = objects(e, 'gear').map(g => ({place: str(g, 'place'), name: str(g, 'name'), weapon: bool(g, 'weapon'), protect: num(g, 'protect')}));
             view.actions = arr(e, 'actions').filter((a): a is string => typeof a === 'string');
             if (!view.actions.length) view.actions = ['inspect'];
@@ -2746,7 +2750,12 @@ export class GameState {
             return true;
         }
         if (code === 'KeyL') {
-            this.sendAction('listen');
+            this.toggleListening();
+            return true;
+        }
+        if (code === 'KeyX' && !this.battle) {
+            const p = str(obj(this.snapshot, 'self'), 'posture', 'standing');
+            this.sendAction(p === 'crouching' ? 'stand' : 'crouch');
             return true;
         }
         if (code === 'KeyT' && !this.dialogue && !this.battle) {

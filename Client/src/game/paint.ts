@@ -863,6 +863,53 @@ export class GamePainter {
         c.restore();
     }
 
+    /** Translucent directional vision cones in front of patrolling guards, clipped cleanly by walls and cover. */
+    private drawVisionCones(ox: number, oy: number, tile: number) {
+        const s = this.s, c = this.p.ctx;
+        if (s.battle) return;
+        const Rays = 28;
+        const stepTiles = 0.25;
+        for (const e of s.entities.values()) {
+            if (e.self || e.beyond || !e.visionConeRange || !e.visionConeAngle) continue;
+            const range = e.visionConeRange;
+            const half = e.visionConeAngle;
+            const gx = ox + e.x * tile, gy = oy + e.y * tile;
+            const pts: Point[] = [[gx, gy]];
+            for (let i = 0; i <= Rays; ++i) {
+                const ang = e.facing - half + (i / Rays) * half * 2;
+                const dx = Math.cos(ang), dy = Math.sin(ang);
+                let hit = range;
+                for (let d = stepTiles; d <= range; d += stepTiles) {
+                    const tx = Math.floor(e.x + dx * d);
+                    const ty = Math.floor(e.y + dy * d);
+                    const g = s.glyphAt(tx, ty);
+                    if (!g || g === ' ') continue;
+                    const info = terrainInfo(g);
+                    if (info && (info.kind === 'wall' || info.kind === 'cliff' || info.kind === 'table' || info.solid)) {
+                        hit = Math.max(0.25, d);
+                        break;
+                    }
+                }
+                pts.push([ox + (e.x + dx * hit) * tile, oy + (e.y + dy * hit) * tile]);
+            }
+            c.save();
+            const grad = c.createRadialGradient(gx, gy, tile * 0.2, gx, gy, range * tile);
+            grad.addColorStop(0, 'rgba(232, 162, 74, 0.30)');
+            grad.addColorStop(0.7, 'rgba(224, 128, 68, 0.16)');
+            grad.addColorStop(1, 'rgba(218, 96, 62, 0.03)');
+            c.beginPath();
+            c.moveTo(pts[0][0], pts[0][1]);
+            for (let i = 1; i < pts.length; ++i) c.lineTo(pts[i][0], pts[i][1]);
+            c.closePath();
+            c.fillStyle = grad;
+            c.fill();
+            c.strokeStyle = 'rgba(236, 170, 86, 0.38)';
+            c.lineWidth = 1.25;
+            c.stroke();
+            c.restore();
+        }
+    }
+
     /** Misty atmospheric scent hazes over POIs and sneaking wolves, scaled by Scent skill + stillness focus,
      *  plus a gentle expanding lavender-amber scent wave when actively smelling. */
     private drawLandmarks(ox: number, oy: number, tile: number) {
@@ -1930,6 +1977,7 @@ export class GamePainter {
                 }
             }
         }
+        if (!s.battle) this.drawVisionCones(ox, oy, tile);
         if (!s.battle) this.drawLandmarks(ox, oy, tile);
         if (!s.battle) this.drawSoundWaves(ox, oy, tile);
         if (!s.battle) this.drawBubbles(ox, oy, tile);

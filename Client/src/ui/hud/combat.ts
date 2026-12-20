@@ -851,7 +851,7 @@ export class CombatScreen {
         const fallen = me?.status === 'fighting' || won
             ? b.fighters.filter(f => f.id !== s.selfId && f.status === 'downed').map(f => ({id: f.id, name: f.name})) : [];
         return {title, tone: !me || even ? 'even' : won ? 'win' : 'lose', banner: b.banner, dealt, taken, notes, fallen, observer: !me,
-            until: s.clock + 16, fight: b.id};
+            until: obj(obj(s.snapshot, 'self'), 'tutorial') ? 0 : s.clock + 16, fight: b.id};
     }
 
     /** The fight's settled scene, as this wolf sees it: its pay and whom it may star (doc 33's roleplay review). */
