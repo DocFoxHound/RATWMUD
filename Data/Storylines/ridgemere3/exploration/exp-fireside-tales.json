@@ -1,0 +1,230 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-fireside-tales",
+  "title": "Fireside Tales of Ridgemere",
+  "prefix": "ft",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "heard_grey_gull",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf heard Rosamund Tarridge's wilderness rumor at The Grey Gull Inn."
+    },
+    {
+      "id": "heard_sailors_rest",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf heard Mab Carlisle's headland smuggling rumor at The Sailor's Rest."
+    },
+    {
+      "id": "told_fireside_tale",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf shared a tale or meal at a Ridgemere hearth and gained a distant trail lead."
+    }
+  ],
+  "quests": [],
+  "triggers": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Rumors from the outer valleys gather nightly around the hearths of The Grey Gull Inn and The Sailor's Rest.",
+      "effects": [],
+      "exits": [],
+      "triggers": [
+        {
+          "id": "t_grey_gull_rumor",
+          "audience": "participant",
+          "on": "conversation",
+          "match": {
+            "target": "rm_rosamund_tarridge"
+          },
+          "if": {
+            "test": "switch",
+            "var": "heard_grey_gull",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "heard_grey_gull"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.ping",
+                "cell": "w_ridgemere_9_10",
+                "x": 139,
+                "y": 133,
+                "player": "$actor",
+                "label": "Shepherd's Barrow (Larkdowns rumor)",
+                "minutes": 240
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "player": "$actor",
+                "text": "Over a warm hearth at The Grey Gull Inn, Rosamund whispers of an ancient sealed barrow out on the Larkdowns—drovers say its marble keystone answers three old cedar-scented relics scattered across the valleys."
+              }
+            }
+          ]
+        },
+        {
+          "id": "t_sailors_rest_rumor",
+          "audience": "participant",
+          "on": "conversation",
+          "match": {
+            "target": "rm_mab_carlisle"
+          },
+          "if": {
+            "test": "switch",
+            "var": "heard_sailors_rest",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "heard_sailors_rest"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.ping",
+                "cell": "w_ridgemere_0_0",
+                "x": 156,
+                "y": 146,
+                "player": "$actor",
+                "label": "North Headland Sea-Grotto",
+                "minutes": 240
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "player": "$actor",
+                "text": "Mab leans over the counter of The Sailor's Rest: 'Brine-Paw's skiffs have been blinking brass lanterns up by the North Headland sea-grotto—something older than smugglers sits behind their casks.'"
+              }
+            }
+          ]
+        },
+        {
+          "id": "t_fireside_share",
+          "audience": "participant",
+          "on": "shared meal",
+          "match": {
+            "cell": {
+              "in": [
+                "rm_the_grey_gull_inn",
+                "rm_the_sailors_rest"
+              ]
+            }
+          },
+          "if": {
+            "test": "switch",
+            "var": "told_fireside_tale",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "told_fireside_tale"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.ping",
+                "cell": "w_ridgemere_11_11",
+                "x": 87,
+                "y": 56,
+                "player": "$actor",
+                "label": "Abandoned Copper Adit (Fireside lead)",
+                "minutes": 240
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "deed.award",
+                "player": "$actor",
+                "detail": "Swapped trail rumors over a shared hearth meal in a Ridgemere inn."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "player": "$actor",
+                "text": "Trading tales over a warm meal pays off—a weathered prospector at the next table sketches the bearing to an Abandoned Copper Adit out in the Ochre Hills."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Talking to Ridgemere innkeepers and sharing a meal yields wilderness pings and fireside deed",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "rm_rosamund_tarridge",
+          "cell": "rm_the_grey_gull_inn"
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "rm_mab_carlisle",
+          "cell": "rm_the_sailors_rest"
+        },
+        {
+          "id": "e3",
+          "kind": "shared meal",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "player-birch",
+          "cell": "rm_the_grey_gull_inn"
+        }
+      ],
+      "expectTriggers": [
+        "t_grey_gull_rumor",
+        "t_sailors_rest_rumor",
+        "t_fireside_share"
+      ],
+      "expectVariables": {
+        "player": {
+          "player-ash": {
+            "heard_grey_gull": true,
+            "heard_sailors_rest": true,
+            "told_fireside_tale": true
+          }
+        }
+      }
+    }
+  ]
+}

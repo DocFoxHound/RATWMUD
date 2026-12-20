@@ -1,0 +1,330 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "fac-warden-custody-forced",
+  "title": "Under the Silver Hem: The Hard Oath",
+  "prefix": "wcf",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "A Quickened Maverick who opts into the Hard Oath path at the Whitefang Warden Outpost must play out the confrontation in-character with other players before being bound into Warden Candidateship.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Maverick opened the player-RP Forced Oath questline at the Whitefang Outpost Dispatch Board."
+    },
+    {
+      "id": "rp_played",
+      "type": "switch",
+      "scope": "player",
+      "note": "Maverick completed genuine player-to-player IC roleplay for the Hard Oath."
+    },
+    {
+      "id": "oath_bound",
+      "type": "switch",
+      "scope": "player",
+      "note": "Maverick sealed the Forced Hard Oath after player confrontation."
+    }
+  ],
+  "quests": [
+    {
+      "id": "warden_custody_forced",
+      "title": "Under the Silver Hem: The Hard Oath",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Being forced into the Warden Order is never a silent menu click—it requires living roleplay with another player. Choose the Forced Oath path on your Outpost prompt, play out the confrontation in-character with at least one other wolf, and click Seal Hard Oath once unlocked.",
+      "objectives": [
+        {
+          "id": "roleplay_confrontation",
+          "label": "Select Forced Oath on the Outpost prompt and play out the confrontation in-character with at least one other player (2 mutual IC exchanges).",
+          "on": "together"
+        },
+        {
+          "id": "seal_hard_oath",
+          "label": "Once your in-character scene with other players unlocks the button, click Seal Hard Oath under the map to take the silver hem.",
+          "on": "pact sealed",
+          "after": [
+            "roleplay_confrontation"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 10,
+          "reason": "Swore the Hard Oath into Warden Candidateship through living roleplay.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "warden_cloak",
+          "quantity": 1,
+          "tag": "hard_oath_cloak",
+          "name": "Black Cloak with Silver Hemming",
+          "keep": true
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Warden Candidate",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Fought the Order's pressure tooth and claw in the Whitefang Outpost before swearing the Hard Oath into Warden Candidateship before living witnesses."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "pair",
+          "npc": "rm_warden_marshal",
+          "player": "$actor",
+          "key": "outpost_path",
+          "value": "forced_candidate",
+          "days": 365,
+          "keep": true,
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_warden_marshal",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Marshal Aldric watches you over the hearth smoke, eyes cool. 'You fought every word of the Hard Oath, Candidate. Some of our fiercest wolves began the same way—prove your jaw matches your pride.'"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_wcf_board_open",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_warden_dispatch_board"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "started",
+            "is": false
+          },
+          {
+            "test": "wolf has",
+            "what": "tier",
+            "value": "quickened"
+          },
+          {
+            "test": "carries",
+            "who": "$actor",
+            "op": "<",
+            "value": 1,
+            "item": "warden_cloak"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_custody_forced",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Pinned beside the dossiers is a black-wax charter for reluctant initiates: the Hard Oath cannot be taken alone. Choose Forced Oath on your Outpost prompt and play out the confrontation in-character with another player (2 IC exchanges) to unlock Seal Hard Oath."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_wcf_rp_logged",
+      "audience": "participant",
+      "on": "together",
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "started",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "rp_played",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "rp_played"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Hard words have passed between living wolves in the frost-chilled hall. The Seal Hard Oath button below your map is now unlocked—or switch paths and bolt out the gate into the snow."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_wcf_oath_sealed",
+      "audience": "participant",
+      "on": "pact sealed",
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "rp_played",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "oath_bound",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "oath_bound"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The silver-hemmed cloak settles heavy across your shoulders. You did not bow easily, yet your Hard Oath is witnessed and sealed—the Whitefang Outpost names you Warden Candidate."
+          }
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Ungifted wolf examining Outpost dispatch board does not open Hard Oath quest",
+      "cohort": [
+        "player-plain"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-plain",
+          "target": "poi_warden_dispatch_board",
+          "cell": "warden_outpost_hall",
+          "facts": {
+            "wolves": {
+              "player-plain": {
+                "gift": {
+                  "tier": "none",
+                  "family": ""
+                },
+                "carries": {}
+              }
+            }
+          }
+        }
+      ],
+      "expectTriggers": []
+    },
+    {
+      "name": "Maverick completes player-RP Forced Hard Oath path and earns Warden Candidate cloak",
+      "cohort": [
+        "player-mav2"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-mav2",
+          "target": "poi_warden_dispatch_board",
+          "cell": "warden_outpost_hall",
+          "facts": {
+            "wolves": {
+              "player-mav2": {
+                "gift": {
+                  "tier": "quickened",
+                  "family": "blinker"
+                },
+                "carries": {}
+              }
+            }
+          }
+        },
+        {
+          "id": "e2",
+          "kind": "together",
+          "day": 1,
+          "actor": "player-mav2",
+          "target": "player-warden-escort",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e3",
+          "kind": "pact sealed",
+          "day": 1,
+          "actor": "player-mav2",
+          "target": "player-warden-escort",
+          "cell": "warden_outpost_hall"
+        }
+      ],
+      "expectTriggers": [
+        "t_wcf_board_open",
+        "t_wcf_rp_logged",
+        "t_wcf_oath_sealed"
+      ],
+      "expectQuests": {
+        "warden_custody_forced": {
+          "player-mav2": "done"
+        }
+      }
+    }
+  ]
+}

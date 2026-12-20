@@ -1,0 +1,1822 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "camp-wharf-guild",
+  "title": "Wharf & Caravan Guild Campaign: The Great Charter",
+  "prefix": "cwg",
+  "audience": {
+    "kind": "everyone",
+    "days": 60
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "act1",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Wharf Guild Act I: Broken Roads."
+    },
+    {
+      "id": "act2",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Wharf Guild Act II: The Weight of Stone."
+    },
+    {
+      "id": "act3",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Wharf Guild Act III: Solving the Impossible Ledger."
+    },
+    {
+      "id": "coal_blockade",
+      "type": "switch",
+      "scope": "story",
+      "note": "Corrupt toll captain challenged on the coal road."
+    },
+    {
+      "id": "river_raiders",
+      "type": "switch",
+      "scope": "story",
+      "note": "Delta river-raiders confronted for House Timberland."
+    },
+    {
+      "id": "act4",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Wharf Guild Act IV: The Great Charter."
+    },
+    {
+      "id": "riot_sprung",
+      "type": "switch",
+      "scope": "story",
+      "note": "Syndicate agitators tried to torch a Timberland warehouse."
+    },
+    {
+      "id": "riot_stopped",
+      "type": "switch",
+      "scope": "player",
+      "note": "Prevented the pre-vote warehouse massacre."
+    },
+    {
+      "id": "vote_cast",
+      "type": "switch",
+      "scope": "player",
+      "note": "Cast the Wharf & Caravan Guild's deciding vote on the Labor Compact."
+    },
+    {
+      "id": "side_exotic",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started The Exotic Shipment sidequest."
+    },
+    {
+      "id": "side_wreck",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started The Wreck of the Iron-Paw sidequest."
+    },
+    {
+      "id": "side_market",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Market Disruptions sidequest."
+    }
+  ],
+  "quests": [
+    {
+      "id": "wharf_act1_roads",
+      "title": "Act I: Broken Roads",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Confront a dockworker strike at House Timberland's piers, raided House Fell iron caravans, and a blighted House Grayrock harvest.",
+      "objectives": [
+        {
+          "id": "g1_1_bram",
+          "label": "1.1 The Stalled Pier (Timberland): Speak with labor spokesman Bram Ironback about the 16-hour dock shifts.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_union_leader_bram"
+          }
+        },
+        {
+          "id": "g1_1_timb",
+          "label": "1.1 The Stalled Pier (Timberland): Hear Wenna Timberland's side on river piracy and Concord port tariffs.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_wenna_mossgrave"
+          },
+          "after": [
+            "g1_1_bram"
+          ]
+        },
+        {
+          "id": "g1_2_fell_road",
+          "label": "1.2 The Rusting Road (Fell): Examine The Miners' Lantern Niche near the iron road for raided ore carts.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_kestrel_mine_shrine"
+          },
+          "after": [
+            "g1_1_timb"
+          ]
+        },
+        {
+          "id": "g1_2_fell",
+          "label": "1.2 The Rusting Road (Fell): Discuss the coal shortage and crooked tollmen with Corwin Fell.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_corwin_fell_"
+          },
+          "after": [
+            "g1_2_fell_road"
+          ]
+        },
+        {
+          "id": "g1_3_blight",
+          "label": "1.3 The Bitter Harvest (Grayrock): Smell The Abandoned Hillside Apiary in Sunfields to uncover the orchard blight.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_sunfields_apiary"
+          },
+          "after": [
+            "g1_2_fell"
+          ]
+        },
+        {
+          "id": "g1_3_grayrock",
+          "label": "1.3 The Bitter Harvest (Grayrock): Report the harvest blight to Tobias Grayrock at Grayrock Hall.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_tobias_grayrock_"
+          },
+          "after": [
+            "g1_3_blight"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wharf_caravan_guild",
+          "points": 8,
+          "reason": "Diagnosed labor and supply crises across Timberland, Fell, and Grayrock.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "sealing_wax",
+          "quantity": 1,
+          "tag": "guild_factor_stamp",
+          "name": "Wharf & Caravan Guild Transit Stamp",
+          "keep": true
+        }
+      ]
+    },
+    {
+      "id": "wharf_act2_stone",
+      "title": "Act II: The Weight of Stone",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Rescue quarry workers after a House Greatly timber collapse, expose a 20% toll-skimming ring, and prepare for the Joint Labor Compact summit.",
+      "objectives": [
+        {
+          "id": "g2_1_quarry",
+          "label": "2.1 The Quarry Collapse (Greatly): Search The Shored Quarry Collapse to rescue trapped laborers and find the timber-tax writ.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_quarry_collapse_site"
+          }
+        },
+        {
+          "id": "g2_1_greatly",
+          "label": "2.1 The Quarry Collapse (Greatly): Confront Julian Greatly with the punitive civic timber-tax.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_julian_greatly"
+          },
+          "after": [
+            "g2_1_quarry"
+          ]
+        },
+        {
+          "id": "g2_2_toll",
+          "label": "2.2 The Corrupt Tollbooth: Search The Sand-Strider Toll Post to uncover crooked guards skimming 20% in \"House fees\".",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_canyon_tollbooth"
+          },
+          "after": [
+            "g2_1_greatly"
+          ]
+        },
+        {
+          "id": "g2_3_summit",
+          "label": "2.3 The Guild Summit: Report to Harbourmaster Dagny Rustcot before the Four Houses' Joint Labor Compact vote.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_dagny_rustcot"
+          },
+          "after": [
+            "g2_2_toll"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wharf_caravan_guild",
+          "points": 10,
+          "reason": "Exposed the toll-skimming ring stoking hatred between workers and Houses.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Rescued trapped limestone quarry workers and uncovered the crooked 20% toll-skimming ring."
+        }
+      ]
+    },
+    {
+      "id": "wharf_act3_ledger",
+      "title": "Act III: Solving the Impossible Ledger",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Solve all four Great Houses' underlying bottlenecks\u2014coal blockade, rigged timber-tax, yeast trade route, and delta river-raiders\u2014to unlock the Golden Middle.",
+      "objectives": [
+        {
+          "id": "g3_fell_road",
+          "label": "House Fell Bottleneck: Examine The Torn Supply Sled on the mountain coal road to flush out the blockade.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_slate_tarn_sled"
+          }
+        },
+        {
+          "id": "g3_fell_clear",
+          "label": "House Fell Bottleneck: Defeat the corrupt Watch toll-captain and coal-road brigands.",
+          "on": "foe defeated",
+          "match": {
+            "target": "corrupt_toll_captain"
+          },
+          "after": [
+            "g3_fell_road"
+          ]
+        },
+        {
+          "id": "g3_greatly_tax",
+          "label": "House Greatly Bottleneck: Audit and repeal the rigged timber-tax with Treasurer Karin Stanmore.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_karin_stanmore"
+          }
+        },
+        {
+          "id": "g3_grayrock_spice",
+          "label": "House Grayrock Bottleneck: Search The Dune-Buried Spice Amphora in the southern Red Waste for alternative brewing yeast & spice.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_red_south_cache"
+          }
+        },
+        {
+          "id": "g3_timb_delta",
+          "label": "House Timberland Bottleneck: Examine The Half-Sunk Lantern Skiff in the Sallow Fens delta to locate the river-raiders.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_fenshore_skiff"
+          }
+        },
+        {
+          "id": "g3_timb_clear",
+          "label": "House Timberland Bottleneck: Drive off the Swamp Delta river-raiders.",
+          "on": "foe defeated",
+          "match": {
+            "target": "delta_river_raiders"
+          },
+          "after": [
+            "g3_timb_delta"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wharf_caravan_guild",
+          "points": 10,
+          "reason": "Solved all four Great Houses' economic bottlenecks across the realm.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_fell",
+          "points": 5,
+          "reason": "Cleared the mountain coal road for House Fell.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_greatly",
+          "points": 5,
+          "reason": "Restored House Greatly's quarry safety budget.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_grayrock",
+          "points": 5,
+          "reason": "Secured desert yeast and spice routes for House Grayrock.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_mossgrave",
+          "points": 5,
+          "reason": "Broke the swamp river-raiders bleeding House Timberland.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "wharf_act4_charter",
+      "title": "Act IV: The Great Charter",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Stop Syndicate agitators from burning a Timberland warehouse, then cast the Wharf & Caravan Guild's deciding vote on the Labor Compact.",
+      "objectives": [
+        {
+          "id": "g4_1_night",
+          "label": "4.1 The Night Before the Vote: Rush to The Sump Cellar Pits to intercept Syndicate warehouse arsonists.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_sump_fighting_pits"
+          }
+        },
+        {
+          "id": "g4_1_stop",
+          "label": "4.1 The Night Before the Vote: Defeat the Syndicate agitators before the vote turns bloody.",
+          "on": "foe defeated",
+          "match": {
+            "target": "syndicate_agitators"
+          },
+          "after": [
+            "g4_1_night"
+          ]
+        },
+        {
+          "id": "g4_2_vote",
+          "label": "4.2 The Labor Compact Vote: Cast the deciding vote with Dagny Rustcot (Golden Middle), Bram Ironback (Workers' Triumph), OR Ambrose Greatly (Iron Yoke).",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_dagny_rustcot",
+                "rm_union_leader_bram",
+                "rm_ambrose_greatly"
+              ]
+            }
+          },
+          "after": [
+            "g4_1_stop"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wharf_caravan_guild",
+          "points": 10,
+          "reason": "Mediated the Great Labor Compact at the Ridgemere Guildhall.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "gold_tail_ring",
+          "quantity": 1,
+          "tag": "guild_charter_ring",
+          "name": "Gold Charter Ring of the Wharf & Caravan Guild",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Mediated the historic Labor Compact between Ridgemere's workers and the Four Great Houses."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "ridgemere_labor_compact",
+          "value": "signed",
+          "days": 180,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "wharf_side_exotic",
+      "title": "Trade Contract: The Exotic Shipment",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Carry fragile, pungent luxury perfume vials from the Red Waste oasis back to Lady Maren Grayrock intact.",
+      "objectives": [
+        {
+          "id": "ex_oasis",
+          "label": "Search The Shaded Willow Oasis in the Red Waste to collect the packed perfume crate.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_red_north_oasis"
+          }
+        },
+        {
+          "id": "ex_deliver",
+          "label": "Deliver the unbroken exotic perfume vials to Lady Maren Grayrock at Grayrock Hall.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_maren_grayrock_"
+          },
+          "after": [
+            "ex_oasis"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wharf_caravan_guild",
+          "points": 5,
+          "reason": "Delivered the fragile desert perfume shipment intact.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_grayrock",
+          "points": 4,
+          "reason": "Supplied Lady Maren Grayrock with rare desert scents.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "wharf_side_iron_paw",
+      "title": "Trade Contract: The Wreck of the Iron-Paw",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Salvage lost Timberland barge cargo along the wet coast before scavengers strip the wreck clean.",
+      "objectives": [
+        {
+          "id": "ip_wreck",
+          "label": "Search Wreck of the Alder Wren to salvage the Iron-Paw's watertight manifest box.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_alder_wren_wreck"
+          }
+        },
+        {
+          "id": "ip_return",
+          "label": "Return the salvaged cargo tallies to Wenna Timberland.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_wenna_mossgrave"
+          },
+          "after": [
+            "ip_wreck"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wharf_caravan_guild",
+          "points": 5,
+          "reason": "Salvaged sunken Timberland shipping cargo.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_mossgrave",
+          "points": 4,
+          "reason": "Recovered lost barge manifests for House Timberland.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "wharf_side_disruptions",
+      "title": "Trade Contract: Market Disruptions",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Stabilize grain and salt shortfalls between Sunfields and Ridgemere Commons after autumn storms.",
+      "objectives": [
+        {
+          "id": "md_sun",
+          "label": "Confirm outbound grain wagons with Road-Factor Maren Sunfield.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_factor_maren_sunfield"
+          }
+        },
+        {
+          "id": "md_commons",
+          "label": "Balance the Commons salt-and-grain stalls with Orla Rainworth.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_orla_rainworth"
+          },
+          "after": [
+            "md_sun"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wharf_caravan_guild",
+          "points": 5,
+          "reason": "Stabilized regional food and salt shortages.",
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "tg_start_act1",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_dagny_rustcot"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act1"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "wharf_act1_roads",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Harbourmaster Dagny Rustcot slams the wharf shutter. \"Timberland's dockers just struck, Fell's iron road is bleeding, and Grayrock's farms are blighted. Start by hearing Bram Ironback and Wenna Timberland.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act1",
+        "is": false
+      }
+    },
+    {
+      "id": "tg_start_act2",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "wharf_act1_roads"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act2"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "wharf_act2_stone",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Word just arrived from the Greenholt lime quarry\u2014House Greatly's timbering collapsed on a crew! Ride to the quarry and uncover why every House is stretched to breaking.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act2",
+        "is": false
+      }
+    },
+    {
+      "id": "tg_start_act3",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "wharf_act2_stone"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act3"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "wharf_act3_ledger",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The Four Houses are calling a Joint Labor Compact vote! Solve all four Houses' root bottlenecks across the map so they can grant fair workers' rights without bankrupting Ridgemere.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act3",
+        "is": false
+      }
+    },
+    {
+      "id": "tg_coal_blockade",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_slate_tarn_sled"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "coal_blockade"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "corrupt_toll_captain",
+            "name": "Corrupt Coal-Road Toll Captain",
+            "cell": "w_ridgemere_4_1",
+            "x": 120,
+            "y": 120,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "A bribed Watch toll-captain and brigands blocking House Fell's mountain coal wagons."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The crooked toll-captain draws steel beside the overturned coal sled\u2014clear the blockade for House Fell!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act3",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "coal_blockade",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tg_river_raiders",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_fenshore_skiff"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "river_raiders"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "delta_river_raiders",
+            "name": "Swamp Delta River-Raiders",
+            "cell": "w_ridgemere_3_13",
+            "x": 120,
+            "y": 120,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Skiff-borne river pirates bleeding House Timberland's coastal cargo."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "River-raiders pole out of the reeds with grappling hooks\u2014break them to slash Timberland's shipping losses!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act3",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "river_raiders",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tg_start_act4",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "wharf_act3_ledger"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act4"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "wharf_act4_charter",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "All four bottlenecks are broken\u2014but Sump Syndicate agitators are whipping radicalized dockers toward a Timberland warehouse tonight! Stop them before the Labor Compact vote!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act4",
+        "is": false
+      }
+    },
+    {
+      "id": "tg_riot",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_sump_fighting_pits"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "riot_sprung"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "syndicate_agitators",
+            "name": "Syndicate Warehouse Agitators",
+            "cell": "w_ridgemere_0_1",
+            "x": 122,
+            "y": 128,
+            "strength": "fierce",
+            "band": 3,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Paid Syndicate arsonists trying to turn the pre-vote strike into a bloody massacre."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Syndicate agitators brandish pitch-torches near the wharf alleys\u2014stop them before they burn a Timberland warehouse!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "riot_sprung",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tg_riot_done",
+      "audience": "participant",
+      "on": "foe defeated",
+      "match": {
+        "target": "syndicate_agitators"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "riot_stopped"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The warehouse is saved! Cast the Guild's deciding vote: Dagny Rustcot (Golden Middle), Bram Ironback (Workers' Triumph), or Ambrose Greatly (Iron Yoke)."
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "riot_stopped",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tg_vote_middle",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_dagny_rustcot"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "vote_cast"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Broker of the Golden Charter",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "labor_compact_outcome",
+            "value": "golden_middle",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Outcome \u2014 The Golden Middle: Because you solved every House's root crisis, the Ridgemere Labor Charter passes unanimously! Workers win fair hours and safety while trade booms.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "riot_stopped",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "vote_cast",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tg_vote_workers",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_union_leader_bram"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "vote_cast"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Champion of the Dockworkers",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "labor_compact_outcome",
+            "value": "workers_triumph",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Outcome \u2014 The Workers' Triumph: You threw the Guild's weight behind Bram Ironback's unions! Laborers win sweeping rights across the realm, though two Houses tighten their belts.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "riot_stopped",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "vote_cast",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tg_vote_yoke",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_ambrose_greatly"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "vote_cast"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Factor of the Iron Yoke",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "house_greatly",
+            "points": 8,
+            "reason": "Backed the Four Houses' hardline labor terms.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "labor_compact_outcome",
+            "value": "iron_yoke",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Outcome \u2014 The Iron Yoke: You sided with the Great Houses to break the strikes. Cargo moves with ruthless efficiency, though bitter laborers begin drifting toward the Sump.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "riot_stopped",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "vote_cast",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tg_side_exotic",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_septimus_plankmarsh"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_exotic"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "wharf_side_exotic",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Septimus Plankmarsh plugs his nose. \"Lady Maren Grayrock ordered pungent desert perfume waiting at the Shaded Willow Oasis. Haul it back unbroken!\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_exotic",
+        "is": false
+      }
+    },
+    {
+      "id": "tg_side_wreck",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_theodora_ropemarsh"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_wreck"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "wharf_side_iron_paw",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Theodora Ropemarsh points down the Sound. \"The Timberland barge Iron-Paw went down near the Wreck of the Alder Wren. Salvage her cargo tallies before scavengers pick her clean.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_wreck",
+        "is": false
+      }
+    },
+    {
+      "id": "tg_side_market",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rmx_grete_dunn"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_market"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "wharf_side_disruptions",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Grete Dunn taps a rain-streaked ledger. \"Storms left Sunfields and the Commons short on grain and salt. Coordinate Maren Sunfield and Orla Rainworth to steady prices.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_market",
+        "is": false
+      }
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Speak with Harbourmaster Dagny Rustcot at the Timberland Wharf Office to begin the Wharf & Caravan Guild campaign.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Wharf Guild Path 1: Golden Middle + all 3 trade sidequests",
+      "cohort": [
+        "player-wg1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg1",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg1",
+          "target": "rm_union_leader_bram",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e3",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg1",
+          "target": "rm_wenna_mossgrave",
+          "cell": "w_ridgemere_1_2"
+        },
+        {
+          "id": "e4",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-wg1",
+          "target": "poi_kestrel_mine_shrine",
+          "cell": "w_ridgemere_8_2"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg1",
+          "target": "rm_corwin_fell_",
+          "cell": "rm_fellhall"
+        },
+        {
+          "id": "e6",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-wg1",
+          "target": "poi_sunfields_apiary",
+          "cell": "w_ridgemere_7_14"
+        },
+        {
+          "id": "e7",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg1",
+          "target": "rm_tobias_grayrock_",
+          "cell": "rm_grayrock_hall"
+        },
+        {
+          "id": "e8",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-wg1",
+          "target": "poi_quarry_collapse_site",
+          "cell": "w_ridgemere_6_3"
+        },
+        {
+          "id": "e9",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wg1",
+          "target": "rm_julian_greatly",
+          "cell": "rm_the_greatly_yard"
+        },
+        {
+          "id": "e10",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-wg1",
+          "target": "poi_canyon_tollbooth",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e11",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wg1",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e12",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wg1",
+          "target": "poi_slate_tarn_sled",
+          "cell": "w_ridgemere_4_1"
+        },
+        {
+          "id": "e13",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-wg1",
+          "target": "corrupt_toll_captain",
+          "cell": "w_ridgemere_4_1"
+        },
+        {
+          "id": "e14",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-wg1",
+          "target": "rm_karin_stanmore",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e15",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-wg1",
+          "target": "poi_red_south_cache",
+          "cell": "w_ridgemere_13_15"
+        },
+        {
+          "id": "e16",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wg1",
+          "target": "poi_fenshore_skiff",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e17",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-wg1",
+          "target": "delta_river_raiders",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e18",
+          "kind": "poi examined",
+          "day": 4,
+          "actor": "player-wg1",
+          "target": "poi_sump_fighting_pits",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e19",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-wg1",
+          "target": "syndicate_agitators",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e20",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-wg1",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e21",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wg1",
+          "target": "rm_septimus_plankmarsh",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e22",
+          "kind": "poi searched",
+          "day": 5,
+          "actor": "player-wg1",
+          "target": "poi_red_north_oasis",
+          "cell": "w_ridgemere_13_7"
+        },
+        {
+          "id": "e23",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wg1",
+          "target": "rm_maren_grayrock_",
+          "cell": "rm_grayrock_hall"
+        },
+        {
+          "id": "e24",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wg1",
+          "target": "rm_theodora_ropemarsh",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e25",
+          "kind": "poi searched",
+          "day": 5,
+          "actor": "player-wg1",
+          "target": "poi_alder_wren_wreck",
+          "cell": "w_ridgemere_1_4"
+        },
+        {
+          "id": "e26",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wg1",
+          "target": "rm_wenna_mossgrave",
+          "cell": "w_ridgemere_1_2"
+        },
+        {
+          "id": "e27",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wg1",
+          "target": "rmx_grete_dunn",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e28",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wg1",
+          "target": "rm_factor_maren_sunfield",
+          "cell": "w_ridgemere_7_12"
+        },
+        {
+          "id": "e29",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wg1",
+          "target": "rm_orla_rainworth",
+          "cell": "w_ridgemere_1_1"
+        }
+      ],
+      "expectQuests": {
+        "wharf_act4_charter": {
+          "player-wg1": "done"
+        },
+        "wharf_side_exotic": {
+          "player-wg1": "done"
+        },
+        "wharf_side_iron_paw": {
+          "player-wg1": "done"
+        },
+        "wharf_side_disruptions": {
+          "player-wg1": "done"
+        }
+      }
+    },
+    {
+      "name": "Wharf Guild Path 2: Workers' Triumph",
+      "cohort": [
+        "player-wg2"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg2",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg2",
+          "target": "rm_union_leader_bram",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e3",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg2",
+          "target": "rm_wenna_mossgrave",
+          "cell": "w_ridgemere_1_2"
+        },
+        {
+          "id": "e4",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-wg2",
+          "target": "poi_kestrel_mine_shrine",
+          "cell": "w_ridgemere_8_2"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg2",
+          "target": "rm_corwin_fell_",
+          "cell": "rm_fellhall"
+        },
+        {
+          "id": "e6",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-wg2",
+          "target": "poi_sunfields_apiary",
+          "cell": "w_ridgemere_7_14"
+        },
+        {
+          "id": "e7",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg2",
+          "target": "rm_tobias_grayrock_",
+          "cell": "rm_grayrock_hall"
+        },
+        {
+          "id": "e8",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-wg2",
+          "target": "poi_quarry_collapse_site",
+          "cell": "w_ridgemere_6_3"
+        },
+        {
+          "id": "e9",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wg2",
+          "target": "rm_julian_greatly",
+          "cell": "rm_the_greatly_yard"
+        },
+        {
+          "id": "e10",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-wg2",
+          "target": "poi_canyon_tollbooth",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e11",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wg2",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e12",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wg2",
+          "target": "poi_slate_tarn_sled",
+          "cell": "w_ridgemere_4_1"
+        },
+        {
+          "id": "e13",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-wg2",
+          "target": "corrupt_toll_captain",
+          "cell": "w_ridgemere_4_1"
+        },
+        {
+          "id": "e14",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-wg2",
+          "target": "rm_karin_stanmore",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e15",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-wg2",
+          "target": "poi_red_south_cache",
+          "cell": "w_ridgemere_13_15"
+        },
+        {
+          "id": "e16",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wg2",
+          "target": "poi_fenshore_skiff",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e17",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-wg2",
+          "target": "delta_river_raiders",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e18",
+          "kind": "poi examined",
+          "day": 4,
+          "actor": "player-wg2",
+          "target": "poi_sump_fighting_pits",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e19",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-wg2",
+          "target": "syndicate_agitators",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e20",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-wg2",
+          "target": "rm_union_leader_bram",
+          "cell": "rm_the_harbourmaster_s_office"
+        }
+      ],
+      "expectQuests": {
+        "wharf_act4_charter": {
+          "player-wg2": "done"
+        }
+      }
+    },
+    {
+      "name": "Wharf Guild Path 3: Iron Yoke",
+      "cohort": [
+        "player-wg3"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg3",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg3",
+          "target": "rm_union_leader_bram",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e3",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg3",
+          "target": "rm_wenna_mossgrave",
+          "cell": "w_ridgemere_1_2"
+        },
+        {
+          "id": "e4",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-wg3",
+          "target": "poi_kestrel_mine_shrine",
+          "cell": "w_ridgemere_8_2"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg3",
+          "target": "rm_corwin_fell_",
+          "cell": "rm_fellhall"
+        },
+        {
+          "id": "e6",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-wg3",
+          "target": "poi_sunfields_apiary",
+          "cell": "w_ridgemere_7_14"
+        },
+        {
+          "id": "e7",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wg3",
+          "target": "rm_tobias_grayrock_",
+          "cell": "rm_grayrock_hall"
+        },
+        {
+          "id": "e8",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-wg3",
+          "target": "poi_quarry_collapse_site",
+          "cell": "w_ridgemere_6_3"
+        },
+        {
+          "id": "e9",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wg3",
+          "target": "rm_julian_greatly",
+          "cell": "rm_the_greatly_yard"
+        },
+        {
+          "id": "e10",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-wg3",
+          "target": "poi_canyon_tollbooth",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e11",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wg3",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e12",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wg3",
+          "target": "poi_slate_tarn_sled",
+          "cell": "w_ridgemere_4_1"
+        },
+        {
+          "id": "e13",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-wg3",
+          "target": "corrupt_toll_captain",
+          "cell": "w_ridgemere_4_1"
+        },
+        {
+          "id": "e14",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-wg3",
+          "target": "rm_karin_stanmore",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e15",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-wg3",
+          "target": "poi_red_south_cache",
+          "cell": "w_ridgemere_13_15"
+        },
+        {
+          "id": "e16",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wg3",
+          "target": "poi_fenshore_skiff",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e17",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-wg3",
+          "target": "delta_river_raiders",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e18",
+          "kind": "poi examined",
+          "day": 4,
+          "actor": "player-wg3",
+          "target": "poi_sump_fighting_pits",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e19",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-wg3",
+          "target": "syndicate_agitators",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e20",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-wg3",
+          "target": "rm_ambrose_greatly",
+          "cell": "rm_greatly_house"
+        }
+      ],
+      "expectQuests": {
+        "wharf_act4_charter": {
+          "player-wg3": "done"
+        }
+      }
+    }
+  ]
+}

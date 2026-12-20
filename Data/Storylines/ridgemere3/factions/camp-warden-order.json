@@ -1,0 +1,1515 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "camp-warden-order",
+  "title": "Warden Order Campaign: The Black-and-Silver Reckoning",
+  "prefix": "cwo",
+  "audience": {
+    "kind": "everyone",
+    "days": 60
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "act1",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Warden Act I: The Quiet Disappearances."
+    },
+    {
+      "id": "act2",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Warden Act II: Night Movements."
+    },
+    {
+      "id": "killbox_sprung",
+      "type": "switch",
+      "scope": "story",
+      "note": "Royal Paw's anti-Warden kill-box triggered at Highmere."
+    },
+    {
+      "id": "act3",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Warden Act III: Keys to the Dungeon."
+    },
+    {
+      "id": "wharf_gang_sprung",
+      "type": "switch",
+      "scope": "story",
+      "note": "Rival wharf enforcers confronted for Syndicate deal."
+    },
+    {
+      "id": "act4",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Warden Act IV: The Black-and-Silver Reckoning."
+    },
+    {
+      "id": "dilemma_chosen",
+      "type": "switch",
+      "scope": "player",
+      "note": "Chose Path A (Rescue Pups) or Path B (Confront King & Paw)."
+    },
+    {
+      "id": "palace_battle",
+      "type": "switch",
+      "scope": "story",
+      "note": "Royal Paw's anti-Warden guard ring mobilized."
+    },
+    {
+      "id": "side_maverick",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started The Maverick's Wake sidequest."
+    },
+    {
+      "id": "side_census",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Warden Census Audits sidequest."
+    },
+    {
+      "id": "side_logistics",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Chapter Logistics sidequest."
+    }
+  ],
+  "quests": [
+    {
+      "id": "warden_act1_disappearances",
+      "title": "Act I: The Quiet Disappearances",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Reported Quickened births have suddenly dropped. Work with Ridgemere's seemingly helpful Royal Paw, inspect a scorched hearth, and raid a Sump swamp cache.",
+      "objectives": [
+        {
+          "id": "w1_1_paw",
+          "label": "1.1 The Helpful Bureaucrat: Meet Ridgemere's Royal Paw Cedric Rook in the Administrative Wing for missing-wolf census files.",
+          "on": "conversation",
+          "match": {
+            "target": "rmx_cedric_rook"
+          }
+        },
+        {
+          "id": "w1_2_hearth",
+          "label": "1.2 The Ash-Stained Hearth: Smell The Ditch-Buried Bell Clapper in Sunfields to find scorched wood and melted iron.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_sunfields_clapper_cache"
+          },
+          "after": [
+            "w1_1_paw"
+          ]
+        },
+        {
+          "id": "w1_3_swamp",
+          "label": "1.3 The False Trail: Search The Bog-Oak Strongbox on the swamp edge to raid the Syndicate drop.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_se_fen_cache"
+          },
+          "after": [
+            "w1_2_hearth"
+          ]
+        },
+        {
+          "id": "w1_3_fence",
+          "label": "1.3 The False Trail: Interrogate Verrick Coalwhisker\u2014learning a masked royal-carriage client hired the abduction.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_sump_broker_verrick"
+          },
+          "after": [
+            "w1_3_swamp"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 8,
+          "reason": "Uncovered the masked royal-carriage trail behind the vanished Quickened pups.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "scent_locket",
+          "quantity": 1,
+          "tag": "warden_ash_phial",
+          "name": "Whitefang Ozone & Ash Tracking Phial",
+          "keep": true
+        }
+      ]
+    },
+    {
+      "id": "warden_act2_night_movements",
+      "title": "Act II: Night Movements",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Partner with a trustworthy Watch sergeant for night stakeouts, intercept a sedated-pup wagon stamped with a Palace seal, and survive the Royal Paw's trap.",
+      "objectives": [
+        {
+          "id": "w2_1_watch",
+          "label": "2.1 The Midnight Wagons: Request discreet road-stakeout aid from Watch Sergeant Bettany Nailley at Ridgemere Keep.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_bettany_nailley"
+          }
+        },
+        {
+          "id": "w2_1_road",
+          "label": "2.1 The Midnight Wagons: Examine The Bleached Caravan Ribs along the southern approach for midnight wheel-ruts.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_ochre_caravan_ribs"
+          },
+          "after": [
+            "w2_1_watch"
+          ]
+        },
+        {
+          "id": "w2_2_sedative",
+          "label": "2.2 The Scent of Sedative: Smell The Overturned Lime Cart to uncover sedated pups and a Palace Logistics Seal.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_lime_cart"
+          },
+          "after": [
+            "w2_1_road"
+          ]
+        },
+        {
+          "id": "w2_3_confront",
+          "label": "2.3 The Vanishing Act: Bring the Palace Logistics Seal to Royal Paw Cedric Rook in the Administrative Wing.",
+          "on": "conversation",
+          "match": {
+            "target": "rmx_cedric_rook"
+          },
+          "after": [
+            "w2_2_sedative"
+          ]
+        },
+        {
+          "id": "w2_3_trap",
+          "label": "2.3 The Vanishing Act: Investigate the \"rogue noble\" lead at The Highmere Hermitage in the mountains.",
+          "on": "poi discovered",
+          "match": {
+            "target": "poi_highmere_hermitage"
+          },
+          "after": [
+            "w2_3_confront"
+          ]
+        },
+        {
+          "id": "w2_3_survive",
+          "label": "2.3 The Vanishing Act: Survive and defeat the Royal Paw's anti-Warden crossbow kill-box at Highmere.",
+          "on": "foe defeated",
+          "match": {
+            "target": "paw_crossbow_killbox"
+          },
+          "after": [
+            "w2_3_trap"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 10,
+          "reason": "Survived the Royal Paw's kill-box and unmasked him as the mastermind.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Survived an anti-Warden siege-crossbow ambush at Highmere and exposed Royal Paw Cedric Rook."
+        }
+      ]
+    },
+    {
+      "id": "warden_act3_dungeon_keys",
+      "title": "Act III: Keys to the Dungeon",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Strike a bitter bargain with the Sump Syndicate, pay their price in three shady jobs, and infiltrate the hidden dungeon beneath Ridgemere Palace.",
+      "objectives": [
+        {
+          "id": "w3_1_bargain",
+          "label": "3.1 The Unlikely Bargain: Meet Syndicate lock-picker Kestrel Cinderpaw at The Knucklebones for Palace sewer blueprints.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_sump_lieutenant_kestrel"
+          }
+        },
+        {
+          "id": "w3_2_wharf",
+          "label": "3.2 Price I: Enter The Sump Cellar Pits to flush out the rival gang enforcers muscling in on the Wharf.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_sump_fighting_pits"
+          },
+          "after": [
+            "w3_1_bargain"
+          ]
+        },
+        {
+          "id": "w3_2_gang",
+          "label": "3.2 Price I: Defeat the rival wharf enforcers.",
+          "on": "foe defeated",
+          "match": {
+            "target": "wharf_rival_enforcers"
+          },
+          "after": [
+            "w3_2_wharf"
+          ]
+        },
+        {
+          "id": "w3_2_magistrate",
+          "label": "3.2 Price II: Search The Heights Bell-Step to lift the corrupt magistrate's blackmail ledger bloodlessly.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_heights_bell_step"
+          },
+          "after": [
+            "w3_1_bargain"
+          ]
+        },
+        {
+          "id": "w3_2_contraband",
+          "label": "3.2 Price III: Examine The Smugglers' Sea-Cave and look the other way while the Syndicate slips past.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_sea_cave_cove"
+          },
+          "after": [
+            "w3_1_bargain"
+          ]
+        },
+        {
+          "id": "w3_3_undercroft",
+          "label": "3.3 Beneath the Throne: Search The Palace Undercroft Grate to discover the conditioned Quickened pups below.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_palace_undercroft_grate"
+          },
+          "after": [
+            "w3_2_gang",
+            "w3_2_magistrate",
+            "w3_2_contraband"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 10,
+          "reason": "Breached the Palace undercroft and located the captive Quickened pups.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "sump_syndicate",
+          "points": 5,
+          "reason": "Paid the Syndicate's price for the Palace sewer blueprints.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "warden_act4_reckoning",
+      "title": "Act IV: The Black-and-Silver Reckoning",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Make the Warden's Dilemma\u2014rescue the captive pups first OR storm the Throne Room to save the King\u2014then crush the Royal Paw's anti-Warden guard.",
+      "objectives": [
+        {
+          "id": "w4_1_choice_pups_or_king",
+          "label": "4.1 The Warden's Dilemma: Smell/enter The Palace Undercroft Grate (Path A: Rescue Pups First) OR speak to Prince Alden in the Antechamber (Path B: Save the Throne First).",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_palace_undercroft_grate"
+          }
+        },
+        {
+          "id": "w4_2_battle",
+          "label": "4.2 The Battle of the Palace: Defeat the Royal Paw's anti-Warden guard ring and alchemical fire-throwers.",
+          "on": "foe defeated",
+          "match": {
+            "target": "royal_paw_ring"
+          }
+        },
+        {
+          "id": "w4_2_marshal",
+          "label": "4.2 Reckoning Complete: Report the fall of the Royal Paw's conspiracy to Marshal Aldric Frosthem at Whitefang.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_warden_marshal"
+          },
+          "after": [
+            "w4_2_battle"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 10,
+          "reason": "Ended the Royal Paw's Quickened-pup conspiracy in Ridgemere.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "warden_cloak",
+          "quantity": 1,
+          "tag": "warden_reckoning_cloak",
+          "name": "Silver-Hemmed Cloak of the Reckoning",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Broke Royal Paw Cedric Rook's Palace conspiracy and settled the Black-and-Silver Reckoning."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "warden_palace_reckoning",
+          "value": "resolved",
+          "days": 180,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "warden_side_maverick_wake",
+      "title": "Chapter Duty: The Maverick's Wake",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A terrified newly Quickened wolf accidentally collapsed an Ochre mine shaft. Track them down and decide how to bring them in.",
+      "objectives": [
+        {
+          "id": "mw_adit",
+          "label": "Use Smell inside The Abandoned Copper Adit in Ochre Canyon to locate the panicked Maverick.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_ochre_copper_adit"
+          }
+        },
+        {
+          "id": "mw_report",
+          "label": "Bring them in peacefully via Marshal Aldric Frosthem OR file a harsh threat report with Gorm Plankgate.",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_warden_marshal",
+                "rm_gorm_plankgate"
+              ]
+            }
+          },
+          "after": [
+            "mw_adit"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 6,
+          "reason": "Handled the Ochre Canyon Maverick incident.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "warden_side_census_audits",
+      "title": "Chapter Duty: Census Audits",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Verify suspected Quickened bloodlines in outlying settlements while calming locals who fear the black-and-silver cloak.",
+      "objectives": [
+        {
+          "id": "ca_orchard",
+          "label": "Examine The Walled Apple Orchard outside Northgate to inspect old parish records.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_northgate_orchard"
+          }
+        },
+        {
+          "id": "ca_sunfield",
+          "label": "Speak calmly with Maren Sunfield to complete the bloodline census without sparking panic.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_factor_maren_sunfield"
+          },
+          "after": [
+            "ca_orchard"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 5,
+          "reason": "Completed outlying Quickened bloodline census audits.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "warden_side_chapter_logistics",
+      "title": "Chapter Duty: Chapter Logistics",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Recover rare alchemical supplies and ancient texts from a snowbound sled and deliver them up to Whitefang Outpost.",
+      "objectives": [
+        {
+          "id": "cl_sled",
+          "label": "Search The Avalanche Mail-Sled in the northwest Whitefangs to salvage the Order's alchemical chest.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_nw_avalanche_sled"
+          }
+        },
+        {
+          "id": "cl_marshal",
+          "label": "Deliver the salvaged alchemical chest to Marshal Aldric Frosthem at Whitefang Outpost.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_warden_marshal"
+          },
+          "after": [
+            "cl_sled"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 5,
+          "reason": "Delivered critical alchemical supplies up to Whitefang Outpost.",
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "two_start_act1",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_warden_marshal"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act1"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_act1_disappearances",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "r2_the_administrative_wing",
+            "x": 20,
+            "y": 12,
+            "player": "$actor",
+            "label": "Royal Paw Cedric Rook",
+            "minutes": 180
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Marshal Aldric Frosthem folds a crisp census sheet. \"Quickened birth reports across Ridgemere fell to zero this quarter. Meet Royal Paw Cedric Rook in the Administrative Wing\u2014he offered full records.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act1",
+        "is": false
+      }
+    },
+    {
+      "id": "two_start_act2",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "warden_act1_disappearances"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act2"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_act2_night_movements",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The Sump Syndicate wasn't keeping the pup\u2014a masked client in a royal carriage hired them! Bypass the Royal Paw and enlist Watch Sergeant Bettany Nailley for night road stakeouts.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act2",
+        "is": false
+      }
+    },
+    {
+      "id": "two_killbox",
+      "audience": "participant",
+      "on": "poi discovered",
+      "match": {
+        "target": "poi_highmere_hermitage"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "killbox_sprung"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "paw_crossbow_killbox",
+            "name": "Anti-Warden Crossbow Ambush",
+            "cell": "w_ridgemere_6_1",
+            "x": 120,
+            "y": 120,
+            "strength": "fierce",
+            "band": 3,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Unbadged mercenaries armed with heavy siege crossbows and lamp oil\u2014a kill-box set by the Royal Paw."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Lamp oil splashes across the Highmere stones as heavy crossbows snap from the ridge! Cedric Rook sent you straight into an anti-Warden kill-box\u2014he is the mastermind!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act2",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "killbox_sprung",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "two_start_act3",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "warden_act2_night_movements"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act3"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_act3_dungeon_keys",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The Royal Paw has locked down Ridgemere Palace with corrupted guards. Swallow Warden pride and strike a bargain with Kestrel Cinderpaw at The Knucklebones for the secret undercroft tunnels.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act3",
+        "is": false
+      }
+    },
+    {
+      "id": "two_wharf_gang",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_sump_fighting_pits"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "wharf_gang_sprung"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "wharf_rival_enforcers",
+            "name": "Rival Wharf Enforcers",
+            "cell": "w_ridgemere_0_1",
+            "x": 122,
+            "y": 126,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Outside muscle muscling in on Sump Syndicate piers."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Rival gang enforcers step out of the Sump shadows\u2014clear them to pay the first third of the Syndicate's price.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act3",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "wharf_gang_sprung",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "two_start_act4",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "warden_act3_dungeon_keys"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act4"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_act4_reckoning",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "ALARMS RING THROUGH THE PALACE! Over a dozen terrified Quickened pups are caged beneath the floor while the Royal Paw moves against the Throne! Choose: Smell The Palace Undercroft Grate (Rescue Pups First) OR rush to Prince Alden in the Antechamber (Save the Throne First)!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act4",
+        "is": false
+      }
+    },
+    {
+      "id": "two_path_a_pups",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_palace_undercroft_grate"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "dilemma_chosen"
+        },
+        {
+          "do": "turn on",
+          "var": "palace_battle"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "royal_paw_ring",
+            "name": "Royal Paw's Anti-Warden Guard",
+            "cell": "w_ridgemere_1_0",
+            "x": 120,
+            "y": 124,
+            "strength": "champion",
+            "band": 4,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Royal Paw Cedric Rook's elite guard wielding alchemical fire and Warden-countering iron nets."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Shield of the Quickened",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "warden_dilemma_path",
+            "value": "rescued_pups",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Path A \u2014 Rescue the Pups First: You smash the holding locks and free every Fire Wolf, Telekinetic, and Seer pup! Above, the Royal Paw strikes the royal chamber\u2014cut through his guard ring at the gates!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "dilemma_chosen",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "two_path_b_king",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_crown_heir_alden"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "dilemma_chosen"
+        },
+        {
+          "do": "turn on",
+          "var": "palace_battle"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "objective.complete",
+            "quest": "warden_act4_reckoning",
+            "objective": "w4_1_choice_pups_or_king",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "royal_paw_ring",
+            "name": "Royal Paw's Anti-Warden Guard",
+            "cell": "w_ridgemere_1_0",
+            "x": 120,
+            "y": 124,
+            "strength": "champion",
+            "band": 4,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Royal Paw Cedric Rook's elite guard wielding alchemical fire and Warden-countering iron nets."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Sword of the Black-and-Silver",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "council_of_houses",
+            "points": 8,
+            "reason": "Exposed the Royal Paw directly to the Throne, halting the coup cleanly.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "warden_dilemma_path",
+            "value": "saved_king",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Path B \u2014 Confront the Throne & Paw First: You burst into the Antechamber and win royal sanction! The Royal Paw's enforcers flee into the streets\u2014intercept them at Northgate!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "dilemma_chosen",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "two_side_mav",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_gorm_plankgate"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_maverick"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_side_maverick_wake",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Gorm Plankgate whispers behind his sleeve. \"A terrified adult wolf just Quickened in the Ochre Copper Adit and brought down the timbering. Track their scent before locals lynch them.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_maverick",
+        "is": false
+      }
+    },
+    {
+      "id": "two_side_cen",
+      "audience": "participant",
+      "on": "poi discovered",
+      "match": {
+        "target": "poi_warden_dispatch_board"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_census"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_side_census_audits",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Whitefang Dispatch Board: Verify suspected Quickened bloodlines at Northgate Orchard and Sunfields."
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_census",
+        "is": false
+      }
+    },
+    {
+      "id": "two_side_log",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_warden_dispatch_board"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_logistics"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_side_chapter_logistics",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Whitefang Dispatch Board: Salvage the Order's alchemical chest from The Avalanche Mail-Sled."
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_logistics",
+        "is": false
+      }
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Speak with Marshal Aldric Frosthem at Whitefang Warden Outpost to begin the Warden Order campaign.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Warden Acts I-IV (Path A: Rescue Pups First) + all 3 Chapter Duties",
+      "cohort": [
+        "player-wo1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wo1",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wo1",
+          "target": "rmx_cedric_rook",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e3",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-wo1",
+          "target": "poi_sunfields_clapper_cache",
+          "cell": "w_ridgemere_7_12"
+        },
+        {
+          "id": "e4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-wo1",
+          "target": "poi_se_fen_cache",
+          "cell": "w_ridgemere_6_14"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wo1",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e6",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wo1",
+          "target": "rm_bettany_nailley",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e7",
+          "kind": "poi examined",
+          "day": 2,
+          "actor": "player-wo1",
+          "target": "poi_ochre_caravan_ribs",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "e8",
+          "kind": "poi smelled",
+          "day": 2,
+          "actor": "player-wo1",
+          "target": "poi_lime_cart",
+          "cell": "w_ridgemere_3_2"
+        },
+        {
+          "id": "e9",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wo1",
+          "target": "rmx_cedric_rook",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e10",
+          "kind": "poi discovered",
+          "day": 2,
+          "actor": "player-wo1",
+          "target": "poi_highmere_hermitage",
+          "cell": "w_ridgemere_6_1"
+        },
+        {
+          "id": "e11",
+          "kind": "foe defeated",
+          "day": 2,
+          "actor": "player-wo1",
+          "target": "paw_crossbow_killbox",
+          "cell": "w_ridgemere_6_1"
+        },
+        {
+          "id": "e12",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-wo1",
+          "target": "rm_sump_lieutenant_kestrel",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e13",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wo1",
+          "target": "poi_sump_fighting_pits",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e14",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-wo1",
+          "target": "wharf_rival_enforcers",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e15",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-wo1",
+          "target": "poi_heights_bell_step",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e16",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wo1",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "e17",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-wo1",
+          "target": "poi_palace_undercroft_grate",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e18",
+          "kind": "poi smelled",
+          "day": 4,
+          "actor": "player-wo1",
+          "target": "poi_palace_undercroft_grate",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e19",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-wo1",
+          "target": "royal_paw_ring",
+          "cell": "w_ridgemere_1_0"
+        },
+        {
+          "id": "e20",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-wo1",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e21",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wo1",
+          "target": "rm_gorm_plankgate",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e22",
+          "kind": "poi smelled",
+          "day": 5,
+          "actor": "player-wo1",
+          "target": "poi_ochre_copper_adit",
+          "cell": "w_ridgemere_11_11"
+        },
+        {
+          "id": "e23",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wo1",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e24",
+          "kind": "poi discovered",
+          "day": 5,
+          "actor": "player-wo1",
+          "target": "poi_warden_dispatch_board",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e25",
+          "kind": "poi examined",
+          "day": 5,
+          "actor": "player-wo1",
+          "target": "poi_northgate_orchard",
+          "cell": "w_ridgemere_1_0"
+        },
+        {
+          "id": "e26",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wo1",
+          "target": "rm_factor_maren_sunfield",
+          "cell": "w_ridgemere_7_12"
+        },
+        {
+          "id": "e27",
+          "kind": "poi examined",
+          "day": 5,
+          "actor": "player-wo1",
+          "target": "poi_warden_dispatch_board",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e28",
+          "kind": "poi searched",
+          "day": 5,
+          "actor": "player-wo1",
+          "target": "poi_nw_avalanche_sled",
+          "cell": "w_ridgemere_5_0"
+        },
+        {
+          "id": "e29",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wo1",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        }
+      ],
+      "expectQuests": {
+        "warden_act4_reckoning": {
+          "player-wo1": "done"
+        },
+        "warden_side_maverick_wake": {
+          "player-wo1": "done"
+        },
+        "warden_side_census_audits": {
+          "player-wo1": "done"
+        },
+        "warden_side_chapter_logistics": {
+          "player-wo1": "done"
+        }
+      }
+    },
+    {
+      "name": "Warden Acts I-IV (Path B: Confront King & Paw First)",
+      "cohort": [
+        "player-wo2"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wo2",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wo2",
+          "target": "rmx_cedric_rook",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e3",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-wo2",
+          "target": "poi_sunfields_clapper_cache",
+          "cell": "w_ridgemere_7_12"
+        },
+        {
+          "id": "e4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-wo2",
+          "target": "poi_se_fen_cache",
+          "cell": "w_ridgemere_6_14"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wo2",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e6",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wo2",
+          "target": "rm_bettany_nailley",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e7",
+          "kind": "poi examined",
+          "day": 2,
+          "actor": "player-wo2",
+          "target": "poi_ochre_caravan_ribs",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "e8",
+          "kind": "poi smelled",
+          "day": 2,
+          "actor": "player-wo2",
+          "target": "poi_lime_cart",
+          "cell": "w_ridgemere_3_2"
+        },
+        {
+          "id": "e9",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wo2",
+          "target": "rmx_cedric_rook",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e10",
+          "kind": "poi discovered",
+          "day": 2,
+          "actor": "player-wo2",
+          "target": "poi_highmere_hermitage",
+          "cell": "w_ridgemere_6_1"
+        },
+        {
+          "id": "e11",
+          "kind": "foe defeated",
+          "day": 2,
+          "actor": "player-wo2",
+          "target": "paw_crossbow_killbox",
+          "cell": "w_ridgemere_6_1"
+        },
+        {
+          "id": "e12",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-wo2",
+          "target": "rm_sump_lieutenant_kestrel",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e13",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wo2",
+          "target": "poi_sump_fighting_pits",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e14",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-wo2",
+          "target": "wharf_rival_enforcers",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e15",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-wo2",
+          "target": "poi_heights_bell_step",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e16",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wo2",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "e17",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-wo2",
+          "target": "poi_palace_undercroft_grate",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e18",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-wo2",
+          "target": "rm_crown_heir_alden",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e19",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-wo2",
+          "target": "royal_paw_ring",
+          "cell": "w_ridgemere_1_0"
+        },
+        {
+          "id": "e20",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-wo2",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        }
+      ],
+      "expectQuests": {
+        "warden_act4_reckoning": {
+          "player-wo2": "done"
+        }
+      }
+    }
+  ]
+}

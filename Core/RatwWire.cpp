@@ -379,6 +379,25 @@ Value persistEntity(const Entity& e, double time)
         o.add("quickened", e.quickened);
         o.add("mana", e.mana);
     }
+    if (e.wardenOrder)
+        o.add("wardenOrder", true);
+    if (!e.origin.empty())
+        o.add("origin", e.origin);
+    if (!e.background.empty())
+        o.add("background", e.background);
+    if (e.skipTutorial)
+        o.add("skipTutorial", true);
+    if (e.originStarted)
+        o.add("originStarted", true);
+    if (!e.factionAffiliation.empty())
+        o.add("factionAffiliation", e.factionAffiliation);
+    if (!e.factionStanding.empty())
+    {
+        auto fs = Value::object();
+        for (const auto& [fid, val] : e.factionStanding)
+            fs.add(fid, val);
+        o.add("factionStanding", std::move(fs));
+    }
     if (e.wardenAttention > 0)
         o.add("wardenAttention", e.wardenAttention);    // Quickened magic others saw (doc 43).
     if (!e.witnessed.empty())
@@ -460,6 +479,13 @@ Value persistEntity(const Entity& e, double time)
         for (const auto& cell : e.places)
             p.push(cell);
         o.add("places", p);
+    }
+    if (!e.discoveredLandmarks.empty())
+    {
+        auto dl = Value::array();
+        for (const auto& lm : e.discoveredLandmarks)
+            dl.push(lm);
+        o.add("discoveredLandmarks", dl);
     }
     if (!e.gameSkills.empty())
     {
@@ -659,6 +685,15 @@ Entity readEntity(const Value& o)
     if (!e.gift.empty() && !gifts::known(e.gift))         // (A family in Data/Gifts: doc 43.)
         e.gift.clear();
     e.quickened = o.boolean("quickened");
+    e.wardenOrder = o.boolean("wardenOrder");
+    e.origin = o.string("origin");
+    e.background = o.string("background");
+    e.skipTutorial = o.boolean("skipTutorial");
+    e.originStarted = o.boolean("originStarted");
+    e.factionAffiliation = o.string("factionAffiliation");
+    for (const auto& [fid, val] : o.object("factionStanding").fields())
+        if (val.isNumber() && fid.size() <= 64 && e.factionStanding.size() < 64)
+            e.factionStanding[fid] = std::clamp(val.asNumber(0), -100.0, 100.0);
     e.wardenAttention = std::clamp(strictNumber(o, "wardenAttention", 0.0), 0.0, 1e9);
     for (const auto& [wolf, day] : o.object("witnessed").fields())
         if (day.isNumber() && wolf.size() <= 128 && e.witnessed.size() < 500)
@@ -688,6 +723,9 @@ Entity readEntity(const Value& o)
     for (const auto& cell : o.array("places"))
         if (cell.isString() && e.places.size() < 5000)
             e.places.insert(json::utf8Prefix(cell.asString(), 128));
+    for (const auto& lm : o.array("discoveredLandmarks"))
+        if (lm.isString() && e.discoveredLandmarks.size() < 5000)
+            e.discoveredLandmarks.insert(json::utf8Prefix(lm.asString(), 128));
     for (const auto& [game, skill] : o.object("gameSkills").fields())
         if (skill.isNumber() && e.gameSkills.size() < 8 && game.size() <= 32)
             e.gameSkills[game] = std::clamp(skill.asNumber(), 0., 100.);
@@ -974,6 +1012,8 @@ Value senses(const Snapshot& snapshot)
         j.add("sector", cue.sector);
         j.add("strength", cue.strength);
         j.add("windborne", cue.windborne);
+        if (cue.landmark)
+            j.add("landmark", true);
         cues.push(j);
     }
     o.add("scentCues", cues);

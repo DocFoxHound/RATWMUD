@@ -1,0 +1,547 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "fac-warden-first-mandate",
+  "title": "The First Mandate of the Silver Hem",
+  "prefix": "fwm",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Newly sworn Wardens arriving at the snowbound Whitefang Warden Outpost take up their opening mandate from Marshal Aldric Frosthem.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {
+      "id": "oriented",
+      "type": "switch",
+      "scope": "player",
+      "note": "Sworn Warden began orientation at the snowbound Whitefang Warden Outpost."
+    },
+    {
+      "id": "marshal_met",
+      "type": "switch",
+      "scope": "player",
+      "note": "Warden spoke with Marshal Aldric Frosthem at the Whitefang Warden Outpost."
+    },
+    {
+      "id": "board_read",
+      "type": "switch",
+      "scope": "player",
+      "note": "Warden examined the Black-Wax Dispatch Board inside the Outpost."
+    },
+    {
+      "id": "eye_met",
+      "type": "switch",
+      "scope": "player",
+      "note": "Warden descended from the snowy peaks to meet the Order's coastal Eye, Gorm Plankgate."
+    },
+    {
+      "id": "gift_proved",
+      "type": "switch",
+      "scope": "player",
+      "note": "Warden demonstrated disciplined control of their Quickened Gift."
+    },
+    {
+      "id": "dispatch_sealed",
+      "type": "switch",
+      "scope": "player",
+      "note": "Warden filed their opening station dispatch with Marshal Aldric at the Whitefang Outpost."
+    }
+  ],
+  "quests": [
+    {
+      "id": "warden_first_mandate",
+      "title": "The First Mandate of the Silver Hem",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Upper Accord and the Warden Order Compound lie far beyond these mountains. Stationed at the snowbound Whitefang Warden Outpost, learn the Order's creed, review the Maverick Dispatch Board, and carry the silver hem's broad jurisdiction down into Ridgemere.",
+      "objectives": [
+        {
+          "id": "inspect_dispatch_board",
+          "label": "Examine the Black-Wax Dispatch Board inside the Whitefang Warden Outpost to learn how Maverick rumor dossiers and recruitment hunts work.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_warden_dispatch_board"
+          }
+        },
+        {
+          "id": "descend_to_eye",
+          "label": "Descend from the snowy Whitefangs to Ridgemere's Sump Infirmary and meet Gorm Plankgate, the Order's coastal Eye.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_gorm_plankgate"
+          },
+          "after": [
+            "inspect_dispatch_board"
+          ]
+        },
+        {
+          "id": "prove_warden_composure",
+          "label": "Channel your Quickened Gift once in measured control—a Warden carries no weapon because composure and the silver hem suffice.",
+          "on": "gift used",
+          "after": [
+            "descend_to_eye"
+          ]
+        },
+        {
+          "id": "seal_outpost_dispatch",
+          "label": "Return to Marshal Aldric Frosthem at the Whitefang Warden Outpost to seal your opening dispatch and stand ready for Maverick hunts.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_warden_marshal"
+          },
+          "after": [
+            "prove_warden_composure"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 10,
+          "reason": "Completed Whitefang Outpost orientation and sealed opening dispatch.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "sealing_wax",
+          "quantity": 1,
+          "tag": "warden_seal",
+          "name": "Black-Wax Outpost Seal",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Took up station at the snowbound Whitefang Warden Outpost, studied the Maverick Dispatch Board, met Ridgemere's Eye, and sealed their first Outpost mandate."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "pair",
+          "npc": "rm_warden_marshal",
+          "player": "$actor",
+          "key": "warden_station",
+          "value": "active",
+          "days": 365,
+          "keep": true,
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_warden_marshal",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Marshal Aldric nods over the dispatch table. 'Good to see you back out of the snow, Warden. Claim any open Maverick dossier right from the Dispatch Board prompt below your map.'"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_gorm_plankgate",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Gorm inclines his head without ceremony. 'Word from the Whitefang Outpost travels fast, Warden. Wear the silver hem cleanly—Ridgemere's Houses watch your every step.'"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_outpost_arrival_brief",
+      "audience": "participant",
+      "on": "enter place",
+      "match": {
+        "target": "warden_outpost_hall"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "oriented",
+            "is": false
+          },
+          {
+            "test": "wolf has",
+            "what": "tier",
+            "value": "quickened"
+          },
+          {
+            "test": "carries",
+            "who": "$actor",
+            "op": ">=",
+            "value": 1,
+            "item": "warden_cloak"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "oriented"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_first_mandate",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Snow sleets past the stone slits of the Whitefang Warden Outpost. Upper Accord and the Order's Compound lie far beyond these peaks—this stronghold is your base. Speak with Marshal Aldric Frosthem and examine the Black-Wax Dispatch Board to begin."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_outpost_marshal_brief",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_warden_marshal"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "marshal_met",
+            "is": false
+          },
+          {
+            "test": "wolf has",
+            "what": "tier",
+            "value": "quickened"
+          },
+          {
+            "test": "carries",
+            "who": "$actor",
+            "op": ">=",
+            "value": 1,
+            "item": "warden_cloak"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "oriented"
+        },
+        {
+          "do": "turn on",
+          "var": "marshal_met"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_first_mandate",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Marshal Aldric Frosthem taps a black-wax seal. 'Upper Accord and the Compound are leagues beyond these passes; every mandate here starts at this outpost. When residents witness a Maverick's Quickening, dossiers appear on our board—track rumors and recruit them first.'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_outpost_board_studied",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_warden_dispatch_board"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "oriented",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "board_read",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "board_read"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "You study the Outpost board: claim open Maverick dossiers directly from the prompt below your map, then right-click locals (Ask about Maverick rumors) to uncover coat details, names, and trails. Now descend south to Ridgemere's Sump Infirmary to meet the Eye, Gorm Plankgate."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_outpost_eye_met",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_gorm_plankgate"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "board_read",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "eye_met",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "eye_met"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Gorm measures your snow-damp black cloak without speaking the Bright One's name. 'Down here the Houses, Watch, and Sump Syndicate clash daily—none command you. Channel your Quickening once in disciplined control, then report back to Marshal Aldric in the Whitefangs.'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_outpost_composure",
+      "audience": "participant",
+      "on": "gift used",
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "eye_met",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "gift_proved",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "gift_proved"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Your Quickened Gift answers cleanly and settles back into stillness. No blade drawn, no bystander harmed. Climb back to the snowbound Whitefang Warden Outpost and seal your opening dispatch with Marshal Aldric Frosthem."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_outpost_seal_dispatch",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_warden_marshal"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "dispatch_sealed",
+            "is": false
+          },
+          {
+            "test": "switch",
+            "var": "gift_proved",
+            "is": true
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "dispatch_sealed"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Marshal Aldric presses the three-peaked Concord stamp into warm black wax. 'Your opening mandate is logged for the couriers to Upper Accord. Check this board whenever Mavericks are sighted—bring them under the silver hem if you can, Warden.'"
+          }
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Maverick Quickened wolf without warden cloak does not get Outpost opening quest",
+      "cohort": [
+        "player-mav"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "enter place",
+          "day": 1,
+          "actor": "player-mav",
+          "target": "warden_outpost_hall",
+          "cell": "warden_outpost_hall",
+          "facts": {
+            "wolves": {
+              "player-mav": {
+                "gift": {
+                  "tier": "quickened",
+                  "family": "fire"
+                },
+                "carries": {}
+              }
+            }
+          }
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-mav",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        }
+      ],
+      "expectTriggers": []
+    },
+    {
+      "name": "Sworn Warden completes full Whitefang Outpost orientation mandate",
+      "cohort": [
+        "player-warden1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "enter place",
+          "day": 1,
+          "actor": "player-warden1",
+          "target": "warden_outpost_hall",
+          "cell": "warden_outpost_hall",
+          "facts": {
+            "wolves": {
+              "player-warden1": {
+                "gift": {
+                  "tier": "quickened",
+                  "family": "seer"
+                },
+                "carries": {
+                  "warden_cloak": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-warden1",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e3",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-warden1",
+          "target": "poi_warden_dispatch_board",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-warden1",
+          "target": "rm_gorm_plankgate",
+          "cell": "rm_the_sump_infirmary"
+        },
+        {
+          "id": "e5",
+          "kind": "gift used",
+          "day": 1,
+          "actor": "player-warden1",
+          "target": "read_intent",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e6",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-warden1",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        }
+      ],
+      "expectTriggers": [
+        "t_outpost_arrival_brief",
+        "t_outpost_marshal_brief",
+        "t_outpost_board_studied",
+        "t_outpost_eye_met",
+        "t_outpost_composure",
+        "t_outpost_seal_dispatch"
+      ],
+      "expectQuests": {
+        "warden_first_mandate": {
+          "player-warden1": "done"
+        }
+      }
+    }
+  ]
+}

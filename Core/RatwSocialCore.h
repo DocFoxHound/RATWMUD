@@ -14,16 +14,24 @@ struct Segment
 {
     std::string kind, text;
 };
+struct ExpressionBeat
+{
+    int offset = 0;             // Character offset in the cleaned visible text where this expression triggers.
+    std::string emotion;        // Canonical expression id (one of the 21 wolf face expressions).
+};
 struct ParsedPost
 {
     bool ok = false;
     std::string error, posture, state;
     bool hasState = false, speech = false;
+    bool bareExpression = false; // True when the post held only /emotion cue(s) and no spoken/action words.
     std::vector<Segment> segments;
+    std::vector<ExpressionBeat> expressions;
     // Names in it heard as each listener knows the wolves named: by name, or by look (a resident pointing wolves out:
     // doc 52). Set by the game, never by a player's post.
     bool veilNames = false;
 };
+std::string resolveExpression(const std::string& token);
 ParsedPost parsePost(const std::string& text);
 struct SocialEvidence
 {

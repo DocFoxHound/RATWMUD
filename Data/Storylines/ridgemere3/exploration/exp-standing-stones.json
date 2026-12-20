@@ -1,0 +1,162 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-standing-stones",
+  "title": "Echoes of the Seven Stones",
+  "prefix": "ss",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [
+    {
+      "id": "seven_stones_ring",
+      "cell": "w_ridgemere_10_7",
+      "x1": 14,
+      "y1": 16,
+      "x2": 32,
+      "y2": 34
+    }
+  ],
+  "variables": [
+    {
+      "id": "omen_felt",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf experienced the sudden mist omen inside the Ring of Seven Stones."
+    },
+    {
+      "id": "oath_found",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf uncovered the bronze sun-disc in the concealed hearth seam."
+    }
+  ],
+  "quests": [],
+  "triggers": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Seven weathered standing stones crown a quiet rise of the Larkdowns.",
+      "effects": [],
+      "exits": [],
+      "triggers": [
+        {
+          "id": "t_enter_ring",
+          "audience": "participant",
+          "on": "region entered",
+          "match": {
+            "target": "seven_stones_ring"
+          },
+          "if": {
+            "test": "switch",
+            "var": "omen_felt",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "omen_felt"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "weather.set",
+                "place": "w_ridgemere_10_7",
+                "weather": "fog",
+                "hours": 2
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "player": "$actor",
+                "text": "Silver mist curls suddenly around the seven standing stones, sharpening a faint scent of ancient cedar-incense beneath the central altar. Sit still or Smell to find its source."
+              }
+            }
+          ]
+        },
+        {
+          "id": "t_hearth_oath",
+          "audience": "participant",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_seven_stones_hearth"
+          },
+          "if": {
+            "test": "switch",
+            "var": "oath_found",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "oath_found"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "deed.award",
+                "player": "$actor",
+                "detail": "Uncovered the old Accord sun-disc sealed inside the Ring of Seven Stones on the Larkdowns."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "journal.note",
+                "player": "$actor",
+                "text": "Found a bronze sun-disc in the Ring of Seven Stones: 'Seven valleys, one howl under the Bright One.'"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Entering the ring shifts weather to fog and searching the concealed seam awards the deed",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "region entered",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "seven_stones_ring",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_seven_stones_hearth",
+          "cell": "w_ridgemere_10_7"
+        }
+      ],
+      "expectTriggers": [
+        "t_enter_ring",
+        "t_hearth_oath"
+      ],
+      "expectVariables": {
+        "player": {
+          "player-ash": {
+            "omen_felt": true,
+            "oath_found": true
+          }
+        }
+      }
+    }
+  ]
+}

@@ -3,11 +3,12 @@
 // name, work and place, the last exchanges dimmed, their line written out, and the choices numbered. Each choice is a
 // default line the player may send as it is or rewrite: the one picked out shows its words in a field to edit. Where
 // the node allows it, "Say something else..." sends the player's own line (free talk).
-import {drawPortrait, type PortraitView, type Portraits} from '../portrait.ts';
+import {drawPortrait, type Portraits} from '../portrait.ts';
 import type {Json} from '../../game/json.ts';
 import type {GameState} from '../../game/state.ts';
 import {revealed, wordsFor} from '../../game/dialogue.ts';
-import {faceFrame, faceMood, facePose, faceState, poseTransform, type FaceState} from '../../game/face.ts';
+import {faceExpression, faceFrame, faceMood, facePose, faceState, poseTransform, type FaceState} from '../../game/face.ts';
+import {moodToExpression, type ExpressionId} from '../../game/expressions.ts';
 import {button, el, setClass, setText, show} from './dom.ts';
 
 /** The face: the resident's painting in their own fur (doc 81), in a slot built for animation (doc 83, Phase 5;
@@ -26,16 +27,18 @@ export class FaceSlot {
     private glow = '';
     /** What the face is doing (the window sets it with each frame: game/face.ts's faceState). */
     state: FaceState = {activity: 'idle', mood: '', since: 0, speaking: false};
-    /** The painted views there are (only 'face' until expressions are painted: doc 83, "What real animation needs"). */
-    hasView: (view: string) => boolean = view => view === 'face';
+    /** Optional explicit expression override (used by chat/stage portraits); falls back to moodToExpression(state.mood). */
+    private explicitExpression: ExpressionId | null = null;
+    /** The painted views there are (every expression is supported via drawPortrait). */
+    hasView: (view: string) => boolean = view => view === 'face' || view.startsWith('face.mood.');
 
     constructor(parent: HTMLElement, portraits: Portraits, className = 'dialogue-face') {
         this.portraits = portraits;
         this.root = el('div', className, parent);
         this.root.dataset.face = '';
         this.canvas = el('canvas', '', this.root);
-        this.canvas.width = 232;
-        this.canvas.height = 276;
+        this.canvas.width = 256;
+        this.canvas.height = 270;
         el('div', 'dialogue-face-mood', this.root);
         portraits.listen(() => { this.drawn = ''; this.draw(this.view); });   // (A painting arrived.)
     }
@@ -44,6 +47,12 @@ export class FaceSlot {
 
     setLook(appearance: Json | null) {
         this.look = appearance;
+        this.draw(this.view);
+    }
+
+    setExpression(expr: ExpressionId | null) {
+        if (this.explicitExpression === expr) return;
+        this.explicitExpression = expr;
         this.draw(this.view);
     }
 
@@ -71,16 +80,14 @@ export class FaceSlot {
 
     private draw(view: string) {
         this.view = view;
-        const key = JSON.stringify(this.look) + this.portraits.version + view;
+        const expression = this.explicitExpression ?? faceExpression(this.state);
+        const key = JSON.stringify([this.look, this.portraits.version, view, expression]);
         if (key === this.drawn) return;
         const c = this.canvas.getContext('2d');
         if (!c) return;
         c.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        // On its paper until the painting arrives, then the painted face over it.
-        // (Only 'face' is painted. A painted expression set adds its views to drawPortrait's PortraitView and Painting,
-        // and to hasView; until then any other view is never asked for.)
         if (drawPortrait(c, this.portraits, this.look, 0, 0, this.canvas.width, this.canvas.height, undefined,
-            {view: view as PortraitView, paper: true}))
+            {view: 'face', expression, paper: true}))
             this.drawn = key;
     }
 }
@@ -233,10 +240,11 @@ export function renderKeeperStrip(panel: HTMLElement, s: GameState, portraits: P
     if (!d?.inShop) return;
     const strip = el('div', 'shop-keeper', panel);
     const face = el('canvas', 'shop-keeper-face', strip);
-    face.width = 232;
-    face.height = 276;
+    face.width = 240;
+    face.height = 256;
     const c = face.getContext('2d');
-    if (c) drawPortrait(c, portraits, d.appearance, 0, 0, face.width, face.height, undefined, {view: 'face', paper: true});
+    if (c) drawPortrait(c, portraits, d.appearance, 0, 0, face.width, face.height, undefined,
+        {view: 'face', expression: moodToExpression(d.mood), paper: true});
     const words = el('div', 'shop-keeper-words', strip);
     el('div', 'label muted', words, d.name.toUpperCase());
     el('div', 'shop-keeper-line', words, d.line ? `“${d.line}”` : '');

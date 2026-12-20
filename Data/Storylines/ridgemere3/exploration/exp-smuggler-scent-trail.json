@@ -1,0 +1,322 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-smuggler-scent-trail",
+  "title": "Tar and Brine",
+  "prefix": "sst",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "A dockside saboteur slashed harbour moorings and looted Ridgemere's Wharf. Question Wharf victims and witnesses, then hunt the reek of tarred hemp and kelp brine down the coast.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf heard Theodora Ropemarsh's victim report of the Brine-Knife Saboteur."
+    },
+    {
+      "id": "agnes_asked",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf learned Vexis Saltscar's name and sea-cave hideout from witness Agnes Millford."
+    },
+    {
+      "id": "cave_scented",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf sniffed out the tarred-hemp and rum trail at the Smugglers' Sea-Cave."
+    },
+    {
+      "id": "saboteur_resolved",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf defeated or forced the surrender of Vexis Saltscar."
+    }
+  ],
+  "quests": [
+    {
+      "id": "smuggler_scent_trail",
+      "title": "Tar and Brine",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Someone slashed harbour rigging and fled down the tide-rocks reeking of tarred hemp, kelp brine, and spiced rum. Click Take Case beside Theodora Ropemarsh, question Wharf locals to learn their name, scent them to the Smugglers' Sea-Cave, and end their raid.",
+      "objectives": [
+        {
+          "id": "ask_agnes_wharf",
+          "label": "Question Agnes Millford by Ridgemere's Wharf to put a true name to the salt-scarred saboteur.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_agnes_millford"
+          }
+        },
+        {
+          "id": "scent_sea_cave",
+          "label": "Follow the southern coast to the Smugglers' Sea-Cave and click Smell the cove mouth to flush out Vexis Saltscar.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_sea_cave_cove"
+          },
+          "after": [
+            "ask_agnes_wharf"
+          ]
+        },
+        {
+          "id": "end_saboteur_raid",
+          "label": "Right-click Vexis Saltscar at the sea-cave to Confront or Parley and close the case.",
+          "on": "trouble solved",
+          "after": [
+            "scent_sea_cave"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "key",
+          "quantity": 1,
+          "tag": "wharf_brass_key",
+          "name": "Salt-Tarnished Mooring Key",
+          "keep": true
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Harbour Tracker",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Followed Wharf rumors and the pungent scent of tarred hemp, kelp brine, and spiced rum down the coast to corner and stop the Brine-Knife Saboteur, Vexis Saltscar."
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_theodora_ropemarsh",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Theodora snaps a crisp harbour salute. 'Not a mooring line cut since you sniffed Saltscar out of that sea-cave! You've always got dry shelter on our pier.'"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_sst_theodora_victim",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_theodora_ropemarsh"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "smuggler_scent_trail",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Theodora Ropemarsh holds up a frayed hawser. 'A slate-black wolf with a scarred muzzle cut our lines and stole brass fittings—reeking of tarred hemp, kelp brine, and spiced rum! Click Take Case below your map and ask Agnes Millford down the pier.'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_sst_agnes_witness",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_agnes_millford"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "started",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "agnes_asked",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "agnes_asked"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Agnes lowers her voice over the surf. 'Salt-bleached scar? That's Vexis Saltscar! I saw them and a lookout lugging a brass crate south toward the Smugglers' Sea-Cave—your nose will find their tar-and-rum reek easy.'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_sst_cave_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_sea_cave_cove"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "agnes_asked",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "cave_scented",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "cave_scented"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Biting tarred hemp, rotting kelp brine, and warm spiced rum pour straight out of the Smugglers' Sea-Cave—Vexis Saltscar and their lookout are trapped inside! Right-click them to Confront or Parley to finish it."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_sst_resolved",
+      "audience": "participant",
+      "on": "trouble solved",
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "cave_scented",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "saboteur_resolved",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "saboteur_resolved"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "With Vexis Saltscar stopped and the stolen brass crate recovered, Ridgemere's Wharf can haul moorings in peace once more."
+          }
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Wolf tracks Brine-Knife Saboteur via Wharf victim, eyewitness, and coastal scent",
+      "cohort": [
+        "player-wharf1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wharf1",
+          "target": "rm_theodora_ropemarsh",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wharf1",
+          "target": "rm_agnes_millford",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e3",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-wharf1",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "e4",
+          "kind": "trouble solved",
+          "day": 1,
+          "actor": "player-wharf1",
+          "target": "rm_theodora_ropemarsh",
+          "cell": "w_ridgemere_0_7"
+        }
+      ],
+      "expectTriggers": [
+        "t_sst_theodora_victim",
+        "t_sst_agnes_witness",
+        "t_sst_cave_smell",
+        "t_sst_resolved"
+      ],
+      "expectQuests": {
+        "smuggler_scent_trail": {
+          "player-wharf1": "done"
+        }
+      }
+    }
+  ]
+}

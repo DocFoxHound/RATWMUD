@@ -1,0 +1,216 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "tut-gifted-origins",
+  "title": "Opening Paths of the Gifted",
+  "prefix": "tgo",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Five opening tutorial questlines for Gifted wolves across distinct regions, teaching each wolf how to wield their Gift in battle, trade, lore, and scouting.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {"id": "st_platoon", "type": "switch", "scope": "player", "note": "Started Gifted Combat Soldier tutorial."},
+    {"id": "st_merchant", "type": "switch", "scope": "player", "note": "Started Gifted Port Merchant tutorial."},
+    {"id": "st_scholar", "type": "switch", "scope": "player", "note": "Started Scholar of the Seven Stones tutorial."},
+    {"id": "st_scout", "type": "switch", "scope": "player", "note": "Started Wildwood Scent-Scout tutorial."},
+    {"id": "st_outrider", "type": "switch", "scope": "player", "note": "Started Red-Waste Caravan Outrider tutorial."}
+  ],
+  "quests": [
+    {
+      "id": "q_gifted_platoon_soldier",
+      "title": "Platoon Before the Watchtower",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Sergeant Bramwell Ashpaw and your Ridgemere platoon are poised outside the Hollow Watchtower. Brief with Bramwell, test your Gifted ability, and smell the brigand ruins to prepare the assault.",
+      "objectives": [
+        {"id": "o_gp_sgt", "label": "Speak with Sergeant Bramwell Ashpaw standing right beside you for the platoon's raid briefing.", "on": "conversation", "match": {"target": "rm_platoon_sgt_bramwell"}},
+        {"id": "o_gp_gift", "label": "Channel one of your Gifted abilities to prepare with your platoon.", "on": "gift used", "after": ["o_gp_sgt"]},
+        {"id": "o_gp_smell", "label": "Smell the Hollow Watchtower to gauge the brigands' numbers and position.", "on": "poi smelled", "match": {"target": "poi_hollow_watchtower"}, "after": ["o_gp_gift"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "iron_scale", "quantity": 1, "tag": "platoon_crest", "name": "Gifted Platoon Shoulder-Clasp", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Deployed as a Gifted specialist with a Ridgemere forward platoon, using Gift and nose to break brigand holdouts."}
+      ]
+    },
+    {
+      "id": "q_gifted_port_merchant",
+      "title": "First Tide at Ridgemere Wharf",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "You have arrived from afar at Ridgemere's rain-washed Wharf. Meet local harbour merchants, demonstrate your practical Gift cleanly, and make your first city introduction.",
+      "objectives": [
+        {"id": "o_gm_wharf", "label": "Speak with Theodora Ropemarsh on Ridgemere's Wharf about harbour cargo and trade.", "on": "conversation", "match": {"target": "rm_theodora_ropemarsh"}},
+        {"id": "o_gm_gift", "label": "Use your Gifted ability cleanly at work or in the harbour.", "on": "gift used", "after": ["o_gm_wharf"]},
+        {"id": "o_gm_intro", "label": "Introduce yourself to another wolf to build your merchant circle.", "on": "introduced", "after": ["o_gm_gift"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "sealing_wax", "quantity": 1, "tag": "wharf_bill", "name": "Harbour Trader's Wax Stamp", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Landed at Ridgemere's Wharf as a Gifted traveling merchant and put their Gift to honest harbour craft."}
+      ]
+    },
+    {
+      "id": "q_gifted_stone_scholar",
+      "title": "Echoes of the Seven Stones",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Study the Ring of Seven Stones in Upper Mere: read the ancient scents, channel your Gift in resonance, and examine the carved hearth seam.",
+      "objectives": [
+        {"id": "o_gs_smell", "label": "Click Smell at the Ring of Seven Stones to catch ancient traces on the wind.", "on": "poi smelled", "match": {"target": "poi_seven_standing_stones"}},
+        {"id": "o_gs_gift", "label": "Channel your Gifted ability beside the stones to test its reach and mana cost.", "on": "gift used", "after": ["o_gs_smell"]},
+        {"id": "o_gs_exam", "label": "Examine the Ring of Seven Stones to record your opening field notes.", "on": "poi examined", "match": {"target": "poi_seven_standing_stones"}, "after": ["o_gs_gift"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "candle_wax", "quantity": 1, "tag": "scholar_rubbing", "name": "Seven-Stones Wax Rubbing", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Began their studies at the Ring of Seven Stones, pairing Gifted channeling with careful landmark study."}
+      ]
+    },
+    {
+      "id": "q_gifted_wildwood_scout",
+      "title": "Eyes Beneath the Rainwood",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Start at Greenholt's moss-roofed hunter's blind: sweep the woods by nose, channel your Gift under the canopy, and take down wild game.",
+      "objectives": [
+        {"id": "o_gw_smell", "label": "Click Smell beside the Moss-Roofed Hunter's Blind to pick up wildwood trails.", "on": "poi smelled", "match": {"target": "poi_greenholt_hunter_lodge"}},
+        {"id": "o_gw_gift", "label": "Channel your Gifted ability cleanly under the Rainwood canopy.", "on": "gift used", "after": ["o_gw_smell"]},
+        {"id": "o_gw_hunt", "label": "Click Track and Hunt to bring down wild prey in the forest.", "on": "hunted", "after": ["o_gw_gift"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "nails", "quantity": 1, "tag": "scout_talisman", "name": "Greenholt Cedar Trail-Pin", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Paired wolf scent with Gifted craft beneath Greenholt's hunter's blind to master the Rainwood trails."}
+      ]
+    },
+    {
+      "id": "q_gifted_caravan_outrider",
+      "title": "Dust Along the Ochre Rim",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Ride point at the Bleached Caravan Ribs in the Ochre Canyons: read the hot desert breeze by nose, test your Gift, and inspect the crossing.",
+      "objectives": [
+        {"id": "o_gc_smell", "label": "Click Smell at the Bleached Caravan Ribs to check for raiders or oasis trails.", "on": "poi smelled", "match": {"target": "poi_ochre_caravan_ribs"}},
+        {"id": "o_gc_gift", "label": "Channel your Gifted ability once to gauge stamina and mana in the canyon heat.", "on": "gift used", "after": ["o_gc_smell"]},
+        {"id": "o_gc_exam", "label": "Examine the Bleached Caravan Ribs to chart the safest road west toward Ridgemere.", "on": "poi examined", "match": {"target": "poi_ochre_caravan_ribs"}, "after": ["o_gc_gift"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "key", "quantity": 1, "tag": "caravan_key", "name": "Ochre Caravan Lock-Pin", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Kept watch along the Ochre Caravan Crossing as a Gifted outrider before setting west for Ridgemere."}
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_tgo_platoon",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "gifted_platoon_soldier"},
+      "if": {"test": "switch", "var": "st_platoon", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_platoon"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_gifted_platoon_soldier", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Sergeant Bramwell Ashpaw and your forward platoon stand beside you outside the Hollow Watchtower! Speak with Bramwell, channel your Gifted ability, and smell the Watchtower ruins."}}
+      ]
+    },
+    {
+      "id": "t_tgo_merchant",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "gifted_port_merchant"},
+      "if": {"test": "switch", "var": "st_merchant", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_merchant"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_gifted_port_merchant", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Welcome to Ridgemere's Wharf! Speak with Theodora Ropemarsh, test your Gift cleanly at work, and introduce yourself to fellow wolves."}}
+      ]
+    },
+    {
+      "id": "t_tgo_scholar",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "gifted_stone_scholar"},
+      "if": {"test": "switch", "var": "st_scholar", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_scholar"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_gifted_stone_scholar", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Ancient monoliths ring you in Upper Mere. Click Smell on the Ring of Seven Stones, test your Gifted ability beside them, and examine the carvings."}}
+      ]
+    },
+    {
+      "id": "t_tgo_scout",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "gifted_wildwood_scout"},
+      "if": {"test": "switch", "var": "st_scout", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_scout"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_gifted_wildwood_scout", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Rainwood moss surrounds Greenholt's hunter's blind. Sweep the woods by clicking Smell, test your Gifted ability under the canopy, and hunt wild prey using Track and Hunt on the map."}}
+      ]
+    },
+    {
+      "id": "t_tgo_outrider",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "gifted_caravan_outrider"},
+      "if": {"test": "switch", "var": "st_outrider", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_outrider"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_gifted_caravan_outrider", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Hot wind sweeps the Ochre Caravan Crossing. Read the canyon breeze by clicking Smell, test your Gifted ability, and examine the caravan ribs before riding west."}}
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "All five Gifted opening tutorial origins trigger and complete cleanly",
+      "cohort": ["g1", "g2", "g3", "g4", "g5"],
+      "expect": ["open"],
+      "events": [
+        {"id": "e1", "kind": "welcome", "day": 1, "actor": "g1", "target": "gifted_platoon_soldier", "cell": "w_ridgemere_2_6"},
+        {"id": "e1b", "kind": "conversation", "day": 1, "actor": "g1", "target": "rm_platoon_sgt_bramwell", "cell": "w_ridgemere_2_6"},
+        {"id": "e2", "kind": "gift used", "day": 1, "actor": "g1", "target": "flame_ward", "cell": "w_ridgemere_2_6"},
+        {"id": "e3", "kind": "poi smelled", "day": 1, "actor": "g1", "target": "poi_hollow_watchtower", "cell": "w_ridgemere_2_6"},
+
+        {"id": "e5", "kind": "welcome", "day": 1, "actor": "g2", "target": "gifted_port_merchant", "cell": "w_ridgemere_0_1"},
+        {"id": "e6", "kind": "conversation", "day": 1, "actor": "g2", "target": "rm_theodora_ropemarsh", "cell": "w_ridgemere_0_1"},
+        {"id": "e7", "kind": "gift used", "day": 1, "actor": "g2", "target": "read_intent", "cell": "w_ridgemere_0_1"},
+        {"id": "e8", "kind": "introduced", "day": 1, "actor": "g2", "target": "g1", "cell": "w_ridgemere_0_1"},
+
+        {"id": "e9", "kind": "welcome", "day": 1, "actor": "g3", "target": "gifted_stone_scholar", "cell": "w_ridgemere_10_7"},
+        {"id": "e10", "kind": "poi smelled", "day": 1, "actor": "g3", "target": "poi_seven_standing_stones", "cell": "w_ridgemere_10_7"},
+        {"id": "e11", "kind": "gift used", "day": 1, "actor": "g3", "target": "stone_sense", "cell": "w_ridgemere_10_7"},
+        {"id": "e12", "kind": "poi examined", "day": 1, "actor": "g3", "target": "poi_seven_standing_stones", "cell": "w_ridgemere_10_7"},
+
+        {"id": "e13", "kind": "welcome", "day": 1, "actor": "g4", "target": "gifted_wildwood_scout", "cell": "w_ridgemere_6_5"},
+        {"id": "e14", "kind": "poi smelled", "day": 1, "actor": "g4", "target": "poi_greenholt_hunter_lodge", "cell": "w_ridgemere_6_5"},
+        {"id": "e15", "kind": "gift used", "day": 1, "actor": "g4", "target": "wind_ear", "cell": "w_ridgemere_6_5"},
+        {"id": "e16", "kind": "hunted", "day": 1, "actor": "g4", "target": "deer", "cell": "w_ridgemere_6_5"},
+
+        {"id": "e17", "kind": "welcome", "day": 1, "actor": "g5", "target": "gifted_caravan_outrider", "cell": "w_ridgemere_11_9"},
+        {"id": "e18", "kind": "poi smelled", "day": 1, "actor": "g5", "target": "poi_ochre_caravan_ribs", "cell": "w_ridgemere_11_9"},
+        {"id": "e19", "kind": "gift used", "day": 1, "actor": "g5", "target": "step_light", "cell": "w_ridgemere_11_9"},
+        {"id": "e20", "kind": "poi examined", "day": 1, "actor": "g5", "target": "poi_ochre_caravan_ribs", "cell": "w_ridgemere_11_9"}
+      ],
+      "expectTriggers": [
+        "t_tgo_platoon", "t_tgo_merchant", "t_tgo_scholar", "t_tgo_scout", "t_tgo_outrider"
+      ],
+      "expectQuests": {
+        "q_gifted_platoon_soldier": {"g1": "done"},
+        "q_gifted_port_merchant": {"g2": "done"},
+        "q_gifted_stone_scholar": {"g3": "done"},
+        "q_gifted_wildwood_scout": {"g4": "done"},
+        "q_gifted_caravan_outrider": {"g5": "done"}
+      }
+    }
+  ]
+}

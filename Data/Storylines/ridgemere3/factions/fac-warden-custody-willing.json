@@ -1,0 +1,402 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "fac-warden-custody-willing",
+  "title": "The Silver Hem Taken Willingly",
+  "prefix": "wcw",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "An unsworn Quickened Maverick brought to—or arriving at—the snowbound Whitefang Warden Outpost may choose to join the Warden Order willingly.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Maverick opened the willing Candidateship path with Marshal Aldric Frosthem at the Whitefang Warden Outpost."
+    },
+    {
+      "id": "board_read",
+      "type": "switch",
+      "scope": "player",
+      "note": "Maverick studied the Black-Wax Dispatch Board inside the Outpost."
+    },
+    {
+      "id": "restraint_shown",
+      "type": "switch",
+      "scope": "player",
+      "note": "Maverick demonstrated controlled Quickening before swearing willingly."
+    },
+    {
+      "id": "oath_taken",
+      "type": "switch",
+      "scope": "player",
+      "note": "Maverick accepted Warden Candidateship willingly at the Whitefang Warden Outpost."
+    }
+  ],
+  "quests": [
+    {
+      "id": "warden_custody_willing",
+      "title": "The Silver Hem Taken Willingly",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "At the snowbound Whitefang Warden Outpost, Marshal Aldric Frosthem leaves your fate in your own paws. Study the Order's dispatches, prove calm control over your Quickened Gift, and swear willingly into Warden Candidateship—or abandon this road for the Hard Oath or an Escape.",
+      "objectives": [
+        {
+          "id": "study_outpost_board",
+          "label": "Examine the Black-Wax Dispatch Board inside the Whitefang Warden Outpost to weigh the Concord's mandate for yourself.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_warden_dispatch_board"
+          }
+        },
+        {
+          "id": "show_quickened_restraint",
+          "label": "Channel your Quickened Gift once with steady composure—showing the Order you hold your power in open paws.",
+          "on": "gift used",
+          "after": [
+            "study_outpost_board"
+          ]
+        },
+        {
+          "id": "take_willing_oath",
+          "label": "Return to Marshal Aldric Frosthem to take the silver hem willingly (or click Swear Candidate Oath on the prompt below your map).",
+          "on": "conversation",
+          "match": {
+            "target": "rm_warden_marshal"
+          },
+          "after": [
+            "show_quickened_restraint"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 10,
+          "reason": "Entered Warden Candidateship willingly at the Whitefang Outpost.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "warden_cloak",
+          "quantity": 1,
+          "tag": "willing_candidate_cloak",
+          "name": "Black Cloak with Silver Hemming",
+          "keep": true
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Warden Candidate",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Faced the Whitefang Warden Outpost as a Quickened Maverick, weighed the Concord's creed freely, and chose the black cloak with silver hemming of a Warden Candidate."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "pair",
+          "npc": "rm_warden_marshal",
+          "player": "$actor",
+          "key": "outpost_path",
+          "value": "willing_candidate",
+          "days": 365,
+          "keep": true,
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_warden_marshal",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Marshal Aldric inclines his frost-dusted muzzle with quiet respect. 'An oath sworn with open paws holds harder than iron, Candidate. Upper Accord will hear of your steadiness.'"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_wcw_marshal_open",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_warden_marshal"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "started",
+            "is": false
+          },
+          {
+            "test": "wolf has",
+            "what": "tier",
+            "value": "quickened"
+          },
+          {
+            "test": "carries",
+            "who": "$actor",
+            "op": "<",
+            "value": 1,
+            "item": "warden_cloak"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_custody_willing",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Marshal Aldric folds his paws over the oak table. 'No wolf is dragged under our hem in silence. Study the Dispatch Board to join willingly, choose the Forced Oath path to play it out with another player, or try the snow through the gate.'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_wcw_board_read",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_warden_dispatch_board"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "started",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "board_read",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "board_read"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The black-wax dispatches read starkly: Mavericks who break open town squares draw the Order's eyes, yet every warrant names recruitment first. Channel your Quickened Gift once in calm discipline to show you choose this road freely."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_wcw_restraint_shown",
+      "audience": "participant",
+      "on": "gift used",
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "board_read",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "restraint_shown",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "restraint_shown"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Your Quickening rises cleanly and ebbs at your command, leaving the cold mountain air untroubled. Return to Marshal Aldric Frosthem to take the silver hem willingly as a Warden Candidate."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_wcw_oath_sealed",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_warden_marshal"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "restraint_shown",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "oath_taken",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "oath_taken"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Marshal Aldric fastens the heavy black cloak with silver hemming across your shoulders. 'Upper Accord lies beyond these peaks, Candidate, yet your oath stands here and now. Carry the Order's broad jurisdiction with a steady jaw.'"
+          }
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Sworn Warden carrying warden cloak does not start Maverick willing custody quest",
+      "cohort": [
+        "player-warden"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-warden",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall",
+          "facts": {
+            "wolves": {
+              "player-warden": {
+                "gift": {
+                  "tier": "quickened",
+                  "family": "earth"
+                },
+                "carries": {
+                  "warden_cloak": 1
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expectTriggers": []
+    },
+    {
+      "name": "Quickened Maverick completes willing Outpost path and earns Warden Candidate cloak",
+      "cohort": [
+        "player-mav1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-mav1",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall",
+          "facts": {
+            "wolves": {
+              "player-mav1": {
+                "gift": {
+                  "tier": "quickened",
+                  "family": "fire"
+                },
+                "carries": {}
+              }
+            }
+          }
+        },
+        {
+          "id": "e2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-mav1",
+          "target": "poi_warden_dispatch_board",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e3",
+          "kind": "gift used",
+          "day": 1,
+          "actor": "player-mav1",
+          "target": "flame_tongue",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-mav1",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        }
+      ],
+      "expectTriggers": [
+        "t_wcw_marshal_open",
+        "t_wcw_board_read",
+        "t_wcw_restraint_shown",
+        "t_wcw_oath_sealed"
+      ],
+      "expectQuests": {
+        "warden_custody_willing": {
+          "player-mav1": "done"
+        }
+      }
+    }
+  ]
+}

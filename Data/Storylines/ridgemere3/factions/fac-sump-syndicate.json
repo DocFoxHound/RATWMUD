@@ -1,0 +1,240 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "fac-sump-syndicate",
+  "title": "The Sump Syndicate and the Couriers",
+  "prefix": "fss",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "contacted",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf made contact with the Sump's underground smuggling network."
+    }
+  ],
+  "quests": [
+    {
+      "id": "sump_syndicate",
+      "title": "The Sump Syndicate and the Couriers",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Deep in the rain-washed alleys of the Sump and the wharf-side delivery houses, Syndicate fixers and nimble Couriers move untaxed cargo and red-ribboned antiquities right under the noses of the Old Keep and the Royal Paw.",
+      "objectives": [
+        {
+          "id": "check_grotto_casks",
+          "label": "Slip past the cliffs and smell the tarred smugglers' casks at the North Headland Sea-Grotto.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_headland_grotto"
+          }
+        },
+        {
+          "id": "visit_fen_hideout",
+          "label": "Verify the southern swamp route by searching the Bell-Ringer's Alcove inside the Sunken Bell-Tower.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_fen_vault_ledger"
+          },
+          "after": [
+            "check_grotto_casks"
+          ]
+        },
+        {
+          "id": "lift_contraband_box",
+          "label": "Recover a hidden contraband strongbox (either the Bog-Oak Strongbox in the Sallow Fens or the Salt-Crusted Strongbox on the Saltpan).",
+          "on": "poi searched",
+          "match": {
+            "target": {
+              "in": [
+                "poi_se_fen_cache",
+                "poi_saltpan_strongbox"
+              ]
+            }
+          },
+          "after": [
+            "visit_fen_hideout"
+          ]
+        },
+        {
+          "id": "meet_at_sailors_rest",
+          "label": "Check in quietly with Mab Carlisle at The Sailor's Rest near the Wharf to collect your Sump wharf passkey.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_mab_carlisle"
+          },
+          "after": [
+            "lift_contraband_box"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "sump_syndicate",
+          "points": 10,
+          "reason": "Proved reliable along Sump smuggling routes for the Syndicate.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "key",
+          "quantity": 1,
+          "tag": "sump_passkey",
+          "name": "Tar-Blackened Sump Wharf Key",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Proved reliable along the coastal and fen smuggling routes and earned a Sump Broker's passkey."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Broker of the Sump",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "town",
+          "town": "ridgemere",
+          "key": "sump_broker_known",
+          "value": "yes",
+          "days": 120,
+          "keep": true,
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_mab_carlisle",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Keep your lantern hooded, Broker\u2014there's always a quiet corner and a dry cask waiting for you in The Sailor's Rest."
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_sump_dead_drop",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": {
+          "in": [
+            "poi_grayrock_watch_cache",
+            "poi_sea_cave_cove"
+          ]
+        }
+      },
+      "if": {
+        "test": "switch",
+        "var": "contacted",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "contacted"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "sump_syndicate",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Tucked inside the oilcloth is a Syndicate fixer's cipher: 'If you prefer silver marks over a Keep badge, verify the Headland Grotto, check the Fen Bell-Tower, lift a strongbox, and ask quietly for Mab at The Sailor's Rest.'"
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Coastal dead-drops along the Western Sea carry quiet ciphers from the underground brokers of Ridgemere's Sump.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Finding the coastal cipher, checking grotto and fen hideout, lifting strongbox, and meeting Mab",
+      "cohort": [
+        "player-elm"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_grayrock_watch_cache",
+          "cell": "w_ridgemere_0_2"
+        },
+        {
+          "id": "e2",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_headland_grotto",
+          "cell": "w_ridgemere_0_0"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_fen_vault_ledger",
+          "cell": "exp_int_fen_hideout"
+        },
+        {
+          "id": "e4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_se_fen_cache",
+          "cell": "w_ridgemere_6_14"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "rm_mab_carlisle",
+          "cell": "rm_the_sailors_rest"
+        }
+      ],
+      "expectTriggers": [
+        "t_sump_dead_drop"
+      ],
+      "expectQuests": {
+        "sump_syndicate": {
+          "player-elm": "done"
+        }
+      }
+    }
+  ]
+}

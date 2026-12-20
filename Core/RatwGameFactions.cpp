@@ -2,6 +2,7 @@
 // their members and relations from the world, a Chapter's standing and how it moves, members' crimes as a burden the
 // faction holds, reports asked of its officials, its merchants' prices, its mission boards, and what the NPC Mind and
 // each Chapter member are told.
+#include "RatwFactionMissions.h"
 #include "RatwGame.h"
 #include "RatwWire.h"
 
@@ -86,6 +87,28 @@ double Game::standingOf(const std::string& factionId, const std::string& chapter
 
 void Game::factionTick(double dt)
 {
+    // Drain hunt, combat, and landmark events immediately every tick for active recurring faction missions.
+    for (const auto& ev : world_.takeMissionEvents())
+    {
+        if (ev.actor.empty())
+            continue;
+        if (ev.kind == "hunted" || ev.kind == "bandit falls" || ev.kind == "foe downed")
+        {
+            std::set<std::string> credited{ev.actor};
+            if (const auto* p = parties_.of(ev.actor))
+                for (const auto& mId : p->members)
+                    if (const auto* pe = world_.entity(mId); pe && !pe->npc && pe->cellId == ev.cell)
+                        credited.insert(mId);
+            for (const auto& who : credited)
+                onFactionMissionHuntKill(who, ev.target);
+        }
+        else if (ev.kind == "poi smelled")
+            onFactionMissionPoi(ev.actor, ev.target, ev.cell, "smell");
+        else if (ev.kind == "poi examined")
+            onFactionMissionPoi(ev.actor, ev.target, ev.cell, "examine");
+        else if (ev.kind == "poi searched")
+            onFactionMissionPoi(ev.actor, ev.target, ev.cell, "search");
+    }
     factionAccumulator_ += dt;
     if (factionAccumulator_ < 2)
         return;
@@ -198,7 +221,8 @@ std::string Game::factionReport(const std::string& askerId, const std::string& o
 
 void Game::missionBoard(const std::string& factionId, const std::string& officialId, double day)
 {
-    // Up to two open missions of each tier, made from what the faction has and needs (4.5); they lapse at day's end.
+    // Up to three open missions per standing tier (Tier 1: Known, Tier 2: Trusted, Tier 3: Sworn), drawn from
+    // faction-specific recurring templates (Data/Social/faction_missions.json); they lapse at day's end.
     auto& missions = factions_.missions();
     missions.erase(std::remove_if(missions.begin(), missions.end(),
                                   [&](const faction::Mission& m) { return m.state == "done" || m.state == "expired"; }),
@@ -206,17 +230,31 @@ void Game::missionBoard(const std::string& factionId, const std::string& officia
     const auto* official = world_.entity(officialId);
     if (!official)
         return;
-    // Officials of the faction elsewhere, for messages.
+    // Officials of the faction elsewhere, for dispatches & relays.
     std::vector<std::string> elsewhere;
     for (const auto& [id, e] : world_.entities())
         if (e.npc && id != officialId && e.cellId != official->cellId && officialOf(id) == factionId)
             elsewhere.push_back(id);
-    for (int tier = 1; tier <= 2; ++tier)
+
+    const auto officialCellName = [&]() {
+        return world_.cell(official->cellId) ? world_.cell(official->cellId)->name : official->cellId;
+    };
+
+    for (int tier = 1; tier <= 3; ++tier)
     {
+        const auto templates = faction_missions::forFactionTier(factionId, tier);
+        const int targetSlots = templates.empty() ? 2 : std::min<int>(3, int(templates.size()));
         int open = 0;
+        std::set<std::string> usedTemplates;
         for (const auto& m : missions)
-            open += m.faction == factionId && m.tier == tier && m.state == "open";
-        for (int n = open; n < 2; ++n)
+            if (m.faction == factionId && m.tier == tier && (m.state == "open" || m.state == "taken"))
+            {
+                if (m.state == "open")
+                    ++open;
+                if (!m.templateId.empty())
+                    usedTemplates.insert(m.templateId);
+            }
+        for (int n = open; n < targetSlots; ++n)
         {
             faction::Mission m;
             m.id = factions_.nextMissionId();
@@ -224,54 +262,364 @@ void Game::missionBoard(const std::string& factionId, const std::string& officia
             m.tier = tier;
             m.official = officialId;
             m.expires = std::floor(day) + 1;
-            const auto seed = std::hash<std::string>{}(m.id);
-            const int pick = int(seed % 3);
-            if (pick == 1 && !elsewhere.empty())
+            const auto seed = std::hash<std::string>{}(m.id + ":" + std::to_string(int(std::floor(day))));
+
+            const faction_missions::MissionTemplate* chosen = nullptr;
+            if (!templates.empty())
             {
-                m.kind = "message";
-                m.to = elsewhere[seed / 3 % elsewhere.size()];
-                if (const auto* to = world_.entity(m.to); to && world_.cell(to->cellId))
-                    m.place = world_.cell(to->cellId)->name;
+                const std::size_t start = seed % templates.size();
+                for (std::size_t k = 0; k < templates.size(); ++k)
+                {
+                    const auto* cand = templates[(start + k) % templates.size()];
+                    if (usedTemplates.count(cand->id))
+                        continue;
+                    if (cand->kind == "message" && elsewhere.empty())
+                        continue;
+                    chosen = cand;
+                    break;
+                }
+                if (!chosen)
+                {
+                    for (std::size_t k = 0; k < templates.size(); ++k)
+                    {
+                        const auto* cand = templates[(start + k) % templates.size()];
+                        if (cand->kind == "message" && elsewhere.empty())
+                            continue;
+                        chosen = cand;
+                        break;
+                    }
+                }
             }
-            else if (pick == 2)
+
+            if (chosen)
             {
-                m.kind = "guard";
-                m.cell = official->cellId;
-                m.place = world_.cell(official->cellId) ? world_.cell(official->cellId)->name : official->cellId;
-                m.seconds = tier == 1 ? 300 : 600;
+                usedTemplates.insert(chosen->id);
+                m.templateId = chosen->id;
+                m.kind = chosen->kind;
+                m.category = chosen->category;
+                m.title = chosen->title;
+                m.briefing = chosen->briefing;
+                m.objective = chosen->objective;
+                m.requiresSworn = chosen->requiresSworn;
+                m.coins = chosen->coins;
+                m.standing = chosen->standing;
+                m.renown = chosen->renown;
+                m.targetCount = std::max(1, chosen->targetCount);
+
+                if (m.kind == "deliver")
+                {
+                    m.item = chosen->item.empty() ? "meal" : chosen->item;
+                    m.quantity = std::max(1, chosen->quantity);
+                    m.cell = official->cellId;
+                    m.place = officialCellName();
+                }
+                else if (m.kind == "message")
+                {
+                    m.to = elsewhere[seed / 3 % elsewhere.size()];
+                    if (const auto* to = world_.entity(m.to); to && world_.cell(to->cellId))
+                    {
+                        m.cell = to->cellId;
+                        m.place = world_.cell(to->cellId)->name;
+                    }
+                }
+                else if (m.kind == "guard")
+                {
+                    m.cell = official->cellId;
+                    m.place = officialCellName();
+                    m.seconds = chosen->seconds > 0 ? chosen->seconds : (tier == 1 ? 90 : tier == 2 ? 150 : 240);
+                }
+                else if (m.kind == "patrol")
+                {
+                    const bool hasCell = !chosen->cell.empty() && world_.cell(chosen->cell) != nullptr;
+                    m.cell = hasCell ? chosen->cell : official->cellId;
+                    m.place = hasCell ? (!chosen->place.empty() ? chosen->place : world_.cell(chosen->cell)->name) : officialCellName();
+                    m.seconds = chosen->seconds > 0 ? chosen->seconds : (tier == 1 ? 15 : tier == 2 ? 25 : 35);
+                }
+                else if (m.kind == "survey" || m.kind == "scent_sweep" || m.kind == "cache_drop")
+                {
+                    const auto* lm = !chosen->landmark.empty() ? world_.landmark(chosen->landmark) : nullptr;
+                    const bool hasCell = !chosen->cell.empty() && world_.cell(chosen->cell) != nullptr;
+                    if (lm)
+                    {
+                        m.landmark = lm->id;
+                        m.cell = lm->cellId;
+                        m.place = !chosen->place.empty() ? chosen->place : lm->name;
+                    }
+                    else if (hasCell)
+                    {
+                        m.landmark = chosen->landmark;
+                        m.cell = chosen->cell;
+                        m.place = !chosen->place.empty() ? chosen->place : world_.cell(chosen->cell)->name;
+                    }
+                    else
+                    {
+                        m.cell = official->cellId;
+                        m.place = officialCellName();
+                    }
+                }
+                else if (m.kind == "inquire" || m.kind == "hunt")
+                {
+                    m.cell = official->cellId;
+                    m.place = !chosen->place.empty() ? chosen->place : officialCellName();
+                }
             }
             else
             {
-                m.kind = "deliver";
-                m.item = seed / 7 % 2 ? "meal" : "herbs";
-                m.quantity = tier == 1 ? 2 + int(seed / 11 % 3) : 5 + int(seed / 11 % 4);
+                // Generic fallback for any custom faction without explicit JSON templates.
+                const int pick = int(seed % 3);
+                if (pick == 1 && !elsewhere.empty())
+                {
+                    m.kind = "message";
+                    m.category = "Dispatch";
+                    m.title = "Sealed Faction Dispatch";
+                    m.to = elsewhere[seed / 3 % elsewhere.size()];
+                    if (const auto* to = world_.entity(m.to); to && world_.cell(to->cellId))
+                    {
+                        m.cell = to->cellId;
+                        m.place = world_.cell(to->cellId)->name;
+                    }
+                }
+                else if (pick == 2)
+                {
+                    m.kind = "guard";
+                    m.category = "Post Watch";
+                    m.title = "Headquarters Post Vigil";
+                    m.cell = official->cellId;
+                    m.place = officialCellName();
+                    m.seconds = tier == 1 ? 90 : tier == 2 ? 150 : 240;
+                }
+                else
+                {
+                    m.kind = "deliver";
+                    m.category = "Provisioning";
+                    m.title = "Faction Supply Run";
+                    m.item = seed / 7 % 2 ? "meal" : "herbs";
+                    m.quantity = tier == 1 ? 2 : tier == 2 ? 4 : 6;
+                    m.cell = official->cellId;
+                    m.place = officialCellName();
+                }
+                m.coins = tier == 1 ? 10 : tier == 2 ? 24 : 44;
+                m.standing = tier == 1 ? 4 : tier == 2 ? 7 : 10;
+                m.renown = tier == 1 ? 6 : tier == 2 ? 15 : 25;
             }
-            m.coins = tier == 1 ? 8 : 20;
-            m.standing = tier == 1 ? 4 : 7;
-            m.renown = tier == 1 ? 5 : 15;
             missions.push_back(m);
         }
     }
 }
 
+bool Game::missionEligible(const std::string& playerId, const faction::Mission& m, std::string* reason) const
+{
+    const auto* me = world_.entity(playerId);
+    const auto* chapter = chapters_.of(playerId);
+    double personalStanding = 0.0;
+    if (me)
+        if (const auto it = me->factionStanding.find(m.faction); it != me->factionStanding.end())
+            personalStanding = it->second;
+    const bool personalMember = me && (me->factionAffiliation == m.faction || (m.faction == "warden_order" && World::isSwornWarden(*me)));
+    const bool swornWarden = me && (World::isSwornWarden(*me) || me->factionAffiliation == "warden_order");
+
+    if (m.requiresSworn && m.faction == "warden_order" && !swornWarden)
+    {
+        if (reason)
+            *reason = "Reserved for sworn Wardens or Candidates of the Warden Order.";
+        return false;
+    }
+
+    const auto* tspec = faction_missions::tierSpec(m.tier);
+    const double soloNeed = tspec ? tspec->standingRequired : (m.tier == 1 ? 10.0 : m.tier == 2 ? 40.0 : 75.0);
+    const int chapLevelNeed = tspec ? tspec->chapterLevel : (m.tier + 1);
+    const double chapStandNeed = tspec ? tspec->chapterStanding : (m.tier == 1 ? 15.0 : m.tier == 2 ? 40.0 : 75.0);
+
+    const bool soloOk = (m.tier == 1 && personalMember) || personalStanding >= soloNeed;
+    bool chapterOk = false;
+    if (chapter)
+    {
+        const double eff = standingOf(m.faction, chapter->id);
+        chapterOk = chapter->level >= chapLevelNeed && eff >= chapStandNeed;
+    }
+    if (soloOk || chapterOk)
+    {
+        if (reason)
+            reason->clear();
+        return true;
+    }
+    if (reason)
+    {
+        const std::string tierName = tspec ? tspec->name : (m.tier == 1 ? "Known" : m.tier == 2 ? "Trusted" : "Sworn");
+        const std::string chapLabel = m.tier == 1 ? "a Known Lodge" : m.tier == 2 ? "a Trusted Company" : "a Sworn Hall";
+        *reason = "Requires " + tierName + " standing (+" + std::to_string(int(soloNeed)) + ") or " + chapLabel + ".";
+    }
+    return false;
+}
+
 std::string Game::missionWords(const faction::Mission& m, const std::string& viewer) const
 {
     const auto* f = factions_.find(m.faction);
+    const auto* tspec = faction_missions::tierSpec(m.tier);
+    const std::string tierName = tspec ? tspec->name : (m.tier == 1 ? "Known" : m.tier == 2 ? "Trusted" : "Sworn");
     std::string what;
-    if (m.kind == "deliver")
+    if (!m.title.empty())
+    {
+        what = m.title;
+        if (m.kind == "deliver")
+            what += " — bring " + std::to_string(m.quantity) + " " + (m.item == "meal" ? "meals" : "bundles of herbs") + " to " + labelFor(viewer, m.official);
+        else if (m.kind == "message")
+            what += " — deliver to " + labelFor(viewer, m.to) + (m.place.empty() ? "" : " at " + m.place);
+        else if (m.kind == "guard")
+            what += " — watch " + m.place + " (" + std::to_string(std::max(1, int(std::round(m.seconds)))) + "s)";
+        else if (m.kind == "patrol")
+            what += " — patrol " + m.place;
+        else if (m.kind == "survey")
+            what += " — inspect " + m.place;
+        else if (m.kind == "scent_sweep")
+            what += " — scent-sweep " + m.place;
+        else if (m.kind == "cache_drop")
+            what += " — check stash at " + m.place;
+        else if (m.kind == "inquire")
+            what += " — consult " + std::to_string(m.targetCount) + " residents";
+        else if (m.kind == "hunt")
+            what += " — clear " + std::to_string(m.targetCount) + " wild " + (m.targetCount == 1 ? "threat" : "threats");
+    }
+    else if (m.kind == "deliver")
         what = "Bring " + std::to_string(m.quantity) + " " + (m.item == "meal" ? "meals" : "bundles of herbs") + " to " + labelFor(viewer, m.official);
     else if (m.kind == "message")
         what = "Carry a sealed letter to " + labelFor(viewer, m.to) + (m.place.empty() ? "" : " at " + m.place);
     else
-        what = "Keep watch at " + m.place + " for " + std::to_string(int(m.seconds / 60)) + " minutes";
-    return what + " (" + (f ? f->name : m.faction) + ", tier " + std::to_string(m.tier) + "; " + std::to_string(m.coins) + " pennies)";
+        what = "Keep watch at " + m.place + " for " + std::to_string(std::max(1, int(std::round(m.seconds)))) + " seconds";
+    return what + " (" + (f ? f->name : m.faction) + " · " + tierName + "; " + std::to_string(m.coins) + "p, +" +
+           std::to_string(int(m.standing)) + " standing)";
+}
+
+std::string Game::missionProgressWords(const faction::Mission& m, const std::string& viewer) const
+{
+    if (m.readyToTurnIn)
+        return "Objective complete — report to " + labelFor(viewer, m.official) + " to claim reward.";
+    if (m.kind == "guard")
+    {
+        const int left = std::max(1, int(std::ceil(m.seconds - m.held)));
+        return "Keep watch near " + labelFor(viewer, m.official) + " (" + std::to_string(left) + "s remaining).";
+    }
+    if (m.kind == "patrol")
+    {
+        const int left = std::max(1, int(std::ceil(m.seconds - m.held)));
+        return m.held > 0 ? "Patrolling " + m.place + " (" + std::to_string(left) + "s remaining)."
+                          : "Travel to " + m.place + " and patrol for " + std::to_string(int(m.seconds)) + "s.";
+    }
+    if (m.kind == "survey")
+        return "Inspect " + m.place + " (Examine or Search the landmark).";
+    if (m.kind == "scent_sweep")
+        return "Scent-sweep " + m.place + " using the SMELL button.";
+    if (m.kind == "cache_drop")
+        return "Check the hidden drop at " + m.place + " (Search or Smell).";
+    if (m.kind == "inquire")
+        return "Consult residents (" + std::to_string(m.progress) + "/" + std::to_string(m.targetCount) + " spoken with).";
+    if (m.kind == "hunt")
+        return "Clear wild threats (" + std::to_string(m.progress) + "/" + std::to_string(m.targetCount) + " defeated).";
+    if (m.kind == "message")
+        return "Deliver the sealed dispatch to " + labelFor(viewer, m.to) + (m.place.empty() ? "" : " at " + m.place) + ".";
+    return "Bring " + std::to_string(m.quantity) + " " + (m.item == "meal" ? "meals" : "bundles of herbs") + " to " + labelFor(viewer, m.official) + ".";
+}
+
+void Game::onFactionMissionPoi(const std::string& playerId, const std::string& landmarkId, const std::string& cellId, const std::string& actionKind)
+{
+    bool changed = false;
+    for (auto& m : factions_.missions())
+    {
+        if (m.state != "taken" || m.taker != playerId || m.readyToTurnIn)
+            continue;
+        const bool matchesSpot = (!m.landmark.empty() && m.landmark == landmarkId) ||
+                                 (!m.cell.empty() && m.cell == cellId && (m.landmark.empty() || !world_.landmark(m.landmark) || actionKind == "smell"));
+        if (!matchesSpot)
+            continue;
+        bool okAction = false;
+        if (m.kind == "survey")
+            okAction = (actionKind == "examine" || actionKind == "search" || actionKind == "smell");
+        else if (m.kind == "scent_sweep")
+            okAction = (actionKind == "smell");
+        else if (m.kind == "cache_drop")
+            okAction = (actionKind == "search" || actionKind == "smell" || actionKind == "examine");
+        if (!okAction)
+            continue;
+        m.progress = m.targetCount;
+        m.readyToTurnIn = true;
+        changed = true;
+        if (auto* cl = clientOf(playerId))
+            system(cl, "Faction mission objective complete (" + (m.title.empty() ? m.kind : m.title) +
+                           ")! Return to " + labelFor(playerId, m.official) + " to report and claim your reward.");
+    }
+    if (changed)
+        saveSoon();
+}
+
+void Game::onFactionMissionNpcTalk(const std::string& playerId, const std::string& npcId)
+{
+    if (npcId.empty())
+        return;
+    bool changed = false;
+    for (auto& m : factions_.missions())
+    {
+        if (m.state != "taken" || m.taker != playerId || m.kind != "inquire" || m.readyToTurnIn)
+            continue;
+        if (npcId == m.official || m.visited.count(npcId))
+            continue;
+        m.visited.insert(npcId);
+        m.progress = int(m.visited.size());
+        changed = true;
+        if (m.progress >= m.targetCount)
+        {
+            m.readyToTurnIn = true;
+            if (auto* cl = clientOf(playerId))
+                system(cl, "Faction inquiry complete (" + (m.title.empty() ? m.kind : m.title) +
+                               ")! Return to " + labelFor(playerId, m.official) + " to report and claim your reward.");
+        }
+        else if (auto* cl = clientOf(playerId))
+        {
+            system(cl, (m.title.empty() ? std::string("Faction inquiry") : m.title) + ": " +
+                           std::to_string(m.progress) + "/" + std::to_string(m.targetCount) + " residents consulted.");
+        }
+    }
+    if (changed)
+        saveSoon();
+}
+
+void Game::onFactionMissionHuntKill(const std::string& playerId, const std::string& victimLabel)
+{
+    static_cast<void>(victimLabel);
+    bool changed = false;
+    for (auto& m : factions_.missions())
+    {
+        if (m.state != "taken" || m.taker != playerId || m.kind != "hunt" || m.readyToTurnIn)
+            continue;
+        m.progress = std::min(m.targetCount, m.progress + 1);
+        changed = true;
+        if (m.progress >= m.targetCount)
+        {
+            m.readyToTurnIn = true;
+            if (auto* cl = clientOf(playerId))
+                system(cl, "Faction hunt complete (" + (m.title.empty() ? m.kind : m.title) +
+                               ")! Return to " + labelFor(playerId, m.official) + " to claim your reward.");
+        }
+        else if (auto* cl = clientOf(playerId))
+        {
+            system(cl, (m.title.empty() ? std::string("Faction hunt") : m.title) + ": " +
+                           std::to_string(m.progress) + "/" + std::to_string(m.targetCount) + " threats cleared.");
+        }
+    }
+    if (changed)
+        saveSoon();
 }
 
 void Game::completeMission(faction::Mission& m, double day)
 {
     m.state = "done";
     const auto* c = chapters_.byId(m.chapter);
-    factions_.change(m.faction, m.chapter, m.standing, "mission", day);
+    if (!m.chapter.empty())
+        factions_.change(m.faction, m.chapter, m.standing, "mission", day);
+    if (auto* taker = world_.entity(m.taker); taker && !taker->npc)
+    {
+        taker->factionStanding[m.faction] = std::clamp(taker->factionStanding[m.faction] + m.standing, -100.0, 100.0);
+        record(Character, m.taker);
+    }
     if (c)
         chapters_.addRenown(m.chapter, "mission", m.renown, m.id, m.taker, now());
     // (Staged: the treasury topped up on demand, the reward held to the day's rewards cap by account holder: doc 79, 9.)
@@ -327,6 +675,24 @@ void Game::missionTick(double dt, double day)
             }
             else m.held = 0;   // A watch is one continuous stretch near the post.
         }
+        // Patrol sweep: spending steady time in the designated patrol area marks it complete for turn-in.
+        if (m.state == "taken" && m.kind == "patrol" && !m.readyToTurnIn)
+        {
+            const auto* e = world_.entity(m.taker);
+            if (e && !e->dead && e->downedLeft <= 0 && e->cellId == m.cell)
+            {
+                m.held += dt;
+                if (m.held >= std::max(5.0, m.seconds))
+                {
+                    m.progress = m.targetCount;
+                    m.readyToTurnIn = true;
+                    if (auto* cl = clientOf(m.taker))
+                        system(cl, "Patrol complete (" + (m.title.empty() ? m.place : m.title) +
+                                       ")! Return to " + labelFor(m.taker, m.official) + " to report and claim your reward.");
+                    saveSoon();
+                }
+            }
+        }
     }
 }
 
@@ -336,15 +702,16 @@ Result Game::takeMission(const std::string& id, const std::string& missionId)
     const auto* chapter = chapters_.of(id);
     if (!m || m->state != "open")
         return {false, m && m->taker == id ? "You have taken that on already." : "That mission isn't to be had.", missionId};
-    if (!chapter)
-        return {false, "Factions deal with Chapters, not with one wolf alone.", missionId};
-    const double eff = standingOf(m->faction, chapter->id);
-    const bool allowed = m->tier == 1 ? chapter->level >= 2 && eff >= 15 : chapter->level >= 3 && eff >= 40;
-    if (!allowed)
-        return {false, m->tier == 1 ? "First missions go to a Lodge the faction knows well." : "These go to a Company the faction trusts.", missionId};
+    std::string deny;
+    if (!missionEligible(id, *m, &deny))
+        return {false, deny.empty() ? "You do not yet meet the standing for that mission." : deny, missionId};
     m->state = "taken";
     m->taker = id;
-    m->chapter = chapter->id;
+    m->chapter = chapter ? chapter->id : std::string();
+    m->progress = 0;
+    m->held = 0;
+    m->readyToTurnIn = false;
+    m->visited.clear();
     saveSoon();
     return {true, "You take it on: " + missionWords(*m, id) + ".", missionId};
 }
@@ -357,16 +724,21 @@ Result Game::deliverMission(const std::string& id, const std::string& missionId,
     const auto* to = m ? world_.entity(m->kind == "message" ? m->to : m->official) : nullptr;
     if (!m || m->state != "taken" || m->taker != id)
         return {false, "You have no such mission.", missionId};
-    if (!me || !to || to->cellId != me->cellId || std::hypot(to->position.x - me->position.x, to->position.y - me->position.y) > 3 ||
+    const double turnInReach = (m->kind == "deliver" || m->kind == "message") ? 4.0 : 8.5;
+    if (!me || !to || to->cellId != me->cellId || std::hypot(to->position.x - me->position.x, to->position.y - me->position.y) > turnInReach ||
         world_.visionClarity(id, to->id) <= 0)
         return {false, "Go to " + labelFor(id, to ? to->id : std::string()) + " first.", missionId};
     if (m->kind == "guard")
-        return {false, "Keeping watch is done by staying there.", missionId};
+        return {false, "Keeping watch is done by staying near the post.", missionId};
     if (m->kind == "deliver")
     {
         if (!world_.society().shift(id, m->official, m->item, m->quantity, 0, "faction mission goods"))
             return {false, "You haven't the goods.", missionId};
         record(Economy, id);
+    }
+    else if (m->kind != "message" && !m->readyToTurnIn)
+    {
+        return {false, missionProgressWords(*m, id), missionId};
     }
     const auto before = world_.society().cash(id);
     completeMission(*m, world_.calendarDays());
@@ -384,6 +756,9 @@ Result Game::giveBackMission(const std::string& id, const std::string& missionId
     m->taker.clear();
     m->chapter.clear();
     m->held = 0;
+    m->progress = 0;
+    m->readyToTurnIn = false;
+    m->visited.clear();
     chapterViewsDirty_ = true;
     saveSoon();
     return {true, "You give back: " + missionWords(*m, id) + ".", missionId};
@@ -393,20 +768,60 @@ bool Game::factionCommand(Connection* c, const Value& j, Result& result)
 {
     const std::string id = c->entityId, verb = j.string("verb"), target = j.string("target");
     const double day = world_.calendarDays();
-    const auto* me = world_.entity(id);
+    auto* me = world_.entity(id);
     const auto* official = world_.entity(target);
     const auto* chapter = chapters_.of(id);
+    const double reach = (verb == "missions" || verb == "join" || verb == "leave") ? 8.5 : 3.0;
     const auto near = [&](const Entity* e) {
-        return me && e && e->cellId == me->cellId && std::hypot(e->position.x - me->position.x, e->position.y - me->position.y) <= 3 &&
+        return me && e && e->cellId == me->cellId && std::hypot(e->position.x - me->position.x, e->position.y - me->position.y) <= reach &&
                world_.visionClarity(id, e->id) > 0;
     };
-    const auto factionId = official ? officialOf(target) : std::string();
+    const auto factionId = official ? officialOf(target) : j.string("faction");
+    if (verb == "leave")
+    {
+        if (!me || me->factionAffiliation.empty())
+            result = {false, "You are not currently affiliated with a faction.", {}};
+        else if (me->factionAffiliation == "warden_order")
+            result = {false, "The Warden Order's oath cannot be dropped casually through a menu.", {}};
+        else
+        {
+            const std::string oldName = factions_.find(me->factionAffiliation) ? factions_.find(me->factionAffiliation)->name : me->factionAffiliation;
+            me->factionAffiliation.clear();
+            record(Character, id);
+            result = {true, "You step away from " + oldName + " (your earned standing remains intact).", {}};
+        }
+        return true;
+    }
+    if (verb == "join")
+    {
+        if (!me || factionId.empty() || !near(official))
+        {
+            result = {false, "Stand beside an official at the faction's headquarters to join.", target};
+            return true;
+        }
+        if (factionId == "warden_order")
+        {
+            result = {false, "The Warden Order accepts only Quickened wolves through Warden induction, Candidateship, or the Whitefang Outpost.", target};
+            return true;
+        }
+        const std::string fname = factions_.find(factionId) ? factions_.find(factionId)->name : factionId;
+        me->factionAffiliation = factionId;
+        me->factionStanding[factionId] = std::max(me->factionStanding[factionId], 15.0);
+        record(Character, id);
+        result = {true, "You are now affiliated with " + fname + "! You may take their missions here—or leave anytime from their headquarters.", factionId};
+        return true;
+    }
+    if (verb == "abandon" || verb == "giveback")
+    {
+        result = giveBackMission(id, j.string("mission"));
+        return true;
+    }
     if (verb != "take" && verb != "deliver" && (!near(official) || factionId.empty()))
     {
         result = {false, "Find one of the faction's officials and go close to them.", target};
         return true;
     }
-    if (!chapter && verb != "deliver")
+    if (!chapter && verb != "deliver" && verb != "missions" && verb != "take")
     {
         result = {false, "Factions deal with Chapters, not with one wolf alone.", target};
         return true;
@@ -449,28 +864,67 @@ bool Game::factionCommand(Connection* c, const Value& j, Result& result)
     }
     else if (verb == "missions")
     {
-        // The board: tier 1 for a Lodge or better that the faction knows well; tier 2 for a Company it trusts.
+        // The board: open to solo wolves and Chapters across 3 standing tiers (Known +10, Trusted +40, Sworn +75).
         missionBoard(factionId, target, day);
-        const double eff = standingOf(factionId, chapter->id);
+        double personal = 0.0;
+        if (me)
+            if (const auto it = me->factionStanding.find(factionId); it != me->factionStanding.end())
+                personal = it->second;
+        const bool member = me && (me->factionAffiliation == factionId || (factionId == "warden_order" && World::isSwornWarden(*me)));
         auto e = Value::object();
         e.add("type", "missions");
+        e.add("factionId", factionId);
         e.add("faction", factions_.find(factionId) ? factions_.find(factionId)->name : factionId);
         e.add("giver", names::capitalised(labelFor(id, target)));
+        e.add("personalStanding", std::round(personal));
+        e.add("standingBand", faction::band(personal));
+        e.add("affiliated", member);
         if (const auto* giver = world_.entity(target)) e.add("appearance", wire::appearance(giver->appearance));
+        auto tiersArr = Value::array();
+        for (const auto& t : faction_missions::tiers())
+        {
+            auto tj = Value::object();
+            tj.add("tier", t.tier);
+            tj.add("name", t.name);
+            tj.add("standingRequired", t.standingRequired);
+            tj.add("description", t.description);
+            tiersArr.push(tj);
+        }
+        e.add("tiers", tiersArr);
         auto list = Value::array();
         for (const auto& m : factions_.missions())
         {
             if (m.faction != factionId || (m.state != "open" && m.taker != id))
                 continue;
-            const bool allowed = m.tier == 1 ? chapter->level >= 2 && eff >= 15 : chapter->level >= 3 && eff >= 40;
+            std::string denyReason;
+            const bool allowed = missionEligible(id, m, &denyReason);
+            const auto* tspec = faction_missions::tierSpec(m.tier);
             auto o = Value::object();
             o.add("id", m.id);
+            o.add("title", m.title.empty() ? missionWords(m, id) : m.title);
+            o.add("category", m.category);
+            o.add("briefing", m.briefing);
+            o.add("objective", m.objective.empty() ? missionProgressWords(m, id) : m.objective);
+            o.add("progressText", missionProgressWords(m, id));
             o.add("text", missionWords(m, id));
             o.add("kind", m.kind);
             o.add("place", m.place);
+            o.add("cell", m.cell);
+            o.add("landmark", m.landmark);
             o.add("tier", m.tier);
+            o.add("tierName", tspec ? tspec->name : (m.tier == 1 ? "Known" : m.tier == 2 ? "Trusted" : "Sworn"));
+            o.add("standingRequired", tspec ? tspec->standingRequired : (m.tier == 1 ? 10.0 : m.tier == 2 ? 40.0 : 75.0));
+            o.add("coins", double(m.coins));
+            o.add("reward", double(m.coins));
+            o.add("standing", m.standing);
+            o.add("renown", m.renown);
+            o.add("progress", m.progress);
+            o.add("targetCount", m.targetCount);
+            o.add("readyToTurnIn", m.readyToTurnIn);
             o.add("state", m.state);
             o.add("allowed", allowed);
+            if (!allowed && !denyReason.empty())
+                o.add("reason", denyReason);
             list.push(o);
         }
         e.add("missions", list);

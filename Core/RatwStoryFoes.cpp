@@ -417,6 +417,30 @@ void World::foeFightEnds(Battle& b)
     for (const auto& f : b.fighters)
         if (const auto* e = entity(f.id); e && !e->npc && !storyFoeOf(f.id))
             foe.fought.insert(f.id);
+    // Hemlock's unwinnable survival encounter: once everyone is immobilized at his paws, he pauses in dead silence,
+    // withholds the killing blow, releases the crimson threads (no lasting injury), and vanishes into the mountain fog.
+    if (foe.spec.foe == "hemlock_unwinnable" && !foe.fled)
+    {
+        foe.fled = true;
+        const std::int64_t mark = foes::runMark(foe.spec.run);
+        std::set<std::string> survivors = foe.fought;
+        for (const auto& f : b.fighters)
+        {
+            if (auto* pe = entity(f.id); pe && !pe->npc && !storyFoeOf(f.id))
+            {
+                survivors.insert(f.id);
+                pe->injuries.clear();
+                if (pe->downedLeft > 0 || f.status == "downed")
+                    standUp(*pe, 25);
+                notice(f.id,
+                       "With your throat entirely at his mercy, Hemlock pauses in dead silence, stares down into your eyes "
+                       "for one long, haunting heartbeat—then withholds the killing blow, releases the crimson blood threads, "
+                       "and vanishes silently into the mountain fog.");
+            }
+        }
+        for (const auto& who : survivors)
+            recordEvent({"foe fled", who, foe.spec.foe, b.cellId, 0, 0, {}, int(survivors.size()), mark, foe.spec.name});
+    }
     for (const auto& f : b.fighters)
     {
         if (!storyFoeOf(f.id) || storyFoeOf(f.id) != &foe)

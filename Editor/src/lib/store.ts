@@ -16,13 +16,14 @@ export type Workspace = 'map' | 'interiors' | 'people' | 'characters';
 /** The workspaces that show the map canvas. */
 export type MapSpace = Exclude<Workspace, 'characters'>;
 export type Tool = 'select' | 'brush' | 'rect' | 'line' | 'fill' | 'road' | 'pick' | 'height' | 'door' | 'cell'
-    | 'person' | 'slot' | 'post' | 'spawn' | 'herb' | 'building' | 'pan';
+    | 'person' | 'slot' | 'post' | 'spawn' | 'herb' | 'landmark' | 'building' | 'pan';
 export type Selection =
     | {kind: 'cells'; ids: string[]}
     | {kind: 'person'; id: string}
     | {kind: 'slot'; id: string}
     | {kind: 'link'; id: string}
     | {kind: 'route'; id: string}
+    | {kind: 'landmark'; id: string}
     | {kind: 'spawn'} | {kind: 'herb'}
     | null;
 /** A "click the map to choose a place" request from the inspector. */
@@ -338,13 +339,13 @@ const TERRAIN: MapSpace[] = ['map', 'interiors'];
 export const TOOL_SPACE: Record<Tool, MapSpace[]> = {
     select: ['map', 'interiors', 'people'], pan: ['map', 'interiors', 'people'],
     brush: TERRAIN, rect: TERRAIN, line: TERRAIN, fill: TERRAIN, pick: TERRAIN, height: TERRAIN, door: TERRAIN, road: ['map'],
-    building: ['map'], cell: ['map'], spawn: ['map'], herb: ['map'], person: ['people'], slot: ['people'], post: ['people'],
+    building: ['map'], cell: ['map'], spawn: ['map'], herb: ['map'], landmark: TERRAIN, person: ['people'], slot: ['people'], post: ['people'],
 };
 /** Which map workspaces edit each kind of selection. */
 export function selectionSpace(project: Project, selection: Selection): MapSpace[] {
     if (!selection) return [];
     if (selection.kind === 'cells') return selection.ids.every(id => project.rooms.some(r => r.id === id)) ? ['interiors'] : ['map'];
-    if (selection.kind === 'link') return TERRAIN;
+    if (selection.kind === 'link' || selection.kind === 'landmark') return TERRAIN;
     if (selection.kind === 'spawn' || selection.kind === 'herb') return ['map'];
     return ['people'];
 }

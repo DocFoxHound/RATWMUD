@@ -23,6 +23,8 @@
 #include "RatwPractice.h"
 #include "RatwBonds.h"
 #include "RatwCrime.h"
+#include "RatwWardenHunt.h"
+#include "RatwTrails.h"
 #include "RatwSchedules.h"
 #include "RatwAmbient.h"
 #include "RatwTalkLedger.h"
@@ -355,12 +357,20 @@ struct Entity
     std::map<std::string, std::pair<double, int>> bestiary;
     std::map<std::string, std::pair<double, std::string>> herbarium;
     std::set<std::string> places;
+    std::set<std::string> discoveredLandmarks; // World landmarks / POIs this wolf has found (saved).
     double scentMaskedUntil = 0;    // Masking oil (doc 35): its scent, and what it carries, hidden until then (world seconds). Saved.
     bool noPvp = false;             // Auto-decline fights with players (doc 40's fight start): no one may challenge them. Saved.
     // Doc 53: "Allow hunting partners" and "Allow work partners" off (on by default). Saved.
     bool noHuntPartners = false, noWorkPartners = false;
     std::vector<std::pair<std::string, std::string>> jewellery;     // (spot, item)
     bool quickened = false;
+    bool wardenOrder = false;                     // Sworn to the Concord's Warden Order (Quickened wolves only). Saved.
+    std::string origin;                           // Opening questline origin ID (Data/Social/origins.json). Saved.
+    std::string background;                       // Editable RP background text (never locked; /background). Saved.
+    bool skipTutorial = false;                    // Veteran player opted to pass on the opening tutorial questline. Saved.
+    bool originStarted = false;                   // Whether the opening questline has been started on first entry. Saved.
+    std::string factionAffiliation;               // Voluntary personal faction membership (auto-set ONLY for Wardens). Saved.
+    std::map<std::string, double> factionStanding; // Personal standing (-100..100) per faction (warm +12 from origin). Saved.
     bool dungeonMaster = false;                   // A player a Dungeon Master marked as one: they have the Dev Console.
     // What the host's tools did to this wolf while it was away (Docs/Design/78, 8: Game::tellActedOn), told when it
     // next comes in, then cleared. At most a few lines. Saved.
@@ -553,6 +563,48 @@ struct ScentCue
     // Eight broad bearings: E, SE, S, SW, W, NW, N, NE. No source metadata.
     int sector = 0, strength = 1; // Strength category 1..3, never distance.
     bool windborne = false;
+    bool landmark = false;        // True when this compass arc comes from a scented landmark/POI off the road.
+};
+
+/** An inspectable world landmark / point of interest authored in Atlas (world.landmarks).
+ *  Wolf-first design: carries windborne scent pulls off the road, deep close-up smelling, visual examination,
+ *  listening, searching, first-visit discovery, and Story Maker event triggers (poi discovered/smelled/examined/searched). */
+struct Landmark
+{
+    std::string id, name, kind = "landmark", cellId;
+    double x = 0, y = 0;
+    std::string glyph = "\xe2\x97\x88"; // ◈
+    double radius = 8.0;
+    std::string scentSummary;           // Carried on the wind: "cold woodsmoke and wet iron"
+    std::string scentText;              // Deep close-up nose reading (who passed, age, trail lead, hidden clues)
+    double scentRange = 36.0;           // Ambient scent reach in tiles (boosted downwind, 0 = odorless)
+    int scentStrength = 2;              // 1 faint, 2 distinct, 3 strong
+    std::string lookText;               // Visual Examine reading
+    std::string listenText;             // Optional Listen reading
+    std::string searchText;             // Optional Search reading
+    std::string storyHint;              // Optional linked Story Maker program id
+    bool discoverable = true;
+    bool concealed = false;             // True = buried/hidden; requires /smell or sitting still to reveal
+    std::string authorId;               // Non-empty for player-left trail-marks (/mark)
+    double expiresAt = 0.0;             // World seconds when a transient trace fades (0 = permanent)
+};
+
+struct ScentInterestPoint
+{
+    std::string id;
+    std::string kind;                   // "wolf" (rough sneaking-wolf scent fix)
+    double x = 0, y = 0;                // Approximate jittered position (never exact)
+    int strength = 1;                   // 1 faint, 2 distinct, 3 strong
+    bool windborne = false;
+};
+
+struct LandmarkScentHit
+{
+    std::string id, name, kind, summary;
+    int sector = 0, strength = 1;
+    bool windborne = false;
+    double distance = 0;
+    double clarity = 0;
 };
 
 // The ground beyond a cell's edges, from the cells beside it outdoors at the same level (Docs/Design/70-the-realm.md,
@@ -699,6 +751,49 @@ class World
     // will do, or there is no such town: then the spawn.
     bool arrivalIn(const std::string& townId, std::string& cellOut, Vec2& positionOut, const std::string& cell = {},
                    Vec2 position = {});
+    // Where a newly created Warden Order wolf arrives (Ridgemere's Royal Records Office, else Sump Infirmary, else false).
+    bool wardenArrival(std::string& cellOut, Vec2& positionOut);
+    // Where a newly created wolf with a chosen opening origin arrives (supports randomized multi-site origins like Soldier).
+    bool originArrival(const std::string& originId, const std::string& seedKey, std::string& cellOut, Vec2& positionOut);
+    // Cat-and-mouse Quickened Maverick rumor & Warden hunt system (RatwWardenHunt.cpp).
+    static bool isSwornWarden(const Entity& e);
+    static bool isMaverick(const Entity& e);
+    std::string wolfLookDescription(const Entity& e) const;
+    int reportQuickenedPower(const std::string& maverickId, const std::string& abilityName,
+                             const std::vector<std::string>& npcWitnesses = {});
+    void tendWardenHunts(double dt);
+    void ensureNpcMaverickFallback();
+    std::vector<WardenDossier> openWardenDossiers() const;
+    const WardenDossier* activeWardenHunt(const std::string& wardenId) const;
+    const WardenDossier* dossierForMaverick(const std::string& maverickId) const;
+    int maverickTrackingHeat(const std::string& maverickId) const;
+    Result claimWardenDossier(const std::string& wardenId, const std::string& dossierId = {});
+    Result askNpcMaverickRumor(const std::string& wardenId, const std::string& npcId = {});
+    Result offerWardenRecruitment(const std::string& wardenId, const std::string& maverickId);
+    Result answerWardenRecruitment(const std::string& maverickId, bool accept);
+    Result offerWardenCustody(const std::string& wardenId, const std::string& maverickId, bool fromBattleLoss = false);
+    Result answerWardenCustody(const std::string& maverickId, bool submit);
+    Result chooseOutpostPath(const std::string& maverickId, const std::string& path);
+    Result completeOutpostOath(const std::string& maverickId);
+    void recordOutpostForcedRp(const std::string& speakerId, const std::string& cellId);
+    const MaverickOutpostArc* outpostArcOf(const std::string& maverickId) const;
+    void checkWardenHuntCombatEnd(const Battle& b);
+    const WardenHuntState& wardenHuntState() const { return wardenHunt_; }
+    // Cat-and-mouse social & scent NPC investigation system (RatwTrails.cpp).
+    void ensureTrailCasesSeeded();
+    void tendTrailCases(double dt);
+    std::vector<TrailCase> openTrailCases() const;
+    const TrailCase* openCaseByVictim(const std::string& npcId) const;
+    const TrailCase* activeTrailCase(const std::string& playerId, const std::vector<std::string>& party = {}) const;
+    const TrailCase* trailCaseOfQuarry(const std::string& npcId) const;
+    Result takeTrailCase(const std::string& playerId, const std::string& caseId = {}, const std::vector<std::string>& party = {});
+    Result abandonTrailCase(const std::string& playerId, const std::vector<std::string>& party = {});
+    Result askNpcTrailRumor(const std::string& playerId, const std::string& npcId = {}, const std::vector<std::string>& party = {});
+    Result sniffTrailCase(const std::string& playerId, bool activePulse = true, const std::vector<std::string>& party = {});
+    std::vector<TrailScentInterest> trailScentInterestPoints(const std::string& playerId, bool activePulse, const std::vector<std::string>& party = {}) const;
+    Result confrontTrailQuarry(const std::string& playerId, const std::string& targetNpcId = {}, bool parley = false, const std::vector<std::string>& party = {});
+    void checkTrailCombatEnd(const Battle& b);
+    const TrailHuntState& trailHuntState() const { return trailHunt_; }
     bool removePlayer(const std::string& id);
     Entity* entity(const std::string& id);
     const Entity* entity(const std::string& id) const;
@@ -1416,6 +1511,9 @@ class World
     Result setNoPvp(const std::string& id, bool on);
     // How fast the fight's bars fill now: battle::Haste with no player taking a turn and no fire gathering, else 1.
     double meterHaste(const Battle& b) const;
+    // Optional roleplay pace in a fight (toggleable anytime; never forced) and free IC speech breather mid-turn.
+    Result battleRpPace(const std::string& id);
+    void battleSpoke(const std::string& id);
     // The chance a blow from `f` lands on `t` from where they stand now (hit or graze): dexterity, fighting skill and
     // the side or back it comes from (doc 33). The same number the blow is rolled against, for the page's preview.
     double strikeChance(const BattleFighter& f, const BattleFighter& t) const;
@@ -1635,6 +1733,7 @@ class World
         notice(player, std::move(words), moved, crime);
     }
     std::vector<WorldEvent> takeEvents();
+    std::vector<WorldEvent> takeMissionEvents();
     bool hasEvents() const { return !events_.empty(); }
     std::size_t droppedEvents() const { return droppedEvents_; }
     // Each home's stores (doc 36) placed so far: home cell -> kind -> where it stands.
@@ -1858,6 +1957,17 @@ class World
     std::size_t loadedCells() const;
     const std::string& herbPatchCell() const { return herbCell_; }
     Vec2 herbPatchPosition() const { return herbPatch_; }
+    const std::vector<Landmark>& landmarks() const { return landmarks_; }
+    const Landmark* landmark(const std::string& id) const;
+    std::vector<const Landmark*> landmarksInCell(const std::string& cellId) const;
+    void addLandmark(Landmark landmark);
+    bool removeLandmark(const std::string& id);
+    void pruneExpiredLandmarks();
+    int countAuthorLandmarks(const std::string& authorId) const;
+    std::string oldestAuthorLandmark(const std::string& authorId) const;
+    std::vector<LandmarkScentHit> landmarkScentHits(const std::string& observerId) const;
+    // Rough approximate locations of unseen/sneaking wolves when observer pauses to scent or uses /smell.
+    std::vector<ScentInterestPoint> scentInterestWolves(const std::string& observerId, bool activeSweep) const;
 
   private:
     // Reads one cell file named by the manifest into `text`; returns a problem, or "" on success.
@@ -2021,6 +2131,7 @@ class World
     EntityMap entities_;
     TickProfile profile_;
     std::vector<WorldEvent> events_;
+    std::vector<WorldEvent> missionEvents_;
     std::set<std::string> watchedEvents_;
     Bonds bonds_;
     std::vector<Promise> promises_;
@@ -3108,6 +3219,8 @@ class World
     bool customWorld_ = false;
     std::string herbCell_ = "exterior";
     Vec2 herbPatch_{17.5, 7.5};
+    std::vector<Landmark> landmarks_;
+    std::map<std::string, std::size_t> landmarkIndex_;
     // Movement from `from` (nullptr: level ground at height 0). Heights are half-tile steps: a
     // half step is free, a full step needs a slope or stairs on either side, anything more is a ledge.
     bool passable(const std::string& cellId, Vec2 p, const Tile* from = nullptr) const;
@@ -3256,6 +3369,14 @@ class World
     void rebuildFixtureIndex();
     bool blockedByDoor(const std::string& cellId, Vec2 point) const;
     bool inDoorway(const std::string& cellId, Vec2 point) const;   // (A door's tile, open or shut.)
+    bool npcKnowsMaverickName(const std::string& npcId, const std::string& maverickId) const;
+    std::string cellLabel(const std::string& cellId) const;
+    WardenHuntState wardenHunt_;
+    void spawnTrailQuarry(TrailCase& c);
+    Result resolveTrailCaseSuccess(TrailCase& c, const std::string& playerId, const std::string& resolutionSummary,
+                                   const std::vector<std::string>& party = {});
+    TrailHuntState trailHunt_;
+
     class WalkingGrid;                                      // A cell as walking (RatwStep.h) sees it.
 };
 

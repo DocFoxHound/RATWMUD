@@ -50,8 +50,10 @@ Thresholds build()
     const auto& u = doc.object("unlocks");
     const auto& g = u.object("gifted");
     const auto& q = u.object("quickened");
+    t.giftedHours = int(g.number("hours", t.giftedHours));
     t.giftedLevel = int(g.number("socialLevel", t.giftedLevel));
     t.giftedScenes = int(g.number("normalScenes", t.giftedScenes));
+    t.quickenedHours = int(q.number("hours", t.quickenedHours));
     t.quickenedLevel = int(q.number("socialLevel", t.quickenedLevel));
     t.quickenedStars = int(q.number("stars", t.quickenedStars));
     t.quickenedGivers = int(q.number("starGivers", t.quickenedGivers));
@@ -72,13 +74,13 @@ const Thresholds& thresholds()
 
 bool meetsGifted(const Measures& m, const Thresholds& t)
 {
-    return m.socialLevel >= t.giftedLevel && m.normalScenes >= t.giftedScenes;
+    return m.playedHours >= t.giftedHours && m.socialLevel >= t.giftedLevel && m.normalScenes >= t.giftedScenes;
 }
 
 bool meetsQuickened(const Measures& m, const Thresholds& t)
 {
-    return m.socialLevel >= t.quickenedLevel && m.stars >= t.quickenedStars && m.starGivers >= t.quickenedGivers &&
-           m.closedStories >= t.quickenedStories && m.upheldReports == 0;
+    return m.playedHours >= t.quickenedHours && m.socialLevel >= t.quickenedLevel && m.stars >= t.quickenedStars &&
+           m.starGivers >= t.quickenedGivers && m.closedStories >= t.quickenedStories && m.upheldReports == 0;
 }
 
 bool open(const Record& r, const std::string& tier)
@@ -90,15 +92,19 @@ std::vector<Progress> progress(const std::string& tier, const Measures& m, const
 {
     std::vector<Progress> out;
     const auto line = [&](const char* measure, int have, int need, const std::string& words) {
+        if (need <= 0)
+            return;
         out.push_back({measure, have, need, words + " " + std::to_string(std::min(have, need)) + " of " + std::to_string(need)});
     };
     if (tier == "gifted")
     {
+        line("playedHours", m.playedHours, t.giftedHours, "Hours played:");
         line("socialLevel", m.socialLevel, t.giftedLevel, "Social level");
         line("normalScenes", m.normalScenes, t.giftedScenes, "Scenes as a Normal wolf:");
     }
     else if (tier == "quickened")
     {
+        line("playedHours", m.playedHours, t.quickenedHours, "Hours played:");
         line("socialLevel", m.socialLevel, t.quickenedLevel, "Social level");
         line("stars", m.stars, t.quickenedStars, "Stars:");
         line("starGivers", m.starGivers, t.quickenedGivers, "Different wolves who gave them:");
@@ -118,6 +124,6 @@ std::string lockedMessage(const std::string& tier, const Measures& m, const Thre
     const auto name = tier == "quickened" ? std::string("Quickened") : std::string("Gifted");
     if (tier == "quickened" && still.empty())
         still = "Gifted must open first";
-    return name + " isn't open to your account yet: " + (still.empty() ? std::string("keep roleplaying") : still) + ".";
+    return name + " isn't open to your account yet: " + (still.empty() ? std::string("keep playing") : still) + ".";
 }
 } // namespace ratw::standing

@@ -253,6 +253,7 @@ Value Game::battleView(const Battle& b, const std::string& viewer) const
     }
     const double haste = world_.meterHaste(b);     // The bars filling faster, with no one deciding (no dead air).
     v.add("haste", haste);
+    v.add("rpPace", b.rpPace);
     v.add("round", b.turns);
     v.add("watching", double(b.observers.size()));
     const auto veiled = veilMap(viewer);           // Names this wolf doesn't know, as the fighters look (doc 32).
@@ -803,6 +804,8 @@ bool Game::battleCommand(Connection* c, const Value& j, Result& result)
         result = world_.giveHuntShare(id, target);
     else if (verb == "leave")
         result = world_.leaveObserving(id);
+    else if (verb == "rppace")
+        result = world_.battleRpPace(id);
     else if (verb == "bite" || verb == "tend" || verb == "flee" || verb == "struggle" || verb == "wait" || verb == "sword" ||
              verb == "roll" || verb == "rest" || verb == "hold" || verb == "stow" || verb == "pickup" || verb == "truce" ||
              verb == "back" || verb == "yield" || verb == "guard" || verb == "shove" || verb == "stalk" || verb == "rise" || verb == "aim")

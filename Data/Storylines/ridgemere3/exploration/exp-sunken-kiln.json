@@ -1,0 +1,142 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-sunken-kiln",
+  "title": "Ashes of the Sunken Kiln",
+  "prefix": "sk",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "ledger_found",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf uncovered the charcoal-burner's clay crock in the Sunken Kiln."
+    }
+  ],
+  "quests": [],
+  "triggers": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Cold wood-ash lingers in a quiet hollow of the Rainward Hills.",
+      "effects": [],
+      "exits": [],
+      "triggers": [
+        {
+          "id": "t_kiln_smelled",
+          "audience": "participant",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_sunken_kiln"
+          },
+          "if": {
+            "test": "switch",
+            "var": "ledger_found",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "player": "$actor",
+                "text": "Beneath the cold wood-ash your nose catches faint birch-bark ink and sealed beeswax deep inside the collapsed flue. Something is tucked inside."
+              }
+            }
+          ]
+        },
+        {
+          "id": "t_kiln_searched",
+          "audience": "participant",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sunken_kiln"
+          },
+          "if": {
+            "test": "switch",
+            "var": "ledger_found",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "ledger_found"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "deed.award",
+                "player": "$actor",
+                "detail": "Unearthed the old charcoal-burner's sealed winter journal from the Sunken Kiln in the Rainward Hills."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "journal.note",
+                "player": "$actor",
+                "text": "Found a waxed clay crock in the Sunken Charcoal Kiln holding a burner's winter journal and sketches of Rainmere."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "player": "$actor",
+                "text": "Between the tumbled bricks rests a waxed clay crock—a quiet record of winters spent tending alder fires in the Rainward Hills."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Smelling then searching the sunken kiln awards the burner journal deed",
+      "cohort": [
+        "player-elm"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_sunken_kiln",
+          "cell": "w_ridgemere_4_3"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_sunken_kiln",
+          "cell": "w_ridgemere_4_3"
+        }
+      ],
+      "expectTriggers": [
+        "t_kiln_smelled",
+        "t_kiln_searched"
+      ],
+      "expectVariables": {
+        "player": {
+          "player-elm": {
+            "ledger_found": true
+          }
+        }
+      }
+    }
+  ]
+}

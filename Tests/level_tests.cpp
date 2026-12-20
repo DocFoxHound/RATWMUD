@@ -62,29 +62,31 @@ void socialAlone()
 }
 void earnedTiers()
 {
-    // Doc 49, Phase 5: the thresholds from standing.json, and what a locked tier says it still needs.
+    // Playtime-based earned tiers from standing.json, plus optional social measures when enabled.
     const auto& t = standing::thresholds();
-    expect(t.giftedLevel == 3 && t.giftedScenes == 10 && t.quickenedLevel == 8 && t.quickenedStars == 100 && t.quickenedGivers == 30 &&
-               t.quickenedStories == 2,
-           "the user's measures");
+    expect(t.giftedHours == 3 && t.quickenedHours == 10 && t.quickenedStars == 0 && t.quickenedGivers == 0,
+           "playtime thresholds from standing.json");
     standing::Measures m;
-    m.socialLevel = 3;
-    m.normalScenes = 9;
-    expect(!standing::meetsGifted(m, t), "nine scenes isn't ten");
-    m.normalScenes = 10;
-    expect(standing::meetsGifted(m, t), "ten scenes and level 3: Gifted (no count of different wolves)");
-    m.socialLevel = 8;
-    m.stars = 62;
-    m.starGivers = 30;
-    m.closedStories = 1;
-    expect(!standing::meetsQuickened(m, t), "62 stars, one Story: not Quickened");
-    expect(standing::lockedMessage("quickened", m, t) == "Quickened isn't open to your account yet: Stars: 62 of 100; Stories closed: 1 of 2.",
+    m.playedHours = 2;
+    expect(!standing::meetsGifted(m, t), "2 hours isn't 3 for Gifted");
+    m.playedHours = 3;
+    expect(standing::meetsGifted(m, t), "3 hours opens Gifted");
+    m.playedHours = 6;
+    expect(!standing::meetsQuickened(m, t), "6 hours isn't 10 for Quickened");
+    expect(standing::lockedMessage("quickened", m, t) == "Quickened isn't open to your account yet: Hours played: 6 of 10.",
            standing::lockedMessage("quickened", m, t));
-    m.stars = 100;
-    m.closedStories = 2;
-    expect(standing::meetsQuickened(m, t), "100 stars from 30, two Stories, level 8: Quickened");
+    m.playedHours = 10;
+    expect(standing::meetsQuickened(m, t), "10 hours with clean standing opens Quickened");
     m.upheldReports = 1;
     expect(!standing::meetsQuickened(m, t), "but not with a report upheld");
+    // Optional social/star thresholds still enforce when a server enables them.
+    standing::Thresholds custom = t;
+    custom.quickenedStars = 20;
+    m.upheldReports = 0;
+    m.stars = 10;
+    expect(!standing::meetsQuickened(m, custom), "custom star threshold still enforced");
+    m.stars = 20;
+    expect(standing::meetsQuickened(m, custom), "custom star threshold passes once met");
     standing::Record r;
     expect(standing::open(r, "normal") && !standing::open(r, "gifted"), "Normal is always open");
 }

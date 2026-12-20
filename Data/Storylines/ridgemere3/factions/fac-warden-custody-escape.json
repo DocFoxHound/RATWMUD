@@ -1,0 +1,330 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "fac-warden-custody-escape",
+  "title": "Out of the Snow: Breaking the Silver Hem",
+  "prefix": "wce",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "A Quickened Maverick who refuses the Warden Order can break clear of the snowbound Whitefang Warden Outpost, mask their trail through the mountains, and reach safe refuge.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Maverick slipped outside the Whitefang Warden Outpost gate to begin an escape."
+    },
+    {
+      "id": "pursuit_broken",
+      "type": "switch",
+      "scope": "player",
+      "note": "Maverick used their Quickened Gift to break pursuit in the snowy peaks."
+    },
+    {
+      "id": "refuge_reached",
+      "type": "switch",
+      "scope": "player",
+      "note": "Maverick reached a hidden mountain or coastal refuge clear of the Warden Order."
+    }
+  ],
+  "quests": [
+    {
+      "id": "warden_custody_escape",
+      "title": "Out of the Snow: Breaking the Silver Hem",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "No collar holds an unbound wolf. Slip past the Whitefang Warden Outpost gate into the snow, use your Quickened Gift to throw off pursuit across the ridges, and reach a safe refuge far from the Outpost—earning the keepsake latch-pin and the title Unbound Maverick.",
+      "objectives": [
+        {
+          "id": "break_pursuit_gift",
+          "label": "Use your Quickened Gift outside the Outpost to throw off pursuit and mask your escape through the Whitefang snows.",
+          "on": "gift used"
+        },
+        {
+          "id": "reach_escape_refuge",
+          "label": "Reach a hidden refuge beyond the Outpost—examine the Frostwatch Signal Tower (east ridge) once your escape triggers outside the gate.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_north_signal_beacon"
+          },
+          "after": [
+            "break_pursuit_gift"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "key",
+          "quantity": 1,
+          "tag": "outpost_latch_pin",
+          "name": "Snapped Outpost Latch-Pin",
+          "keep": true
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Unbound Maverick",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Refused the Warden Order at the snowbound Whitefang Outpost, slipped past its iron gate into the blizzard, shook pursuit with Quickened power, and won freedom as an Unbound Maverick."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "pair",
+          "npc": "rm_warden_marshal",
+          "player": "$actor",
+          "key": "outpost_path",
+          "value": "escaped_maverick",
+          "days": 365,
+          "keep": true,
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_warden_marshal",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Marshal Aldric narrows his eyes at the snapped iron latch-pin at your throat. 'Bold to set paw back near these stones, Unbound. The snow remembers your scent—and so do my Wardens.'"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_wce_gate_slip",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_whitefang_warden_outpost"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "started",
+            "is": false
+          },
+          {
+            "test": "wolf has",
+            "what": "tier",
+            "value": "quickened"
+          },
+          {
+            "test": "carries",
+            "who": "$actor",
+            "op": "<",
+            "value": 1,
+            "item": "warden_cloak"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_custody_escape",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "You pry a frost-stiff latch-pin loose and slip into the blinding snow outside the Whitefang Warden Outpost (escaping custody triggers automatically outside the gate!). Channel your Quickened Gift to break pursuit, then make east for the Frostwatch Signal Tower."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_wce_gift_escape",
+      "audience": "participant",
+      "on": "gift used",
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "started",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "pursuit_broken",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "pursuit_broken"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Your Quickening flashes through the falling sleet, obscuring your tracks across the mountain crust. Press east along the snowy Whitefang crest to the Frostwatch Signal Tower to seal your escape."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_wce_refuge_reached",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_north_signal_beacon"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "pursuit_broken",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "refuge_reached",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "refuge_reached"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "From the cold stone parapet of the Frostwatch Signal Tower you look back across the empty white pass—no silver hem follows. You pocket the Snapped Outpost Latch-Pin, free as an Unbound Maverick."
+          }
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Sworn Warden inspecting Outpost exterior does not start Maverick escape quest",
+      "cohort": [
+        "player-warden"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-warden",
+          "target": "poi_whitefang_warden_outpost",
+          "cell": "w_ridgemere_7_0",
+          "facts": {
+            "wolves": {
+              "player-warden": {
+                "gift": {
+                  "tier": "quickened",
+                  "family": "wind"
+                },
+                "carries": {
+                  "warden_cloak": 1
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expectTriggers": []
+    },
+    {
+      "name": "Maverick slips out of Whitefang Outpost, breaks pursuit, and earns Unbound Maverick title",
+      "cohort": [
+        "player-mav3"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-mav3",
+          "target": "poi_whitefang_warden_outpost",
+          "cell": "w_ridgemere_7_0",
+          "facts": {
+            "wolves": {
+              "player-mav3": {
+                "gift": {
+                  "tier": "quickened",
+                  "family": "shadow"
+                },
+                "carries": {}
+              }
+            }
+          }
+        },
+        {
+          "id": "e2",
+          "kind": "gift used",
+          "day": 1,
+          "actor": "player-mav3",
+          "target": "veil_step",
+          "cell": "w_ridgemere_7_0"
+        },
+        {
+          "id": "e3",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-mav3",
+          "target": "poi_north_signal_beacon",
+          "cell": "w_ridgemere_8_0"
+        }
+      ],
+      "expectTriggers": [
+        "t_wce_gate_slip",
+        "t_wce_gift_escape",
+        "t_wce_refuge_reached"
+      ],
+      "expectQuests": {
+        "warden_custody_escape": {
+          "player-mav3": "done"
+        }
+      }
+    }
+  ]
+}

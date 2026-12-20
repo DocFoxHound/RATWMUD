@@ -680,6 +680,9 @@ bool World::huntKill(Battle& b, BattleFighter& f, const std::string& by)
     // Shared equally among those taking part (doc 53, 1.5): each gets the whole part, the rest goes one by one to
     // sharers drawn by chance, so nothing is made or lost; a companion's share goes to the wolf it follows.
     const auto sharers = huntSharers(b, killer);
+    const bool drivenAmbush = a->second.state == "fleeing" && !a->second.from.empty() && a->second.from != killer;
+    if (drivenAmbush && !a->second.saw.count(killer) && fire <= 0 && clean >= .5)
+        quality = 3;                                // Clean pack drive into an unseen ambusher yields masterwork.
     std::map<std::string, std::vector<std::string>> takenBy;
     std::vector<std::string> spoilt;
     int takenKinds = 0;
@@ -862,8 +865,10 @@ void World::tendHunts()
                     w += hw * at->second;
             if (w > 0)
             {
-                weights.push_back({s.id, w * s.rarity});
-                total += w * s.rarity;
+                const bool packHerd = s.health >= 30 && s.flees();
+                const double packBig = hunters >= 2 ? (packHerd ? 7.0 : s.health >= 30 ? 1.2 : 0.45) : (s.health >= 30 ? 0.30 : 1.0);
+                weights.push_back({s.id, w * s.rarity * packBig});
+                total += w * s.rarity * packBig;
             }
         }
         double r = odds(b.id + "|which", std::int64_t(time_)) * total;
@@ -919,7 +924,7 @@ Result World::smellTracks(const std::string& player)
     // game there (the ground, the pressure on it, the players about; doc 41) would leave.
     constexpr int Block = 16;
     const auto window = std::int64_t(std::floor(calendarDays_ * 6));
-    const double perBlock = double(Block * Block) / (battle::ArenaWidth * battle::ArenaHeight) * 3;
+    const double perBlock = double(Block * Block) / (battle::ArenaWidth * battle::ArenaHeight) * 8.0;
     std::vector<Track> found;
     for (int by = std::max(0, int((py - reach) / Block)); by <= std::min(c->height - 1, int(py + reach)) / Block; ++by)
         for (int bx = std::max(0, int((px - reach) / Block)); bx <= std::min(c->width - 1, int(px + reach)) / Block; ++bx)
@@ -1208,6 +1213,8 @@ double World::huntDodge(const BattleFighter& biter, const BattleFighter& animal,
         else
             dodge = .6, words = "watching you";
     }
+    else if (st == "watching" && !a->second.watching.empty() && a->second.watching != biter.id && !a->second.saw.count(biter.id))
+        dodge = .10, words = "distracted";
     else if (aw >= battle::AwareAlert)
         dodge = .6, words = "watching you";
     else if (aw >= battle::AwareSuspicious)
@@ -1455,16 +1462,35 @@ void World::huntMissed(Battle& b, const BattleFighter& biter, BattleFighter& ani
 
 void World::huntStep(Battle& b, BattleFighter& animal)
 {
-    // An animal stepping beside a wolf lying in wait: the wolf springs, a bite at once, out of its turn.
+    // An animal stepping beside a wolf lying in wait (or within a 2-tile lunge during a pack hunt): the wolf springs at once.
     if (!b.hunt || !animals_.count(animal.id) || animal.status != "fighting")
         return;
+    int hunters = 0;
+    for (const auto& f : b.fighters)
+        hunters += f.side == 0 && f.status == "fighting";
+    const int maxGap = hunters >= 2 ? 2 : 1;
     for (auto& o : b.fighters)
     {
-        if (o.side == animal.side || o.status != "fighting" || std::max(std::abs(o.x - animal.x), std::abs(o.y - animal.y)) != 1)
+        if (o.side == animal.side || o.status != "fighting")
+            continue;
+        const int gap = std::max(std::abs(o.x - animal.x), std::abs(o.y - animal.y));
+        if (gap < 1 || gap > maxGap)
             continue;
         const auto h = huntHunters_.find(o.id);
         if (h == huntHunters_.end() || !h->second.waiting)
             continue;
+        if (gap == 2)
+        {
+            const int sx = o.x + (animal.x > o.x ? 1 : animal.x < o.x ? -1 : 0);
+            const int sy = o.y + (animal.y > o.y ? 1 : animal.y < o.y ? -1 : 0);
+            if (!arenaOpen(b, sx, sy, o.id))
+                continue;
+            o.x = sx;
+            o.y = sy;
+            o.facing = battle::octant(animal.x - o.x, animal.y - o.y);
+            if (auto* oe = entity(o.id))
+                oe->position = {o.x + .5, o.y + .5};
+        }
         h->second.waiting = false;
         huntRoles_[b.id][o.id].insert("ambusher");
         if (const auto* e = entity(o.id))
@@ -1675,8 +1701,13 @@ std::string World::pickHuntSpecies(const Battle& b, const std::string& salt) con
                 w += hw * at->second;
         if (w > 0)
         {
-            weights.push_back({s.id, w * s.rarity});
-            total += w * s.rarity;
+            int hunters = 0;
+            for (const auto& f : b.fighters)
+                hunters += f.side == 0 && f.status == "fighting";
+            const bool packHerd = s.health >= 30 && s.flees();
+            const double packBig = hunters >= 2 ? (packHerd ? 7.0 : s.health >= 30 ? 1.2 : 0.45) : (s.health >= 30 ? 0.15 : 1.0);
+            weights.push_back({s.id, w * s.rarity * packBig});
+            total += w * s.rarity * packBig;
         }
     }
     double r = odds(b.id + "|" + salt, std::int64_t(time_ * 10)) * total;

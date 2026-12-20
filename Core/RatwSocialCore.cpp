@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cctype>
 #include <sstream>
+#include <unordered_map>
 
 namespace ratw
 {
@@ -48,12 +49,147 @@ void append(ParsedPost& post, const std::string& kind, const std::string& text)
 }
 } // namespace
 
-ParsedPost parsePost(const std::string& text)
+std::string resolveExpression(const std::string& token)
+{
+    static const std::unordered_map<std::string, std::string> kMap = {
+        {"normal", "normal"}, {"neutral", "normal"}, {"calm", "normal"}, {"reset", "normal"},
+        {"happy", "happy"}, {"smile", "happy"}, {"glad", "happy"}, {"joy", "happy"}, {"warm", "happy"},
+        {"amused", "amused"}, {"smirk", "amused"}, {"sly", "amused"}, {"chuckle", "amused"},
+        {"satisfied", "satisfied"}, {"pleased", "satisfied"}, {"content", "satisfied"}, {"smug", "satisfied"}, {"proud", "satisfied"},
+        {"alert", "alert"}, {"keen", "alert"}, {"curious", "alert"}, {"attentive", "alert"},
+        {"surprise", "surprise"}, {"surprised", "surprise"}, {"shock", "surprise"}, {"shocked", "surprise"}, {"startled", "surprise"}, {"gasp", "surprise"},
+        {"doubt", "doubt"}, {"doubtful", "doubt"}, {"skeptical", "doubt"}, {"wary", "doubt"}, {"suspicious", "doubt"}, {"unsure", "doubt"},
+        {"stern", "stern"}, {"serious", "stern"}, {"firm", "stern"}, {"grim", "stern"}, {"formal", "stern"},
+        {"indignant", "indignant"}, {"offended", "indignant"}, {"annoyed", "indignant"}, {"cross", "indignant"}, {"huff", "indignant"},
+        {"anger", "anger"}, {"angry", "anger"}, {"mad", "anger"}, {"furious", "anger"}, {"snarl", "anger"}, {"growl", "anger"}, {"rage", "anger"},
+        {"cruel", "cruel"}, {"menacing", "cruel"}, {"sinister", "cruel"}, {"wicked", "cruel"},
+        {"disgust", "disgust"}, {"disgusted", "disgust"}, {"sneer", "disgust"}, {"revulsion", "disgust"},
+        {"concern", "concern"}, {"concerned", "concern"}, {"worried", "concern"}, {"worry", "concern"}, {"uneasy", "concern"},
+        {"anxious", "anxious"}, {"nervous", "anxious"}, {"jittery", "anxious"}, {"tense", "anxious"},
+        {"fear", "fear"}, {"fearful", "fear"}, {"afraid", "fear"}, {"dread", "fear"},
+        {"scared", "scared"}, {"terrified", "scared"}, {"panicked", "scared"}, {"frightened", "scared"},
+        {"desperation", "desperation"}, {"desperate", "desperation"}, {"pleading", "desperation"}, {"frantic", "desperation"},
+        {"betrayed", "betrayed"}, {"wounded", "betrayed"}, {"heartbroken", "betrayed"}, {"stung", "betrayed"},
+        {"sad", "sad"}, {"sorrow", "sad"}, {"mournful", "sad"}, {"grief", "sad"},
+        {"dejected", "dejected"}, {"downcast", "dejected"}, {"defeated", "dejected"}, {"tired", "dejected"}, {"weary", "dejected"}, {"sleepy", "dejected"},
+        {"pain", "pain"}, {"pained", "pain"}, {"hurt", "pain"}, {"wince", "pain"}, {"agony", "pain"},
+    };
+    std::string lower;
+    lower.reserve(token.size());
+    for (unsigned char ch : token)
+        lower.push_back(static_cast<char>(std::tolower(ch)));
+    const auto it = kMap.find(lower);
+    return it == kMap.end() ? std::string() : it->second;
+}
+
+namespace
+{
+bool isTagPrefix(char ch)
+{
+    return std::isspace(static_cast<unsigned char>(ch)) || ch == '"' || ch == '\'' || ch == '(' || ch == '*';
+}
+bool isTagBoundary(char ch)
+{
+    return std::isspace(static_cast<unsigned char>(ch)) || ch == '.' || ch == ',' || ch == '!' || ch == '?' ||
+           ch == ';' || ch == ':' || ch == '"' || ch == '\'' || ch == ')' || ch == '*' || ch == '-';
+}
+
+// Strip recognized inline /emotion tags anywhere in the post (preserving // escapes and non-emotion commands)
+// and record their character offsets in the cleaned visible string.
+std::string stripExpressionTags(const std::string& raw, std::vector<ExpressionBeat>& beats)
+{
+    std::string cleaned;
+    cleaned.reserve(raw.size());
+    std::size_t i = 0;
+    while (i < raw.size())
+    {
+        if (raw[i] == '/' && (i == 0 || isTagPrefix(raw[i - 1])))
+        {
+            if (i + 1 < raw.size() && raw[i + 1] == '/')
+            {
+                // Preserve escaped // literally for parsePost's own slash handling.
+                cleaned += "//";
+                i += 2;
+                continue;
+            }
+            std::size_t j = i + 1;
+            while (j < raw.size() && std::isalpha(static_cast<unsigned char>(raw[j])))
+                ++j;
+            if (j > i + 1 && (j == raw.size() || isTagBoundary(raw[j])))
+            {
+                const std::string emotion = resolveExpression(raw.substr(i + 1, j - (i + 1)));
+                if (!emotion.empty())
+                {
+                    // Avoid double spaces or leading spaces left behind when stripping the token.
+                    std::size_t next = j;
+                    const char prevCh = cleaned.empty() ? '\0' : cleaned.back();
+                    const char nextCh = next < raw.size() ? raw[next] : '\0';
+                    if (nextCh == ' ' || nextCh == '\t')
+                    {
+                        if (cleaned.empty() || isTagPrefix(prevCh))
+                            ++next;
+                    }
+                    else if ((prevCh == ' ' || prevCh == '\t') && (nextCh == '\0' || nextCh == '.' || nextCh == ',' ||
+                             nextCh == '!' || nextCh == '?' || nextCh == ';' || nextCh == ':' || nextCh == ')' || nextCh == '\n'))
+                    {
+                        cleaned.pop_back();
+                    }
+                    const int offset = static_cast<int>(cleaned.size());
+                    if (!beats.empty() && beats.back().offset == offset)
+                        beats.back().emotion = emotion;
+                    else
+                        beats.push_back({offset, emotion});
+                    i = next;
+                    continue;
+                }
+            }
+        }
+        cleaned.push_back(raw[i++]);
+    }
+    const std::size_t first = cleaned.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos)
+    {
+        for (auto& b : beats)
+            b.offset = 0;
+        if (beats.size() > 1)
+            beats = {beats.back()};
+        return {};
+    }
+    const std::string trimmed = trim(cleaned);
+    const int lead = static_cast<int>(first);
+    const int maxOff = static_cast<int>(trimmed.size());
+    std::vector<ExpressionBeat> adjusted;
+    for (const auto& b : beats)
+    {
+        const int off = std::max(0, std::min(maxOff, b.offset - lead));
+        if (!adjusted.empty() && adjusted.back().offset == off)
+            adjusted.back().emotion = b.emotion;
+        else
+            adjusted.push_back({off, b.emotion});
+    }
+    beats = std::move(adjusted);
+    return trimmed;
+}
+} // namespace
+
+ParsedPost parsePost(const std::string& rawText)
 {
     ParsedPost out;
-    if (text.empty() || text.size() > 32768)
+    if (rawText.empty() || rawText.size() > 32768)
     {
         out.error = "Write between 1 and 32,768 UTF-8 bytes.";
+        return out;
+    }
+    const std::string text = stripExpressionTags(rawText, out.expressions);
+    if (text.empty())
+    {
+        if (!out.expressions.empty())
+        {
+            out.ok = true;
+            out.bareExpression = true;
+            return out;
+        }
+        out.error = "The post is empty.";
         return out;
     }
     const bool quoted = text.find('"') != std::string::npos;

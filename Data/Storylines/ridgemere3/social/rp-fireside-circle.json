@@ -1,0 +1,187 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "rp-fireside-circle",
+  "title": "Hearth, Vouch, and Tale",
+  "prefix": "rfc",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf began building a social circle in Ridgemere through introductions and hearth hospitality."
+    }
+  ],
+  "quests": [
+    {
+      "id": "fireside_circle",
+      "title": "Hearth, Vouch, and Tale",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Names given honestly, a word vouched for a newcomer, a game beside the fire, and a story told well turn strangers into a living city.",
+      "objectives": [
+        {
+          "id": "vouch_companion",
+          "label": "Vouch for another wolf in-character so others know they can be trusted.",
+          "on": "vouch"
+        },
+        {
+          "id": "hearth_fellowship",
+          "label": "Play a table game or share a meal with another wolf at a gathering place.",
+          "on": "table game"
+        },
+        {
+          "id": "tell_story_aloud",
+          "label": "Tell a Story or complete a public tale with other wolves.",
+          "on": "story told"
+        },
+        {
+          "id": "post_or_answer_notice",
+          "label": "Post a notice or expedition call on a town board for other wolves to find.",
+          "on": "notice posted"
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "printed_book",
+          "quantity": 1,
+          "tag": "hearth_chronicle",
+          "name": "Gilded Ridgemere Hearth-Chronicle",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Wove Ridgemere's social circle tighter through introductions, vouches, hearth games, notices, and tales well told."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Hearth-Keeper",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_rosamund_tarridge",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "There's our Hearth-Keeper! Half the wolves at the tables tonight only met because of your introductions and stories."
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_first_intro",
+      "audience": "participant",
+      "on": "introduced",
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "fireside_circle",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Giving your name is how every lasting bond in Ridgemere begins\u2014vouch for a companion, share a hearth game, post a notice, and tell a Story to earn the Hearth-Chronicle."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Every introduction, vouch, table game, board notice, and fireside Story weaves wolves deeper into the life of Ridgemere.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Introducing oneself, vouching, playing a table game, telling a story, and posting a notice earn",
+      "cohort": [
+        "player-ash",
+        "player-birch"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "introduced",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "player-birch",
+          "cell": "rm_the_grey_gull_inn"
+        },
+        {
+          "id": "e2",
+          "kind": "vouch",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "player-birch",
+          "cell": "rm_the_grey_gull_inn"
+        },
+        {
+          "id": "e3",
+          "kind": "table game",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "player-birch",
+          "cell": "rm_the_grey_gull_inn"
+        },
+        {
+          "id": "e4",
+          "kind": "story told",
+          "day": 1,
+          "actor": "player-ash",
+          "cell": "rm_the_grey_gull_inn"
+        },
+        {
+          "id": "e5",
+          "kind": "notice posted",
+          "day": 1,
+          "actor": "player-ash",
+          "cell": "w_ridgemere_1_1"
+        }
+      ],
+      "expectTriggers": [
+        "t_first_intro"
+      ],
+      "expectQuests": {
+        "fireside_circle": {
+          "player-ash": "done"
+        }
+      }
+    }
+  ]
+}

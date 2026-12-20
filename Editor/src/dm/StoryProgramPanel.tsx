@@ -283,7 +283,131 @@ export function StoryProgramPanel({sceneLibraryKey, world, target, storageKey, c
     </aside>}</div>;
 }
 
-/** "New…" (doc 85, 4.4): a small quest (Phase 6), a small story from one of the 100 library events, a campaign (blank or one of the 8 examples). */
+/** Five one-click Skyrim-style exploration story templates built on wolf senses and Atlas landmarks. */
+const EXPLORATION_TEMPLATES: {id: string; title: string; subtitle: string; build: () => Program}[] = [
+    {
+        id: 'exp-scent-vignette', title: 'Scent-Led Discovery Vignette',
+        subtitle: 'poi smelled / discovered → atmospheric prose + hidden journal note',
+        build: () => ({
+            format: 'ratw-story-program', version: 2, id: 'scent-vignette', title: 'A Scent Off the Road',
+            audience: {kind: 'everyone', days: 30}, start: 'watch', quietAfterHours: 0,
+            variables: [{id: 'found', type: 'switch', scope: 'player', note: 'Wolf uncovered this vignette.'}],
+            regions: [], quests: [], triggers: [],
+            phases: [{
+                id: 'watch', journal: 'Strange scents linger just beyond the treeline.', effects: [], exits: [],
+                triggers: [{
+                    id: 'on-smell-poi', audience: 'participant', on: 'poi smelled', match: {target: 'poi_landmark_id'},
+                    if: {test: 'switch', var: 'found', is: false},
+                    actions: [
+                        {do: 'turn on', var: 'found'},
+                        {do: 'effect', effect: {kind: 'story.tell', to: 'wolf', player: '$actor', text: 'Your nose separates the older pine-sap from a fresher trail leading into the brambles.'}},
+                        {do: 'effect', effect: {kind: 'journal.note', player: '$actor', text: 'Found a forgotten camp off the road by its lingering smoke-scent.'}},
+                    ],
+                }],
+            }],
+        } as unknown as Program),
+    },
+    {
+        id: 'exp-clue-quest', title: 'Found-Clue Side Quest (No NPC Giver)',
+        subtitle: 'poi smelled → starts a multi-step side quest straight from the environment',
+        build: () => ({
+            format: 'ratw-story-program', version: 2, id: 'found-clue-quest', title: 'Trail of the Missing Cart',
+            audience: {kind: 'everyone', days: 30}, start: 'open', quietAfterHours: 0,
+            variables: [{id: 'started', type: 'switch', scope: 'player', note: 'Wolf started the off-road trail.'}],
+            regions: [],
+            quests: [{
+                id: 'follow_trail', title: 'Follow the Scent Trail', scope: 'player', repeat: 'once',
+                summary: 'A sharp scent on the milestone points off the road toward a second site.',
+                objectives: [
+                    {id: 'clue_two', label: 'Follow the scent to the second landmark and smell it.', on: 'poi smelled', match: {target: 'poi_second_clue'}},
+                    {id: 'clue_end', label: 'Search the final site.', on: 'poi searched', match: {target: 'poi_final_site'}, after: ['clue_two']},
+                ],
+                rewards: [{kind: 'deed.award', player: '$actor', detail: 'Followed a cold scent off the road to uncover a hidden trail.'}],
+            }],
+            triggers: [{
+                id: 'start_from_smell', audience: 'participant', on: 'poi smelled', match: {target: 'poi_first_clue'},
+                if: {test: 'switch', var: 'started', is: false},
+                actions: [
+                    {do: 'turn on', var: 'started'},
+                    {do: 'effect', effect: {kind: 'quest.start', quest: 'follow_trail', player: '$actor'}},
+                    {do: 'effect', effect: {kind: 'story.ping', cell: 'w_ridgemere_3_2', x: 105, y: 141, player: '$actor', label: 'Stronger scent downwind', minutes: 90}},
+                ],
+            }],
+            phases: [{id: 'open', journal: 'Follow the scent trail from the first clue.', effects: [], exits: []}],
+        } as unknown as Program),
+    },
+    {
+        id: 'exp-scent-hunt', title: 'Scent Trail & Legendary Hunt',
+        subtitle: 'poi smelled → pings nearby hollow + stages a named rare beast hunt',
+        build: () => ({
+            format: 'ratw-story-program', version: 2, id: 'scent-trail-hunt', title: 'The Pale Stag',
+            audience: {kind: 'everyone', days: 30}, start: 'spoor', quietAfterHours: 0,
+            variables: [{id: 'caught', type: 'switch', scope: 'player', note: 'Wolf smelled the stag musk.'}],
+            regions: [{id: 'stag_ground', cell: 'w_ridgemere_5_4', x1: 96, y1: 4, x2: 180, y2: 64}],
+            quests: [], triggers: [],
+            phases: [{
+                id: 'spoor', journal: 'Something massive has been marking the trees.', effects: [], exits: [],
+                triggers: [{
+                    id: 'stage_stag', audience: 'participant', on: 'poi smelled', match: {target: 'poi_alder_root'},
+                    if: {test: 'switch', var: 'caught', is: false},
+                    actions: [
+                        {do: 'turn on', var: 'caught'},
+                        {do: 'effect', effect: {kind: 'story.tell', to: 'wolf', player: '$actor', text: 'Heavy, unmistakable musk hangs low in the reeds—the great stag is bedded nearby.'}},
+                        {do: 'effect', effect: {kind: 'hunt.stage', region: 'stag_ground', species: 'red_deer', count: 1, minutes: 90}},
+                        {do: 'effect', effect: {kind: 'story.ping', cell: 'w_ridgemere_5_4', x: 132, y: 24, player: '$actor', label: 'Heavy stag musk', minutes: 90}},
+                    ],
+                }],
+            }],
+        } as unknown as Program),
+    },
+    {
+        id: 'exp-sealed-ruin', title: 'Sealed Ruin / Cellar Mystery',
+        subtitle: 'poi searched → unlocks a barred door and reveals a hidden interior',
+        build: () => ({
+            format: 'ratw-story-program', version: 2, id: 'sealed-ruin', title: 'The Barred Cellar',
+            audience: {kind: 'everyone', days: 30}, start: 'sealed', quietAfterHours: 0,
+            variables: [{id: 'opened', type: 'switch', scope: 'story', note: 'The cellar latch has been found.'}],
+            regions: [], quests: [], triggers: [],
+            phases: [{
+                id: 'sealed', journal: 'An old iron bolt holds the cellar shut.', effects: [], exits: [],
+                triggers: [{
+                    id: 'find_key', audience: 'participant', on: 'poi searched', match: {target: 'poi_clue_stone'},
+                    if: {test: 'switch', var: 'opened', is: false},
+                    actions: [
+                        {do: 'turn on', var: 'opened'},
+                        {do: 'effect', effect: {kind: 'door.unlock', door: 'door_ruin_id'}},
+                        {do: 'effect', effect: {kind: 'story.tell', to: 'wolf', player: '$actor', text: 'Your claws hook a corroded iron latch-pin—the barred cellar door nearby will yield now.'}},
+                    ],
+                }],
+            }],
+        } as unknown as Program),
+    },
+    {
+        id: 'exp-roadside-dilemma', title: 'Roadside Encounter / Ambush',
+        subtitle: 'region entered → weather shift and off-road atmospheric encounter',
+        build: () => ({
+            format: 'ratw-story-program', version: 2, id: 'roadside-encounter', title: 'Mist on the Rise',
+            audience: {kind: 'everyone', days: 30}, start: 'road', quietAfterHours: 0,
+            variables: [{id: 'seen', type: 'switch', scope: 'player', note: 'Wolf met the mist at the bend.'}],
+            regions: [{id: 'lonely_bend', cell: 'w_ridgemere_4_3', x1: 100, y1: 100, x2: 145, y2: 145}],
+            quests: [], triggers: [],
+            phases: [{
+                id: 'road', journal: 'The hill road narrows between dark firs.', effects: [], exits: [],
+                triggers: [{
+                    id: 'fog_rolls_in', audience: 'participant', on: 'region entered', match: {target: 'lonely_bend'},
+                    if: {test: 'switch', var: 'seen', is: false},
+                    actions: [
+                        {do: 'turn on', var: 'seen'},
+                        {do: 'effect', effect: {kind: 'weather.set', cell: 'w_ridgemere_4_3', weather: 'fog', hours: 2}},
+                        {do: 'effect', effect: {kind: 'story.tell', to: 'wolf', player: '$actor', text: 'Cold mist pours down the hollow, carrying the sharp tang of woodsmoke from somewhere above the road.'}},
+                    ],
+                }],
+            }],
+        } as unknown as Program),
+    },
+];
+
+/** "New…" (doc 85, 4.4): a small quest (Phase 6), exploration templates, a small story from one of the 100 library events, or a campaign. */
 export function NewStory({catalog, refs, close, start, pick, questing = false}: {catalog: Catalog; refs: Refs | null; close: () => void; start: (id: string) => void;
     pick: (p: Program) => void; questing?: boolean}) {
     const [q, setQ] = useState('');
@@ -296,6 +420,10 @@ export function NewStory({catalog, refs, close, start, pick, questing = false}: 
             <p className="hint">One quest, anyone who asks may take it: who gives it, what to do, the reward.</p>
             {quest ? <SmallQuestFlow cat={catalog.catalogue} refs={refs} pick={pick} close={() => setQuest(false)} library={catalog.eventTypes}/>
                 : <button type="button" onClick={() => setQuest(true)}>A small quest…</button>}</section>
+        <section className="wb-new-quest"><h5>Exploration &amp; Landmarks (Over the Hill)</h5>
+            <p className="hint">Environment-driven quests and vignettes triggered by wolf scents, landmark discovery, or roadside regions—no NPC giver required.</p>
+            <div className="wb-options">{EXPLORATION_TEMPLATES.map(t => <button key={t.id} type="button" onClick={() => pick(t.build())}>
+                <span>◈ {t.title}</span><small>{t.subtitle}</small></button>)}</div></section>
         <div className="wb-new-grid">
             <section><h5>A small story</h5><p className="hint">One of the 100 library events, ready to rehearse: its opening, its objectives as a mission, its outcome.</p>
                 <input type="search" placeholder="Find an event" value={q} onChange={e => setQ(e.target.value)} aria-label="Find a library event"/>

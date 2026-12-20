@@ -1,0 +1,353 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "fac-old-stones-circle",
+  "title": "The Keepers of the Old Stones",
+  "prefix": "osc",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Headquartered in Ridgemere's Records Office with a field post at the Ring of Seven Stones, the Keepers of the Old Stones catalogue pre-Concord monoliths and ancient wolf-lore.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf spoke with Elara Chalkwell or Torin Runecrest to begin fieldwork for the Keepers of the Old Stones."
+    },
+    {
+      "id": "table_studied",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf examined the Concord Stone-Rubbing Table inside Ridgemere's Records Office."
+    },
+    {
+      "id": "monolith_recorded",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf smelled and recorded a pre-Concord stone monument in the field."
+    },
+    {
+      "id": "report_filed",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf delivered their stone-rubbing report to Elara Chalkwell at the Records Office."
+    }
+  ],
+  "quests": [
+    {
+      "id": "old_stones_circle",
+      "title": "The Keepers of the Old Stones",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Headquartered in Ridgemere's Records Office, the Keepers of the Old Stones preserve forgotten stonework across Upper Mere and the coast. Study the Concord Stone-Rubbing Table, record a field monolith by nose, and file your findings with Elara Chalkwell.",
+      "objectives": [
+        {
+          "id": "study_rubbing_table",
+          "label": "Examine the Concord Stone-Rubbing Table inside Ridgemere's Records Office headquarters.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_hq_old_stones"
+          }
+        },
+        {
+          "id": "scent_field_monolith",
+          "label": "Travel into the wilds and click Smell beside the Ring of Seven Stones or the Shepherd's Barrow to read its old traces.",
+          "on": "poi smelled",
+          "match": {
+            "target": {
+              "in": [
+                "poi_seven_standing_stones",
+                "poi_shepherds_barrow",
+                "poi_headland_grotto"
+              ]
+            }
+          },
+          "after": [
+            "study_rubbing_table"
+          ]
+        },
+        {
+          "id": "file_rubbing_elara",
+          "label": "Return to Elara Chalkwell inside Ridgemere's Records Office to file your stone-rubbing and earn your Keepers badge.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_archivist_elara"
+          },
+          "after": [
+            "scent_field_monolith"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "old_stones_circle",
+          "points": 10,
+          "reason": "Completed field stone-rubbing survey for Keepers of the Old Stones.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "candle_wax",
+          "quantity": 1,
+          "tag": "stone_rubbing_folio",
+          "name": "Wax-Sealed Stone-Rubbing Folio",
+          "keep": true
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Stone-Keeper",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Catalogued pre-Concord monoliths for the Keepers of the Old Stones and filed an original rubbing at Ridgemere's Records Office."
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_archivist_elara",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Elara smiles warmly over a stack of charcoal rubbings. 'Welcome back to the Records Office, Stone-Keeper! Check the prompt beside me anytime you want fieldwork missions.'"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_osc_open",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": {
+          "in": [
+            "rm_archivist_elara",
+            "rm_stone_keeper_torin"
+          ]
+        }
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "old_stones_circle",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The Keepers of the Old Stones welcome curious paws! Examine the Concord Stone-Rubbing Table inside Ridgemere's Records Office, smell an ancient monolith in the wilds, and file your report with Elara Chalkwell."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_osc_table",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_hq_old_stones"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "started",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "table_studied",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "table_studied"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "You study the charcoal rubbings spread across the Records Office table. Now head out to the Ring of Seven Stones, the Shepherd's Barrow, or the North Headland Sea-Grotto and click Smell to read the old stone traces."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_osc_monolith",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": {
+          "in": [
+            "poi_seven_standing_stones",
+            "poi_shepherds_barrow",
+            "poi_headland_grotto"
+          ]
+        }
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "table_studied",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "monolith_recorded",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "monolith_recorded"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Ancient granite dust, rain-washed lichen, and faint pre-Concord wax traces rise cleanly to your nose. Carry your notes back to Elara Chalkwell at Ridgemere's Records Office."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_osc_filed",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_archivist_elara"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "monolith_recorded",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "report_filed",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "report_filed"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Elara presses the Keepers' wax seal over your folio. 'Well done, Stone-Keeper! Whether you choose to join our Circle or walk free, the Records Office always has fieldwork for you.'"
+          }
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Wolf completes Keepers of the Old Stones faction questline at Records Office HQ",
+      "cohort": [
+        "player-scholar1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-scholar1",
+          "target": "rm_stone_keeper_torin",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-scholar1",
+          "target": "poi_hq_old_stones",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e3",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-scholar1",
+          "target": "poi_seven_standing_stones",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-scholar1",
+          "target": "rm_archivist_elara",
+          "cell": "r2_the_records_office"
+        }
+      ],
+      "expectTriggers": [
+        "t_osc_open",
+        "t_osc_table",
+        "t_osc_monolith",
+        "t_osc_filed"
+      ],
+      "expectQuests": {
+        "old_stones_circle": {
+          "player-scholar1": "done"
+        }
+      }
+    }
+  ]
+}

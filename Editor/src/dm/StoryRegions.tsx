@@ -73,7 +73,14 @@ export function StoryRegions({world,regions,change,used,single=false}:{
                 <datalist id="story-region-places">{cells.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</datalist></label></div>
             {surface && cell ? <>
                 <div className="region-sheet-heading"><strong>{cell.name}</strong><small>{cell.width} × {cell.height} tiles</small></div>
-                <div className="region-sheet"><MapView showElevationControl={false} surface={surface} markers={[]} selected={null} mode="paint"
+                <div className="region-sheet"><MapView showElevationControl={false} surface={surface}
+                    markers={(world?.landmarks ?? []).filter(lm => lm.cell === cell.id).map(lm => ({
+                        id: lm.id, x: lm.x, y: lm.y, glyph: lm.glyph || '◈',
+                        label: `${lm.name} (${lm.id}${lm.storyHint ? ` · ${lm.storyHint}` : ''})`,
+                        color: lm.storyHint ? '#ffd277' : '#a8c2a6',
+                        dead: false, editable: false,
+                    }))}
+                    selected={null} mode="paint"
                     overlay={{paths:[],tiles:[],rects:regions.flatMap((r,i)=>{
                         if(r.cell!==cell.id)return [];
                         const b=i===at?current:r;

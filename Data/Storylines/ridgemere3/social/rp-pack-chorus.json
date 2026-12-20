@@ -1,0 +1,216 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "rp-pack-chorus",
+  "title": "The Pack Howl of the Seven Valleys",
+  "prefix": "rpc",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "pack_formed",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf formed or joined an adventuring pack."
+    }
+  ],
+  "quests": [
+    {
+      "id": "pack_chorus",
+      "title": "The Pack Howl of the Seven Valleys",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A wolf alone survives the road, but a pack that hunts, howls, and breaks bread together becomes a legend the whole realm remembers.",
+      "objectives": [
+        {
+          "id": "hunt_as_pack",
+          "label": "Take a pack role alongside another wolf during a shared hunt.",
+          "on": "huntRole"
+        },
+        {
+          "id": "raise_pack_chorus",
+          "label": "Answer or complete a pack howl chorus under the open sky.",
+          "on": "chorus closed"
+        },
+        {
+          "id": "share_pack_meal",
+          "label": "Share a meal with companions after the hunt or trail.",
+          "on": "shared meal"
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "horn",
+          "quantity": 1,
+          "tag": "pack_chorus_horn",
+          "name": "Carved Bone Chorus-Horn",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Hunted in pack formation, raised a howl chorus under the open sky, and shared bread beside companions."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Voice of the Pack",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "pack_chorus_heard",
+          "value": "yes",
+          "days": 90,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_pack_formed",
+      "audience": "participant",
+      "on": "party formed",
+      "if": {
+        "test": "switch",
+        "var": "pack_formed",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "pack_formed"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "pack_chorus",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Your pack runs together now—remember that discoveries and searches share across party mates nearby! Hunt in pack roles, raise a howl chorus together, and share a meal to earn the Bone Chorus-Horn."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_pack_joined",
+      "audience": "participant",
+      "on": "party joined",
+      "if": {
+        "test": "switch",
+        "var": "pack_formed",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "pack_formed"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "pack_chorus",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Running with a pack opens the wilds in a new way—hunt in pack roles, raise a howl chorus together, and share a meal to earn the Voice of the Pack."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Packs that hunt in formation, raise a howl chorus, and share a meal carry a bond remembered across the valleys.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Forming a party, taking a huntRole, closing a chorus, and sharing a meal completes Pack Chorus",
+      "cohort": [
+        "player-ash",
+        "player-birch"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "party formed",
+          "day": 1,
+          "actor": "player-ash",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e2",
+          "kind": "party joined",
+          "day": 1,
+          "actor": "player-birch",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e3",
+          "kind": "huntRole",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "flanker",
+          "cell": "w_ridgemere_3_4"
+        },
+        {
+          "id": "e4",
+          "kind": "chorus closed",
+          "day": 1,
+          "actor": "player-ash",
+          "cell": "w_ridgemere_3_4"
+        },
+        {
+          "id": "e5",
+          "kind": "shared meal",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "player-birch",
+          "cell": "rm_the_grey_gull_inn"
+        }
+      ],
+      "expectTriggers": [
+        "t_pack_formed",
+        "t_pack_joined"
+      ],
+      "expectQuests": {
+        "pack_chorus": {
+          "player-ash": "done"
+        }
+      }
+    }
+  ]
+}

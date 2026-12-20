@@ -1,0 +1,133 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-highmere-hermit",
+  "title": "The Watcher of Highmere",
+  "prefix": "hh",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "mural_seen",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf uncovered the concealed charcoal wall mural in the Highmere Hermitage."
+    }
+  ],
+  "quests": [],
+  "triggers": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "A quiet stone hermitage shelters beneath the wind-scoured rock of Highmere.",
+      "effects": [],
+      "exits": [],
+      "triggers": [
+        {
+          "id": "t_mural_smelled",
+          "audience": "participant",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_hermit_wall_mural"
+          },
+          "if": {
+            "test": "switch",
+            "var": "mural_seen",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "player": "$actor",
+                "text": "Standing still beside the soot-darkened north wall lets your nose trace sweet elderberry-ink and willow charcoal—an entire map of the Whitefangs passes is painted beneath the soot."
+              }
+            }
+          ]
+        },
+        {
+          "id": "t_mural_searched",
+          "audience": "participant",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_hermit_wall_mural"
+          },
+          "if": {
+            "test": "switch",
+            "var": "mural_seen",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "mural_seen"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "deed.award",
+                "player": "$actor",
+                "detail": "Read the soot-veiled alpine mural and winter almanac inside the Highmere Hermitage."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "journal.note",
+                "player": "$actor",
+                "text": "Recovered the Whitefangs Watcher's twenty-year winter almanac from the ledge beneath the Highmere Hermitage mural."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Smelling then searching the concealed hermitage wall mural awards the alpine watcher deed",
+      "cohort": [
+        "player-elm"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_hermit_wall_mural",
+          "cell": "exp_int_frost_hermitage"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_hermit_wall_mural",
+          "cell": "exp_int_frost_hermitage"
+        }
+      ],
+      "expectTriggers": [
+        "t_mural_smelled",
+        "t_mural_searched"
+      ],
+      "expectVariables": {
+        "player": {
+          "player-elm": {
+            "mural_seen": true
+          }
+        }
+      }
+    }
+  ]
+}

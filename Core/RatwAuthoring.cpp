@@ -1,4 +1,5 @@
 #include "RatwWorld.h"
+#include "RatwJsonDoc.h"
 
 #include <algorithm>
 #include <cmath>
@@ -616,6 +617,8 @@ Result World::loadWorld(std::istream& input, const CellReader& readCell, const s
     candidate.setParallel(parallel_);               // So do the threads (the world's and its residents').
     candidate.society_.reset(false);
     candidate.herbCell_.clear();
+    candidate.landmarks_.clear();
+    candidate.landmarkIndex_.clear();
     AuthoredRoster roster;
     std::set<std::string> residentIds;             // roster.residents by ID, to refuse a duplicate at once.
     bool herbs = false;
@@ -875,6 +878,37 @@ Result World::loadWorld(std::istream& input, const CellReader& readCell, const s
             candidate.herbCell_ = spot.cell;
             candidate.herbPatch_ = {spot.x, spot.y};
             herbs = true;
+        }
+        else if (command == "landmark")
+        {
+            std::string rest;
+            std::getline(fields, rest);
+            json::Value j;
+            std::string jerr;
+            if (!json::parse(rest, j, jerr) || !j.isObject())
+                return reject("Malformed landmark JSON: " + jerr);
+            Landmark lm;
+            lm.id = j.string("id");
+            lm.name = j.string("name");
+            lm.kind = j.string("kind", "landmark");
+            lm.cellId = j.string("cell");
+            lm.x = j.number("x", 0.0);
+            lm.y = j.number("y", 0.0);
+            lm.glyph = j.string("glyph", "\xe2\x97\x88");
+            lm.radius = std::clamp(j.number("radius", 8.0), 1.0, 64.0);
+            lm.scentSummary = j.string("scentSummary");
+            lm.scentText = j.string("scentText");
+            lm.scentRange = std::clamp(j.number("scentRange", 36.0), 0.0, 160.0);
+            lm.scentStrength = std::clamp(int(j.number("scentStrength", 2.0)), 1, 3);
+            lm.lookText = j.string("lookText");
+            lm.listenText = j.string("listenText");
+            lm.searchText = j.string("searchText");
+            lm.storyHint = j.string("storyHint");
+            lm.discoverable = j.boolean("discoverable", true);
+            lm.concealed = j.boolean("concealed", false);
+            if (!identifier(lm.id, 64) || lm.name.empty() || lm.cellId.empty())
+                return reject("Landmark needs valid id, name and cell.");
+            candidate.addLandmark(std::move(lm));
         }
         else if (command == "route")
         {

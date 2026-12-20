@@ -1,0 +1,1846 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "camp-noble-houses",
+  "title": "The Four Noble Houses Campaign: The King's Ear",
+  "prefix": "cnh",
+  "audience": {
+    "kind": "everyone",
+    "days": 60
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "house_chosen",
+      "type": "switch",
+      "scope": "player",
+      "note": "Joined one of the Four Great Houses for Act I: The Family Trade."
+    },
+    {
+      "id": "mine_brigands",
+      "type": "switch",
+      "scope": "story",
+      "note": "Brigands besieging House Fell's iron vein confronted."
+    },
+    {
+      "id": "timb_pirates",
+      "type": "switch",
+      "scope": "story",
+      "note": "River pirates preying on House Timberland hulls confronted."
+    },
+    {
+      "id": "act2",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Noble Houses Act II: Turning the Streets and the Labor."
+    },
+    {
+      "id": "act3",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Noble Houses Act III: Turning the Crown's Pillars."
+    },
+    {
+      "id": "rival_coalition",
+      "type": "switch",
+      "scope": "story",
+      "note": "Rival three-House coalition convoy intercepted."
+    },
+    {
+      "id": "act4",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Noble Houses Act IV: The Crown and the Concord."
+    },
+    {
+      "id": "side_espionage",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Industrial Espionage sidequest."
+    },
+    {
+      "id": "side_scion",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started The Wayward Scion sidequest."
+    },
+    {
+      "id": "side_escort",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Tax Collector's Escort sidequest."
+    }
+  ],
+  "quests": [
+    {
+      "id": "houses_act1_fell",
+      "title": "Act I (House Fell): Iron, Steel & Forge Contracts",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Prove your mettle for House Fell: break a brigand siege on the iron vein, expose watered-down steel, and win the Ridgemere Watch forging contract.",
+      "objectives": [
+        {
+          "id": "hf_mine",
+          "label": "House Fell I: Examine The Miners' Lantern Niche to confront brigands besieging the iron vein.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_kestrel_mine_shrine"
+          }
+        },
+        {
+          "id": "hf_clear",
+          "label": "House Fell I: Defeat the mountain iron-vein brigands.",
+          "on": "foe defeated",
+          "match": {
+            "target": "mine_siege_brigands"
+          },
+          "after": [
+            "hf_mine"
+          ]
+        },
+        {
+          "id": "hf_smelter",
+          "label": "House Fell II: Smell The Old Assay Smelter to expose a rival smelter watering down steel.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_greyteeth_forge_ruin"
+          },
+          "after": [
+            "hf_clear"
+          ]
+        },
+        {
+          "id": "hf_watch",
+          "label": "House Fell III: Lock in the Watch weapon-forging contract with Commander Corra Slagmore.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_corra_slagmore"
+          },
+          "after": [
+            "hf_smelter"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_fell",
+          "points": 10,
+          "reason": "Secured House Fell's iron vein and Watch forging contract.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "steel_sword",
+          "quantity": 1,
+          "tag": "fell_master_blade",
+          "name": "Fell Foundry Masterwork Blade",
+          "keep": true
+        }
+      ]
+    },
+    {
+      "id": "houses_act1_greatly",
+      "title": "Act I (House Greatly): Stone, Timber & Wall Charters",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Prove your mettle for House Greatly: break the quarry timber blockade, inspect sabotaged masonry, and outbid rivals for the wall-repair charter.",
+      "objectives": [
+        {
+          "id": "hg_quarry",
+          "label": "House Greatly I: Search The Shored Quarry Collapse to resolve the timber blockade.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_quarry_collapse_site"
+          }
+        },
+        {
+          "id": "hg_bridge",
+          "label": "House Greatly II: Examine The Heights Bell-Step to uncover sabotaged mortar and foundations.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_heights_bell_step"
+          },
+          "after": [
+            "hg_quarry"
+          ]
+        },
+        {
+          "id": "hg_charter",
+          "label": "House Greatly III: Outbid rival contractors for the Ridgemere wall-repair charter with Chancellor Gerrit Mudhand.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_gerrit_mudhand"
+          },
+          "after": [
+            "hg_bridge"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_greatly",
+          "points": 10,
+          "reason": "Secured House Greatly's quarry lines and Ridgemere wall-repair charter.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "sealing_wax",
+          "quantity": 1,
+          "tag": "greatly_mason_seal",
+          "name": "House Greatly Master-Builder Seal",
+          "keep": true
+        }
+      ]
+    },
+    {
+      "id": "houses_act1_grayrock",
+      "title": "Act I (House Grayrock): Vineyards, Farms & Mead Houses",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Prove your mettle for House Grayrock: stop Sunfields grain-rustlers, secure an exclusive imported-wine pact, and crush a bootleg mead ring.",
+      "objectives": [
+        {
+          "id": "hr_rustlers",
+          "label": "House Grayrock I: Search The Burnt Windmill Ring in Sunfields to halt grain-rustlers.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sunfields_mill_ruin"
+          }
+        },
+        {
+          "id": "hr_wine",
+          "label": "House Grayrock II: Secure an exclusive imported-wine trade pact with Caravan-Master Darek Ochre.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_caravan_darek_ochre"
+          },
+          "after": [
+            "hr_rustlers"
+          ]
+        },
+        {
+          "id": "hr_mead",
+          "label": "House Grayrock III: Smell The Walled Apple Orchard outside Northgate to shut down a bootleg mead still.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_northgate_orchard"
+          },
+          "after": [
+            "hr_wine"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_grayrock",
+          "points": 10,
+          "reason": "Protected House Grayrock's farms, mead stills, and imported-wine pacts.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "scent_locket",
+          "quantity": 1,
+          "tag": "grayrock_vintage_locket",
+          "name": "Grayrock Vintner's Silver Tasting Charm",
+          "keep": true
+        }
+      ]
+    },
+    {
+      "id": "houses_act1_timberland",
+      "title": "Act I (House Timberland): Wharf, Hulls & Shipwrights",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Prove your mettle for House Timberland: clear delta river-pirates, recover stolen shipwright blueprints, and break hull-smugglers.",
+      "objectives": [
+        {
+          "id": "ht_delta",
+          "label": "House Timberland I: Examine The Half-Sunk Lantern Skiff in the delta to confront river-pirates.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_fenshore_skiff"
+          }
+        },
+        {
+          "id": "ht_pirates",
+          "label": "House Timberland I: Drive off the river-pirates raiding Timberland barges.",
+          "on": "foe defeated",
+          "match": {
+            "target": "timberland_pirates"
+          },
+          "after": [
+            "ht_delta"
+          ]
+        },
+        {
+          "id": "ht_blueprint",
+          "label": "House Timberland II: Search Wreck of the Alder Wren to recover stolen Timberland Shipwrights blueprints.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_alder_wren_wreck"
+          },
+          "after": [
+            "ht_pirates"
+          ]
+        },
+        {
+          "id": "ht_smugglers",
+          "label": "House Timberland III: Smell The Smugglers' Sea-Cave to break the contraband ring using Timberland hulls.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_sea_cave_cove"
+          },
+          "after": [
+            "ht_blueprint"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_mossgrave",
+          "points": 10,
+          "reason": "Cleared delta piracy and recovered Timberland Shipwrights blueprints.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "mouth_lantern",
+          "quantity": 1,
+          "tag": "timberland_pier_lantern",
+          "name": "Timberland Shipwright's Brass Sea-Lantern",
+          "keep": true
+        }
+      ]
+    },
+    {
+      "id": "houses_act2_streets_labor",
+      "title": "Act II: Turning the Streets and the Labor",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Bring the Sump Syndicate and the Wharf laborers into your House's pocket\u2014by cunning, payoff, or strongarm\u2014then dominate the Gala of Knives.",
+      "objectives": [
+        {
+          "id": "h2_1_syndicate",
+          "label": "2.1 The Shadow Partner: Cut a debt-buyout deal with Verrick Coalwhisker (Cunning) OR hire Commander Corra to raid Sump stores (Strongarm).",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_sump_broker_verrick",
+                "rm_corra_slagmore"
+              ]
+            }
+          }
+        },
+        {
+          "id": "h2_2_workers",
+          "label": "2.2 The Price of Sweat: Grant targeted wage hikes with Bram Ironback (Negotiation) OR lean on union leaders via Kestrel Cinderpaw (Blackmail).",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_union_leader_bram",
+                "rm_sump_lieutenant_kestrel"
+              ]
+            }
+          },
+          "after": [
+            "h2_1_syndicate"
+          ]
+        },
+        {
+          "id": "h2_3_gala",
+          "label": "2.3 The Gala of Knives: Attend Lady Celestine Greatly's salon in Ridgemere to humiliate a rival House and claim an inner seat.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_celestine_greatly"
+          },
+          "after": [
+            "h2_2_workers"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "council_of_houses",
+          "points": 8,
+          "reason": "Brought streets, labor, and the Gala of Knives under Great House influence.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Outmaneuvered rival nobles at the Gala of Knives after turning the streets and labor."
+        }
+      ]
+    },
+    {
+      "id": "houses_act3_crown_pillars",
+      "title": "Act III: Turning the Crown's Pillars",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Subvert the Royal Paw, earn the Cathedral Prior's public blessing, and shatter the rival three-House coalition trying to block your monopoly.",
+      "objectives": [
+        {
+          "id": "h3_1_records",
+          "label": "3.1 The Bureaucrat's Ledger: Search The Concord Stone-Rubbing Table at The Records Office for leverage on the Royal Paw.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_hq_old_stones"
+          }
+        },
+        {
+          "id": "h3_1_paw",
+          "label": "3.1 The Bureaucrat's Ledger: Bend Royal Paw Cedric Rook to rewrite tax codes in your House's favor.",
+          "on": "conversation",
+          "match": {
+            "target": "rmx_cedric_rook"
+          },
+          "after": [
+            "h3_1_records"
+          ]
+        },
+        {
+          "id": "h3_2_church",
+          "label": "3.2 The Golden Tithe: Secure Abbot Lionel Ropestack's public blessing at Ridgemere Cathedral.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_lionel_ropestack"
+          },
+          "after": [
+            "h3_1_paw"
+          ]
+        },
+        {
+          "id": "h3_3_coalition",
+          "label": "3.3 The Rival's Last Stand: Examine The Bleached Caravan Ribs to intercept the rival three-House coalition convoy.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_ochre_caravan_ribs"
+          },
+          "after": [
+            "h3_2_church"
+          ]
+        },
+        {
+          "id": "h3_3_shatter",
+          "label": "3.3 The Rival's Last Stand: Break the rival Houses' coalition escort and shatter their alliance.",
+          "on": "foe defeated",
+          "match": {
+            "target": "rival_coalition_guard"
+          },
+          "after": [
+            "h3_3_coalition"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "council_of_houses",
+          "points": 10,
+          "reason": "Turned the Royal Paw and Cathedral while shattering the rival House coalition.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "houses_act4_kings_ear",
+      "title": "Act IV: The Crown and the Concord",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Neutralize Concord Envoy Valen and the Whitefang Wardens, then stand beside your House as the Throne signs the Royal Charter of Patronage.",
+      "objectives": [
+        {
+          "id": "h4_1_concord",
+          "label": "4.1 The Black-Cloak Audit: Offer Concord Envoy Valen Greymantle a below-market House supply contract to earn Concord tolerance.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_concord_envoy_valen"
+          }
+        },
+        {
+          "id": "h4_1_warden",
+          "label": "4.1 The Black-Cloak Audit: Settle regional balance concerns with Marshal Aldric Frosthem at Whitefang Outpost.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_warden_marshal"
+          },
+          "after": [
+            "h4_1_concord"
+          ]
+        },
+        {
+          "id": "h4_2_king",
+          "label": "4.2 The King's Ear: Stand before Prince Alden Harrowgate in the Palace Antechamber to seal the Royal Charter of Patronage!",
+          "on": "conversation",
+          "match": {
+            "target": "rm_crown_heir_alden"
+          },
+          "after": [
+            "h4_1_warden"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "First Factor & Adopted Heir",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "gold_tail_ring",
+          "quantity": 1,
+          "tag": "royal_patronage_signet",
+          "name": "Royal Charter of Patronage Gold Signet",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Turned every pillar of Ridgemere and won the Royal Charter of Patronage for your Great House."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "noble_house_patronage",
+          "value": "crowned_patron",
+          "days": 180,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "houses_side_espionage",
+      "title": "House Politics: Industrial Espionage",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Steal a rival House's closely guarded yeast strain or tempering-oil formula from a cliff cache without leaving scent.",
+      "objectives": [
+        {
+          "id": "ie_steal",
+          "label": "Search The Hedgerow Signal-Cache quietly to lift the rival House's trade formula.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_grayrock_watch_cache"
+          }
+        },
+        {
+          "id": "ie_deliver",
+          "label": "Deliver the stolen formula discreetly to Julian Greatly.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_julian_greatly"
+          },
+          "after": [
+            "ie_steal"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_greatly",
+          "points": 5,
+          "reason": "Completed discreet industrial espionage.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "houses_side_scion",
+      "title": "House Politics: The Wayward Scion",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Quietly cover up a scandal involving a reckless young noble caught gambling deep inside the Sump.",
+      "objectives": [
+        {
+          "id": "ws_find",
+          "label": "Examine The Sump Cellar Pits to buy back the young noble's signed gambling notes.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_sump_fighting_pits"
+          }
+        },
+        {
+          "id": "ws_report",
+          "label": "Return the quieted debts to Lady Signe Timberland at Timberland Court.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_signe_mossgrave"
+          },
+          "after": [
+            "ws_find"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "house_mossgrave",
+          "points": 5,
+          "reason": "Quietly covered up a noble gambling scandal in the Sump.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "houses_side_tax_escort",
+      "title": "House Politics: Tax Collector's Escort",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Verify safe passage for a House's tax-exempt cargo past the Split Milestone and clear Customs.",
+      "objectives": [
+        {
+          "id": "te_road",
+          "label": "Examine The Split Milestone to confirm the tax-exempt cargo cleared the outer toll road.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_split_milestone"
+          }
+        },
+        {
+          "id": "te_customs",
+          "label": "Stamp the tax-exempt manifest with Jasper Bilgeford at The Customs House.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_jasper_bilgeford"
+          },
+          "after": [
+            "te_road"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "council_of_houses",
+          "points": 5,
+          "reason": "Cleared a tax-exempt Great House shipment through Ridgemere Customs.",
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "th_start_fell",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_isolde_fell_"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "house_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "houses_act1_fell",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Lady Isolde Fell looks down from Fellhall's hearth. \"Swear yourself as Pupil to House Fell: break the brigands on our iron vein, expose watered steel, and win the Watch forging contract.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "house_chosen",
+        "is": false
+      }
+    },
+    {
+      "id": "th_start_greatly",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_ambrose_greatly"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "house_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "houses_act1_greatly",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Lord Ambrose Greatly shuts a marble-bound ledger. \"Prove yourself for House Greatly: clear our quarry blockade, inspect the Heights stonework, and win the wall-repair charter.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "house_chosen",
+        "is": false
+      }
+    },
+    {
+      "id": "th_start_grayrock",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_maren_grayrock_"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "house_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "houses_act1_grayrock",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Lady Maren Grayrock sets down her silver quill. \"Prove yourself for House Grayrock: halt Sunfields rustlers, seal our imported-wine contract, and crush the bootleg mead ring.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "house_chosen",
+        "is": false
+      }
+    },
+    {
+      "id": "th_start_timberland",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_halvard_mossgrave"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "house_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "houses_act1_timberland",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Lord Halvard Timberland points toward the harbour mist. \"Prove yourself for House Timberland: break delta piracy, recover our stolen shipwright blueprints, and purge hull smugglers.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "house_chosen",
+        "is": false
+      }
+    },
+    {
+      "id": "th_fell_brigands",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_kestrel_mine_shrine"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "mine_brigands"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "mine_siege_brigands",
+            "name": "Iron-Vein Siege Brigands",
+            "cell": "w_ridgemere_8_2",
+            "x": 120,
+            "y": 120,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Armed raiders choking House Fell's mountain iron supply."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Brigands leap from the mine tailings to protect their stolen ore wagons\u2014break their siege for House Fell!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "house_chosen",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "mine_brigands",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "th_timb_pirates",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_fenshore_skiff"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "timb_pirates"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "timberland_pirates",
+            "name": "Delta Hull-Raiders",
+            "cell": "w_ridgemere_3_13",
+            "x": 120,
+            "y": 120,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Marsh pirates boarding House Timberland's coastal cargo barges."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "River-pirates surge out of the reeds\u2014break them to clear House Timberland's shipping lanes!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "house_chosen",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "timb_pirates",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "th_start_act2",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": {
+          "in": [
+            "houses_act1_fell",
+            "houses_act1_greatly",
+            "houses_act1_grayrock",
+            "houses_act1_timberland"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act2"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "houses_act2_streets_labor",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Your House's flagship trade is booming! Now climb into Ridgemere high politics: turn the Sump Syndicate and the Wharf workers to your House's side, then dominate the Gala of Knives!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act2",
+        "is": false
+      }
+    },
+    {
+      "id": "th_start_act3",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "houses_act2_streets_labor"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act3"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "houses_act3_crown_pillars",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Rivals whisper your name after the Gala of Knives! Next, subvert Royal Paw Cedric Rook and win the Cathedral Prior's blessing before the other three Houses unite against you.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act3",
+        "is": false
+      }
+    },
+    {
+      "id": "th_rival_coalition",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_ochre_caravan_ribs"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "rival_coalition"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "rival_coalition_guard",
+            "name": "Rival Houses' Coalition Escort",
+            "cell": "w_ridgemere_11_9",
+            "x": 120,
+            "y": 120,
+            "strength": "fierce",
+            "band": 3,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Mercenary guards escorting the joint coalition convoy of the three rival Great Houses."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The rival three-House coalition's armored convoy halts across the canyon road\u2014shatter their escort and break their alliance!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act3",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "rival_coalition",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "th_start_act4",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "houses_act3_crown_pillars"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act4"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "houses_act4_kings_ear",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Only the Concord Envoy and the Whitefang Wardens stand between your House and the throne's ear. Turn them with irresistible contracts, then claim the Royal Charter of Patronage at the Palace!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act4",
+        "is": false
+      }
+    },
+    {
+      "id": "th_side_espionage",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_julian_greatly"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_espionage"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "houses_side_espionage",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Julian Greatly glances down the hall. \"A rival House tucked their new tempering-and-yeast notes in the Hedgerow Signal-Cache. Lift them cleanly without leaving scent.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_espionage",
+        "is": false
+      }
+    },
+    {
+      "id": "th_side_scion",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_signe_mossgrave"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_scion"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "houses_side_scion",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Lady Signe Timberland sighs sharply. \"A reckless young scion signed gambling notes at The Sump Cellar Pits. Buy back the paper before the broadsheets hear of it.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_scion",
+        "is": false
+      }
+    },
+    {
+      "id": "th_side_escort",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_jasper_bilgeford"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_escort"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "houses_side_tax_escort",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Jasper Bilgeford checks a wax seal. \"A tax-exempt House caravan is due past the Split Milestone. Verify it cleared the road safely and bring the tally to Customs.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_escort",
+        "is": false
+      }
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Speak with Lady Isolde Fell, Lord Ambrose Greatly, Lady Maren Grayrock, or Lord Halvard Timberland to begin your Great House campaign.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "House Fell Track (Acts I-IV) + all 3 House Politics sidequests",
+      "cohort": [
+        "player-hf"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "f1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-hf",
+          "target": "rm_isolde_fell_",
+          "cell": "rm_fellhall"
+        },
+        {
+          "id": "f2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-hf",
+          "target": "poi_kestrel_mine_shrine",
+          "cell": "w_ridgemere_8_2"
+        },
+        {
+          "id": "f3",
+          "kind": "foe defeated",
+          "day": 1,
+          "actor": "player-hf",
+          "target": "mine_siege_brigands",
+          "cell": "w_ridgemere_8_2"
+        },
+        {
+          "id": "f4",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-hf",
+          "target": "poi_greyteeth_forge_ruin",
+          "cell": "w_ridgemere_13_4"
+        },
+        {
+          "id": "f5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-hf",
+          "target": "rm_corra_slagmore",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "a2_1",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-hf",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "a2_2",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-hf",
+          "target": "rm_union_leader_bram",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "a2_3",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-hf",
+          "target": "rm_celestine_greatly",
+          "cell": "rm_greatly_house"
+        },
+        {
+          "id": "a3_1",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-hf",
+          "target": "poi_hq_old_stones",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "a3_2",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-hf",
+          "target": "rmx_cedric_rook",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "a3_3",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-hf",
+          "target": "rm_lionel_ropestack",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "a3_4",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-hf",
+          "target": "poi_ochre_caravan_ribs",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "a3_5",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-hf",
+          "target": "rival_coalition_guard",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "a4_1",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-hf",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "a4_2",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-hf",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "a4_3",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-hf",
+          "target": "rm_crown_heir_alden",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "s1",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-hf",
+          "target": "rm_julian_greatly",
+          "cell": "rm_the_greatly_yard"
+        },
+        {
+          "id": "s2",
+          "kind": "poi searched",
+          "day": 5,
+          "actor": "player-hf",
+          "target": "poi_grayrock_watch_cache",
+          "cell": "w_ridgemere_0_2"
+        },
+        {
+          "id": "s3",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-hf",
+          "target": "rm_julian_greatly",
+          "cell": "rm_the_greatly_yard"
+        },
+        {
+          "id": "s4",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-hf",
+          "target": "rm_signe_mossgrave",
+          "cell": "rm_mossgrave_court"
+        },
+        {
+          "id": "s5",
+          "kind": "poi examined",
+          "day": 5,
+          "actor": "player-hf",
+          "target": "poi_sump_fighting_pits",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "s6",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-hf",
+          "target": "rm_signe_mossgrave",
+          "cell": "rm_mossgrave_court"
+        },
+        {
+          "id": "s7",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-hf",
+          "target": "rm_jasper_bilgeford",
+          "cell": "r2_the_customs_house"
+        },
+        {
+          "id": "s8",
+          "kind": "poi examined",
+          "day": 5,
+          "actor": "player-hf",
+          "target": "poi_split_milestone",
+          "cell": "w_ridgemere_2_2"
+        },
+        {
+          "id": "s9",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-hf",
+          "target": "rm_jasper_bilgeford",
+          "cell": "r2_the_customs_house"
+        }
+      ],
+      "expectQuests": {
+        "houses_act1_fell": {
+          "player-hf": "done"
+        },
+        "houses_act4_kings_ear": {
+          "player-hf": "done"
+        },
+        "houses_side_espionage": {
+          "player-hf": "done"
+        },
+        "houses_side_scion": {
+          "player-hf": "done"
+        },
+        "houses_side_tax_escort": {
+          "player-hf": "done"
+        }
+      }
+    },
+    {
+      "name": "House Greatly Track (Acts I-IV)",
+      "cohort": [
+        "player-hg"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "g1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-hg",
+          "target": "rm_ambrose_greatly",
+          "cell": "rm_greatly_house"
+        },
+        {
+          "id": "g2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-hg",
+          "target": "poi_quarry_collapse_site",
+          "cell": "w_ridgemere_6_3"
+        },
+        {
+          "id": "g3",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-hg",
+          "target": "poi_heights_bell_step",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "g4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-hg",
+          "target": "rm_gerrit_mudhand",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "a2_1",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-hg",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "a2_2",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-hg",
+          "target": "rm_union_leader_bram",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "a2_3",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-hg",
+          "target": "rm_celestine_greatly",
+          "cell": "rm_greatly_house"
+        },
+        {
+          "id": "a3_1",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-hg",
+          "target": "poi_hq_old_stones",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "a3_2",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-hg",
+          "target": "rmx_cedric_rook",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "a3_3",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-hg",
+          "target": "rm_lionel_ropestack",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "a3_4",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-hg",
+          "target": "poi_ochre_caravan_ribs",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "a3_5",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-hg",
+          "target": "rival_coalition_guard",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "a4_1",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-hg",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "a4_2",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-hg",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "a4_3",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-hg",
+          "target": "rm_crown_heir_alden",
+          "cell": "r2_the_antechamber"
+        }
+      ],
+      "expectQuests": {
+        "houses_act1_greatly": {
+          "player-hg": "done"
+        },
+        "houses_act4_kings_ear": {
+          "player-hg": "done"
+        }
+      }
+    },
+    {
+      "name": "House Grayrock Track (Acts I-IV)",
+      "cohort": [
+        "player-hr"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "r1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-hr",
+          "target": "rm_maren_grayrock_",
+          "cell": "rm_grayrock_hall"
+        },
+        {
+          "id": "r2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-hr",
+          "target": "poi_sunfields_mill_ruin",
+          "cell": "w_ridgemere_8_14"
+        },
+        {
+          "id": "r3",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-hr",
+          "target": "rm_caravan_darek_ochre",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "r4",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-hr",
+          "target": "poi_northgate_orchard",
+          "cell": "w_ridgemere_1_0"
+        },
+        {
+          "id": "a2_1",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-hr",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "a2_2",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-hr",
+          "target": "rm_union_leader_bram",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "a2_3",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-hr",
+          "target": "rm_celestine_greatly",
+          "cell": "rm_greatly_house"
+        },
+        {
+          "id": "a3_1",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-hr",
+          "target": "poi_hq_old_stones",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "a3_2",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-hr",
+          "target": "rmx_cedric_rook",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "a3_3",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-hr",
+          "target": "rm_lionel_ropestack",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "a3_4",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-hr",
+          "target": "poi_ochre_caravan_ribs",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "a3_5",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-hr",
+          "target": "rival_coalition_guard",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "a4_1",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-hr",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "a4_2",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-hr",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "a4_3",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-hr",
+          "target": "rm_crown_heir_alden",
+          "cell": "r2_the_antechamber"
+        }
+      ],
+      "expectQuests": {
+        "houses_act1_grayrock": {
+          "player-hr": "done"
+        },
+        "houses_act4_kings_ear": {
+          "player-hr": "done"
+        }
+      }
+    },
+    {
+      "name": "House Timberland Track (Acts I-IV)",
+      "cohort": [
+        "player-ht"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "t1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-ht",
+          "target": "rm_halvard_mossgrave",
+          "cell": "rm_mossgrave_court"
+        },
+        {
+          "id": "t2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-ht",
+          "target": "poi_fenshore_skiff",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "t3",
+          "kind": "foe defeated",
+          "day": 1,
+          "actor": "player-ht",
+          "target": "timberland_pirates",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "t4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ht",
+          "target": "poi_alder_wren_wreck",
+          "cell": "w_ridgemere_1_4"
+        },
+        {
+          "id": "t5",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-ht",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "a2_1",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-ht",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "a2_2",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-ht",
+          "target": "rm_union_leader_bram",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "a2_3",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-ht",
+          "target": "rm_celestine_greatly",
+          "cell": "rm_greatly_house"
+        },
+        {
+          "id": "a3_1",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-ht",
+          "target": "poi_hq_old_stones",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "a3_2",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-ht",
+          "target": "rmx_cedric_rook",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "a3_3",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-ht",
+          "target": "rm_lionel_ropestack",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "a3_4",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-ht",
+          "target": "poi_ochre_caravan_ribs",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "a3_5",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-ht",
+          "target": "rival_coalition_guard",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "a4_1",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-ht",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "a4_2",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-ht",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "a4_3",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-ht",
+          "target": "rm_crown_heir_alden",
+          "cell": "r2_the_antechamber"
+        }
+      ],
+      "expectQuests": {
+        "houses_act1_timberland": {
+          "player-ht": "done"
+        },
+        "houses_act4_kings_ear": {
+          "player-ht": "done"
+        }
+      }
+    }
+  ]
+}

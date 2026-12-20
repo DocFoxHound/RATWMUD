@@ -535,6 +535,26 @@ void World::createDemo()
     down.arrival = {28.5, 5.5};
     down.linkedDoor = "stairs_up";
     doors_[down.id] = down;
+    // Demo landmarks in Juniper Yard for instant wolf-sense exploration & testing.
+    {
+        Landmark cairn;
+        cairn.id = "demo_spring_cairn";
+        cairn.name = "The Weeping Cairn";
+        cairn.kind = "cairn";
+        cairn.cellId = "exterior";
+        cairn.x = 24.5;
+        cairn.y = 14.5;
+        cairn.glyph = "\xe2\x8c\x96"; // ⌖
+        cairn.radius = 6.0;
+        cairn.scentSummary = "crushed juniper, wet slate, and beeswax";
+        cairn.scentText = "Up close, the stones hold layers of rain-washed juniper needles, melted beeswax from a recent traveler's taper, and a faint smear of iron-rust along the eastern face—someone paused here before heading down the ridge.";
+        cairn.scentRange = 28.0;
+        cairn.scentStrength = 2;
+        cairn.lookText = "Stacked river stones lean beside the stone-lined spring, a deep claw-notch cut into the cap-stone pointing east.";
+        cairn.listenText = "Cold spring water threads steadily under the roots beneath the stones.";
+        cairn.searchText = "Wedged dry beneath the flat base stone lies a knotted leather cord stamped with a quarry tally-mark.";
+        addLandmark(std::move(cairn));
+    }
     struct Resident
     {
         const char* id;
@@ -2828,6 +2848,9 @@ bool World::playerDoorLocked(const Door& d) const
     // (A door a live story holds open, doc 86: open to wolves while it holds it.)
     if (!storyOpenDoors_.empty() && storyOpenDoors_.count(d.id))
         return false;
+    // Wilderness exploration ruins, hideaways, and vaults (exp_int_*) use their own d.locked state, never shop hours.
+    if (d.targetCell.rfind("exp_int_", 0) == 0)
+        return false;
     // The authored city and cn_ community interiors share the same public-door
     // rule.  The outward door remains usable when a shop's shift ends.
     if ((d.cellId.rfind("w_ridgemere_", 0) != 0 && d.targetCell.rfind("cn_", 0) != 0) ||
@@ -3419,6 +3442,12 @@ void World::recordEvent(WorldEvent event)
     noteNews(event);
     if (eventWatcher_)
         eventWatcher_(event);
+    if (event.kind == "hunted" || event.kind == "bandit falls" || event.kind == "foe downed" ||
+        event.kind == "poi smelled" || event.kind == "poi examined" || event.kind == "poi searched")
+    {
+        if (missionEvents_.size() < 512)
+            missionEvents_.push_back(event);
+    }
     events_.push_back(std::move(event));
     if (events_.size() > EventsKept + EventsKept / 4)   // Trimmed in batches, not one at a time off the front.
     {
@@ -3978,6 +4007,13 @@ std::vector<WorldEvent> World::takeEvents()
     absorbJournal();
     std::vector<WorldEvent> out;
     out.swap(events_);
+    return out;
+}
+
+std::vector<WorldEvent> World::takeMissionEvents()
+{
+    std::vector<WorldEvent> out;
+    out.swap(missionEvents_);
     return out;
 }
 
@@ -6117,6 +6153,8 @@ void World::tick(double dt)
     tendBattles(elapsed);                           // Turns in the arenas (RatwBattle.cpp).
     tendStoryFoes();                                // A story's foes: their hunt, their time, a beaten one gone (doc 86, C10).
     tendHunts();                                    // Game wandering into hunts, and gone from them (RatwHunt.cpp).
+    tendWardenHunts(elapsed);                       // Quickened Maverick rumors, trail spottings, and Warden proximity alerts.
+    tendTrailCases(elapsed);                        // Social & scent NPC investigation rumor gossip spread.
     tendJoints(elapsed);                            // Wolves working together: who has left, joints ended (doc 53).
     if (!occasions_.empty())
         tendOccasions(elapsed);                     // Weddings and funerals: who stands witness (doc 55, 6).
@@ -6510,6 +6548,185 @@ double World::scentClarity(const std::string& observerId, const std::string& sou
     return detectScent(*observer, *source, windAt(c->id), environmentAt(c->id, observer->position).scent, air).clarity *
            scentScale(*source);                     // (Groomed: less of it, doc 55, 7.)
 }
+const Landmark* World::landmark(const std::string& id) const
+{
+    const auto it = landmarkIndex_.find(id);
+    return it == landmarkIndex_.end() ? nullptr : &landmarks_[it->second];
+}
+
+std::vector<const Landmark*> World::landmarksInCell(const std::string& cellId) const
+{
+    std::vector<const Landmark*> out;
+    for (const auto& lm : landmarks_)
+        if (lm.cellId == cellId)
+            out.push_back(&lm);
+    return out;
+}
+
+void World::addLandmark(Landmark landmark)
+{
+    if (landmark.id.empty() || landmark.cellId.empty())
+        return;
+    const auto it = landmarkIndex_.find(landmark.id);
+    if (it != landmarkIndex_.end())
+    {
+        landmarks_[it->second] = std::move(landmark);
+        return;
+    }
+    landmarkIndex_[landmark.id] = landmarks_.size();
+    landmarks_.push_back(std::move(landmark));
+}
+
+bool World::removeLandmark(const std::string& id)
+{
+    const auto it = landmarkIndex_.find(id);
+    if (it == landmarkIndex_.end())
+        return false;
+    landmarks_.erase(landmarks_.begin() + static_cast<std::ptrdiff_t>(it->second));
+    landmarkIndex_.clear();
+    for (std::size_t i = 0; i < landmarks_.size(); ++i)
+        landmarkIndex_[landmarks_[i].id] = i;
+    return true;
+}
+
+void World::pruneExpiredLandmarks()
+{
+    bool removed = false;
+    for (auto it = landmarks_.begin(); it != landmarks_.end();)
+    {
+        if (it->expiresAt > 0.0 && time_ >= it->expiresAt)
+        {
+            it = landmarks_.erase(it);
+            removed = true;
+        }
+        else
+            ++it;
+    }
+    if (removed)
+    {
+        landmarkIndex_.clear();
+        for (std::size_t i = 0; i < landmarks_.size(); ++i)
+            landmarkIndex_[landmarks_[i].id] = i;
+    }
+}
+
+int World::countAuthorLandmarks(const std::string& authorId) const
+{
+    int count = 0;
+    for (const auto& lm : landmarks_)
+        if (!authorId.empty() && lm.authorId == authorId)
+            ++count;
+    return count;
+}
+
+std::string World::oldestAuthorLandmark(const std::string& authorId) const
+{
+    std::string oldest;
+    double bestExpiry = 1e30;
+    for (const auto& lm : landmarks_)
+    {
+        if (!authorId.empty() && lm.authorId == authorId && (oldest.empty() || lm.expiresAt < bestExpiry))
+        {
+            oldest = lm.id;
+            bestExpiry = lm.expiresAt;
+        }
+    }
+    return oldest;
+}
+
+std::vector<LandmarkScentHit> World::landmarkScentHits(const std::string& observerId) const
+{
+    const auto* observer = entity(observerId);
+    if (!observer || observer->smell <= 0 || observer->noseHealth <= 0)
+        return {};
+    const auto* c = cell(observer->cellId);
+    if (!c)
+        return {};
+    const auto wind = windAt(c->id);
+    const double scentFactor = environmentAt(c->id, observer->position).scent;
+    const double nosePower = observer->smell * observer->noseHealth * (1.0 + 0.75 * observer->scentSkill / 100.0) *
+                             std::max(0.25, scentFactor);
+    std::vector<LandmarkScentHit> out;
+    for (const auto& lm : landmarks_)
+    {
+        if (lm.cellId != observer->cellId || lm.scentRange <= 0 || lm.scentSummary.empty())
+            continue;
+        const double dx = lm.x - observer->position.x;
+        const double dy = lm.y - observer->position.y;
+        const double dist = std::hypot(dx, dy);
+        // Wind carries scent from landmark -> observer: positive dot with wind heading boosts reach up to +45%.
+        const double windMag = wind.strength;
+        double windAlign = 0.0;
+        if (windMag > 0.05 && dist >= 0.01)
+        {
+            const double wx = std::cos(wind.direction);
+            const double wy = std::sin(wind.direction);
+            // Vector from landmark to observer is (-dx, -dy)
+            windAlign = ((-dx) * wx + (-dy) * wy) / dist;
+        }
+        const double windBoost = windMag > 0.05 ? (1.0 + 0.45 * windAlign * std::min(1.0, windMag)) : 1.0;
+        const double effectiveRange = lm.scentRange * std::clamp(nosePower, 0.4, 2.2) * std::max(0.55, windBoost);
+        if (dist > effectiveRange)
+            continue;
+        const double clarity = std::clamp(1.0 - dist / effectiveRange, 0.05, 1.0);
+        const double angle = dist >= 0.01 ? std::atan2(dy, dx) : 0.0;
+        const int sector = (int(std::floor((angle + Pi / 8.0) / (Pi / 4.0))) + 8) % 8;
+        const int strength = std::clamp(int(std::round(clarity * lm.scentStrength)), 1, 3);
+        out.push_back({lm.id, lm.name, lm.kind, lm.scentSummary, sector, strength, windAlign > 0.2 && windMag > 0.1, dist, clarity});
+    }
+    std::sort(out.begin(), out.end(), [](const LandmarkScentHit& a, const LandmarkScentHit& b) { return a.clarity > b.clarity; });
+    return out;
+}
+
+std::vector<ScentInterestPoint> World::scentInterestWolves(const std::string& observerId, bool activeSweep) const
+{
+    const auto* observer = entity(observerId);
+    if (!observer || observer->npc || observer->smell <= 0 || observer->noseHealth <= 0)
+        return {};
+    const auto* c = cell(observer->cellId);
+    if (!c)
+        return {};
+    // Requires either high scent skill or an active /smell sweep to resolve approximate locations on the map.
+    const double skill = clamp01(observer->scentSkill / 100.0);
+    if (!activeSweep && skill < 0.25)
+        return {};
+    std::optional<AirRoutes> air;
+    const auto wind = windAt(c->id);
+    const double scentFactor = environmentAt(c->id, observer->position).scent;
+    const double range = sightRange(*observer);
+    const auto onScreen = screenOf(*observer);
+    const std::int64_t bucket = std::int64_t(std::floor(time_ / 4.0));
+    std::vector<ScentInterestPoint> out;
+    for (const auto& [otherId, other] : entities_)
+    {
+        if (otherId == observerId || other.cellId != observer->cellId || other.dead)
+            continue;
+        if (shown(*observer, other, range, onScreen))
+            continue; // Already visible on screen — no scent-interest stand-in needed.
+        if (scentMasked(other))
+            continue;
+        if (!air)
+            air.emplace(*c, doorsIn(c->id), observer->position);
+        auto scent = detectScent(*observer, other, wind, scentFactor, *air);
+        scent.clarity *= scentScale(other) * (activeSweep ? 1.25 : 1.0);
+        if (scent.clarity <= (activeSweep ? 0.14 : 0.28))
+            continue;
+        // Deterministic rough offset: sharper with high scent skill & high clarity, never exact wallhack coordinates.
+        const std::size_t h1 = std::hash<std::string>{}(otherId + ":" + std::to_string(bucket));
+        const std::size_t h2 = std::hash<std::string>{}(otherId + "#" + std::to_string(bucket));
+        const double ang = double(h1 % 3600) * (2.0 * Pi / 3600.0);
+        const double jitterMax = std::clamp(3.6 - 1.8 * skill - 1.1 * clamp01(scent.clarity), 1.0, 3.8);
+        const double jitterR = jitterMax * (0.35 + 0.65 * (double(h2 % 1000) / 1000.0));
+        const double ax = std::clamp(other.position.x + std::cos(ang) * jitterR, 0.5, std::max(0.5, double(c->width) - 0.5));
+        const double ay = std::clamp(other.position.y + std::sin(ang) * jitterR, 0.5, std::max(0.5, double(c->height) - 0.5));
+        const int strength = scent.clarity > .66 ? 3 : scent.clarity > .33 ? 2 : 1;
+        out.push_back({"scent_w_" + std::to_string(h1 & 0xffffff), "wolf", ax, ay, strength, scent.windborne});
+        if (out.size() >= 8)
+            break;
+    }
+    return out;
+}
+
 std::vector<ScentCue> World::scentCues(const std::string& observerId) const
 {
     const auto* observer = entity(observerId);
@@ -6549,6 +6766,23 @@ std::vector<ScentCue> World::scentCues(const std::string& observerId) const
     std::vector<ScentCue> out;
     for (const auto& entry : sectors)
         out.push_back(entry.second);
+    // Also surface downwind / nearby landmark scents as distinct landmark compass cues (players only).
+    if (!observer->npc)
+    {
+        std::map<int, ScentCue> lmSectors;
+        for (const auto& hit : landmarkScentHits(observerId))
+        {
+            if (hit.distance < 3.0)
+                continue; // Already standing right on top of it.
+            auto& cue = lmSectors[hit.sector];
+            cue.sector = hit.sector;
+            cue.strength = std::max(cue.strength, hit.strength);
+            cue.windborne = cue.windborne || hit.windborne;
+            cue.landmark = true;
+        }
+        for (const auto& entry : lmSectors)
+            out.push_back(entry.second);
+    }
     return out;
 }
 void World::setWeather(const std::string& id, Weather weather)

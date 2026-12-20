@@ -1534,6 +1534,83 @@ The count of the story's wolves standing in one of its regions went from none to
 {"id": "when-region-occupied", "on": "region occupied", "match": {"target": "square"}, "actions": [{"do": "note", "text": "A region is no longer empty"}]}
 ```
 
+#### Landmarks and points of interest
+
+<a id="event-poi-discovered"></a>**`poi discovered`**: A wolf discovers a world landmark (mission evidence, has a tile)
+
+A wolf stepped within a discoverable landmark's radius for the first time.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the landmark's id (text) | any landmark |
+| `cell` | where it stands (place) | anywhere |
+| `detail` | the landmark's kind (text) | any kind |
+
+```json
+{"id": "when-poi-discovered", "on": "poi discovered", "match": {"target": "poi_split_milestone"}, "actions": [{"do": "note", "text": "A wolf discovered a landmark"}]}
+```
+
+<a id="event-poi-smelled"></a>**`poi smelled`**: A wolf smells a world landmark (mission evidence, has a tile)
+
+A wolf used Smell (`smell_poi` or `/smell` close up) on a world landmark to read its scent layers.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the landmark's id (text) | any landmark |
+| `cell` | where it stands (place) | anywhere |
+| `detail` | the landmark's kind (text) | any kind |
+
+```json
+{"id": "when-poi-smelled", "on": "poi smelled", "match": {"target": "poi_split_milestone"}, "actions": [{"do": "note", "text": "A wolf smelled a landmark"}]}
+```
+
+<a id="event-poi-examined"></a>**`poi examined`**: A wolf examines a world landmark (mission evidence, has a tile)
+
+A wolf inspected a world landmark closely with Examine (`examine_poi`).
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the landmark's id (text) | any landmark |
+| `cell` | where it stands (place) | anywhere |
+| `detail` | the landmark's kind (text) | any kind |
+
+```json
+{"id": "when-poi-examined", "on": "poi examined", "match": {"target": "poi_split_milestone"}, "actions": [{"do": "note", "text": "A wolf examined a landmark"}]}
+```
+
+<a id="event-poi-listened"></a>**`poi listened`**: A wolf listens at a world landmark (mission evidence, has a tile)
+
+A wolf listened carefully at a world landmark (`listen_poi`).
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the landmark's id (text) | any landmark |
+| `cell` | where it stands (place) | anywhere |
+| `detail` | the landmark's kind (text) | any kind |
+
+```json
+{"id": "when-poi-listened", "on": "poi listened", "match": {"target": "poi_weeping_cairn"}, "actions": [{"do": "note", "text": "A wolf listened at a landmark"}]}
+```
+
+<a id="event-poi-searched"></a>**`poi searched`**: A wolf searches a world landmark (mission evidence, has a tile)
+
+A wolf rummaged through or searched a world landmark (`search_poi`).
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the landmark's id (text) | any landmark |
+| `cell` | where it stands (place) | anywhere |
+| `detail` | the landmark's kind (text) | any kind |
+
+```json
+{"id": "when-poi-searched", "on": "poi searched", "match": {"target": "poi_sunken_kiln"}, "actions": [{"do": "note", "text": "A wolf searched a landmark"}]}
+```
+
 <a id="event-region-emptied"></a>**`region emptied`**: A region is empty again (watched, has a tile)
 
 The last of the story's wolves standing in one of its regions left it (or signed out inside it). Written only while a live story listens for it (the story's watch list).

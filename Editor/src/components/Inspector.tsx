@@ -37,6 +37,9 @@ export function Inspector() {
     } else if (selection.kind === 'route') {
         const route = project.routes.find(r => r.id === selection.id);
         body = route ? <RouteInspector project={project} route={route} /> : null;
+    } else if (selection.kind === 'landmark') {
+        const landmark = (project.landmarks ?? []).find(l => l.id === selection.id);
+        body = landmark ? <LandmarkInspector project={project} landmark={landmark} /> : null;
     } else if (selection.kind === 'spawn' || selection.kind === 'herb') body = <MarkerInspector project={project} kind={selection.kind} />;
     return <aside className="inspector" aria-label="Inspector">{body}</aside>;
 }
@@ -540,6 +543,66 @@ function RouteInspector({project, route}: {project: Project; route: M.Route}) {
         </Section>
         <Section title="Danger zone" open={false}>
             <button className="danger wide" onClick={() => { if (commit('Removed route; its guards now hold their work posts.', p => M.removeRoute(p, route.id))) close(); }}>Delete route</button>
+        </Section>
+    </>);
+}
+
+function LandmarkInspector({project, landmark}: {project: Project; landmark: M.Landmark}) {
+    const patch = (label: string, change: Partial<M.Landmark>) => commit(label, p => M.updateLandmark(p, landmark.id, change), true);
+    return (<>
+        <Header eyebrow={`LANDMARK · ${landmark.id}`} title={landmark.name} onClose={close} />
+        <Section title="Identity">
+            <TextField label="Name" value={landmark.name} max={80} onCommit={v => patch('Renamed landmark.', {name: v})} />
+            <Row>
+                <SelectField label="Kind" value={landmark.kind}
+                    options={M.LANDMARK_KINDS.map(k => ({value: k, label: k}))}
+                    onChange={v => patch('Changed landmark kind.', {kind: v})} />
+                <TextField label="Glyph" value={landmark.glyph} max={4} onCommit={v => patch('Changed glyph.', {glyph: v || '◈'})} />
+            </Row>
+            <PickButton refTo={{kind: 'landmark', id: landmark.id}} label={`Location · ${M.getCell(project, landmark.cell)?.name ?? landmark.cell}`} place={{cell: landmark.cell, x: landmark.x, y: landmark.y}} />
+        </Section>
+        <Section title="Wolf Scent (Primary Pull)">
+            <TextField label="Scent on the wind (short summary)" value={landmark.scentSummary} max={240}
+                placeholder="e.g. cold quicklime, spilled cider, and iron-rust"
+                onCommit={v => patch('Edited landmark scent summary.', {scentSummary: v})} />
+            <TextField label="Deep scent reading (close-up Smell)" value={landmark.scentText} multiline max={2000}
+                placeholder="What a wolf's nose uncovers up close: age of trail, who passed, hidden substances, direction of scent lead…"
+                onCommit={v => patch('Edited landmark deep scent.', {scentText: v})} />
+            <Row>
+                <NumberField label="Scent reach" value={landmark.scentRange} min={0} max={160} step={2} suffix="tiles"
+                    onCommit={v => patch('Changed scent range.', {scentRange: v})} />
+                <SelectField label="Scent strength" value={String(landmark.scentStrength) as '1' | '2' | '3'}
+                    options={[{value: '1', label: '1 · Faint'}, {value: '2', label: '2 · Distinct'}, {value: '3', label: '3 · Strong'}]}
+                    onChange={v => patch('Changed scent strength.', {scentStrength: Number(v)})} />
+            </Row>
+        </Section>
+        <Section title="Sight, Sound & Search">
+            <TextField label="Examine (what the eyes see)" value={landmark.lookText} multiline max={2000}
+                placeholder="Environmental storytelling visible on Examine…"
+                onCommit={v => patch('Edited examine text.', {lookText: v})} />
+            <TextField label="Search (hidden clues / caches)" value={landmark.searchText} multiline max={2000}
+                placeholder="Optional result when a wolf searches the landmark…"
+                onCommit={v => patch('Edited search text.', {searchText: v})} />
+            <TextField label="Listen (ambient sound)" value={landmark.listenText} multiline max={1000}
+                placeholder="Optional sound heard beside the landmark…"
+                onCommit={v => patch('Edited listen text.', {listenText: v})} />
+        </Section>
+        <Section title="Discovery & Story Maker">
+            <NumberField label="Discovery radius" value={landmark.radius} min={1} max={64} step={1} suffix="tiles"
+                onCommit={v => patch('Changed discovery radius.', {radius: v})} />
+            <Toggle label="Discoverable (banner & map pin)" checked={landmark.discoverable}
+                onChange={v => patch('Toggled discoverable.', {discoverable: v})} />
+            <Toggle label="Concealed (buried / hidden — requires /smell or sitting still)" checked={Boolean(landmark.concealed)}
+                onChange={v => patch('Toggled concealed.', {concealed: v})} />
+            <TextField label="Linked Story Maker program ID" value={landmark.storyHint} max={80}
+                placeholder="e.g. exp-unmarked-wagon"
+                onCommit={v => patch('Updated linked story.', {storyHint: v})} />
+            <Hint>In DM → Stories, trigger on <code>poi discovered</code>, <code>poi smelled</code>, <code>poi examined</code>, or <code>poi searched</code> with <code>target = "{landmark.id}"</code>.</Hint>
+        </Section>
+        <Section title="Danger zone" open={false}>
+            <button className="danger wide" onClick={() => { if (commit(`Removed landmark ${landmark.name}.`, p => M.removeLandmark(p, landmark.id))) close(); }}>
+                Delete landmark
+            </button>
         </Section>
     </>);
 }

@@ -1052,6 +1052,7 @@ void World::wardensSee(Battle& b, const BattleFighter& caster)
     // A partner who sees it (a fighter on its side, one it works with, a party mate) keeps its secret: it adds nothing,
     // and remembers what it saw (doc 53, 4). Foes, watchers and resident onlookers still count.
     int seen = 0;
+    std::vector<std::string> npcWitnesses;
     const auto saw = [&](const std::string& who) {
         if (partners(caster.id, who) || (b.fighter(who) && b.fighter(who)->side == caster.side))
         {
@@ -1060,6 +1061,8 @@ void World::wardensSee(Battle& b, const BattleFighter& caster)
             return;
         }
         ++seen;
+        if (const auto* w = entity(who); w && w->npc && !w->dead && !w->transient)
+            npcWitnesses.push_back(who);
     };
     for (const auto& id : b.observers)
         saw(id);
@@ -1069,10 +1072,22 @@ void World::wardensSee(Battle& b, const BattleFighter& caster)
     for (const auto* o : entitiesIn(b.cellId))
         if (o && o->npc && !b.fighter(o->id) && std::hypot(o->position.x - e->position.x, o->position.y - e->position.y) <= battle::NoiseReach &&
             visionClarity(o->id, caster.id) > 0)
+        {
             ++seen;
+            npcWitnesses.push_back(o->id);
+        }
     e->wardenAttention += std::min(5, seen);
     if (seen > 0)
         attentionRose(caster.id);                   // (Whoever vouched for it pays for it: doc 53, 4.)
+    if (!npcWitnesses.empty() && isMaverick(*e))
+    {
+        const std::string abilName = [&]() {
+            if (const auto* a = gifts::ability(caster.magic.last))
+                return a->name;
+            return caster.magic.last.empty() ? std::string("Quickened magic") : caster.magic.last;
+        }();
+        reportQuickenedPower(caster.id, abilName, npcWitnesses);
+    }
 }
 
 // ------------------------------------------------------------------ Using a Gift

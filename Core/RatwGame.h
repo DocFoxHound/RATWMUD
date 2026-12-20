@@ -758,10 +758,12 @@ class Game
     // character_arrive (ticket mode). False, with the lobby told, if it couldn't be made; nothing is left behind then.
     struct NewWolf
     {
-        std::string id, name, tier, family, start, tie, commandId, print;
+        std::string id, name, tier, family, start, tie, origin, commandId, print;
         double age = 0;
         Appearance appearance;
         practice::Build build;
+        bool warden = false;
+        bool skipTutorial = false;
     };
     bool makeWolf(Connection* c, const NewWolf& w);
     // The choices character_create and character_arrive share: the tier against the account's standing (doc 49; in
@@ -2075,7 +2077,12 @@ class Game
     void factionTick(double dt);
     std::string factionReport(const std::string& askerId, const std::string& officialId, bool paid);
     void missionBoard(const std::string& factionId, const std::string& officialId, double day);
+    bool missionEligible(const std::string& playerId, const faction::Mission& m, std::string* reason = nullptr) const;
     std::string missionWords(const faction::Mission& m, const std::string& viewer) const;
+    std::string missionProgressWords(const faction::Mission& m, const std::string& viewer) const;
+    void onFactionMissionPoi(const std::string& playerId, const std::string& landmarkId, const std::string& cellId, const std::string& actionKind);
+    void onFactionMissionNpcTalk(const std::string& playerId, const std::string& npcId);
+    void onFactionMissionHuntKill(const std::string& playerId, const std::string& victimLabel);
     void completeMission(faction::Mission& m, double day);
     void missionTick(double dt, double day);
     bool factionCommand(Connection* c, const json::Value& j, Result& result);
@@ -2132,6 +2139,13 @@ class Game
     std::vector<Connection*> clients_;
     std::map<std::string, Entity> characters_;
     std::map<std::string, double> operatorActivity_, typingExpiry_, lastChat_, npcLastSpeech_, lastMovementSound_;
+    // Cooldown map per (playerId + "|" + landmarkId) so ambient downwind scent whispers feel natural, never spammy.
+    std::map<std::string, double> landmarkWhispered_;
+    // Active /smell sweep expiry & attentive stillness tracking per player (reveals concealed POIs & rough sneaking wolves).
+    std::map<std::string, double> scentPulseUntil_;
+    std::map<std::string, double> stillSeconds_;
+    std::map<std::string, Vec2> lastStillPos_;
+    double landmarkTickAccum_ = 0.0;
     // Several NPCs spoken to at once answer in turn (Docs/Design/29, phase 4): after the NPC keyed here replies, the next.
     struct TalkTurn
     {
@@ -2627,6 +2641,14 @@ class Game
     void refreshStoryWatch();
     void handEventsToStore();                       // The world's events (and, while watched, its facts) to the store.
     void storyWatchTick(double real);
+    void landmarkTick(double real);
+    void discoverLandmark(Connection* c, Entity& player, const Landmark& lm, bool shareWithParty = true);
+    void sharePoiActionWithParty(const Entity& actor, const Landmark& lm, const std::string& eventKind,
+                                 const std::string& verbLabel, const std::string& body);
+    bool leaveTrailMark(Connection* c, Entity& player, const std::string& rawNote, std::string& feedbackMsg);
+    Result wardenCommand(Connection* c, const std::string& verb, const std::string& target);
+    Result caseCommand(Connection* c, const std::string& verb, const std::string& target);
+    std::vector<std::string> partyMemberIds(const std::string& id) const;
     double storyWatchAccumulator_ = 0, storyWeatherAccumulator_ = 0;
     int storyHour_ = -1;
     std::int64_t storyDay_ = -1;

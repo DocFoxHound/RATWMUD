@@ -1,7 +1,7 @@
 // Story-scene playback occupies the map only for viewers included by the server.
 import {actorPoint, type SceneSpeech} from '../../game/cinematic.ts';
 import {arr, bool, clamp, num, obj, str, type Json} from '../../game/json.ts';
-import type {GameState} from '../../game/state.ts';
+import {entityExpression, type GameState} from '../../game/state.ts';
 import {terrainInfo} from '../../game/terrainLayer.ts';
 import {css} from '../color.ts';
 import {drawPortrait, type Portraits} from '../portrait.ts';
@@ -150,7 +150,8 @@ export class CinematicPanel {
 
     private drawFace(card: SpeechCard) {
         const {speech} = card, picture = speech.artwork ? artCache.get(speech.artwork) : undefined;
-        const key = JSON.stringify([speech.speakerId,speech.appearance,speech.artwork,!!picture,this.portraits.version]);
+        const expr = entityExpression(this.s.entities.get(speech.speakerId), this.s.clock);
+        const key = JSON.stringify([speech.speakerId,speech.appearance,speech.artwork,!!picture,expr,this.portraits.version]);
         if (key===card.faceKey) return;
         const has = !!speech.speakerId && (!!speech.appearance || !!speech.artwork);
         show(card.face,has);
@@ -158,7 +159,7 @@ export class CinematicPanel {
         const c=card.face.getContext('2d');
         if (!c) return;
         c.clearRect(0,0,160,180);
-        if (drawPortrait(c,this.portraits,speech.appearance,0,0,160,180,speech.artwork || undefined,{view:'face',paper:true})) card.faceKey=key;
+        if (drawPortrait(c,this.portraits,speech.appearance,0,0,160,180,expr==='normal' ? (speech.artwork || undefined) : undefined,{view:'face',expression:expr,paper:true})) card.faceKey=key;
     }
 
     private drawFrame(frame:Json) {

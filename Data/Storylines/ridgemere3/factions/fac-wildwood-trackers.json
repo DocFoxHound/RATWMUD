@@ -1,0 +1,227 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "fac-wildwood-trackers",
+  "title": "The Scent-Walkers of the Outer Valleys",
+  "prefix": "fwt",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "joined",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf picked up the Wildwood Trackers' cedar-mark on the outer frontier."
+    }
+  ],
+  "quests": [
+    {
+      "id": "wildwood_trackers",
+      "title": "The Scent-Walkers of the Outer Valleys",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Beyond the city walls, seasoned frontier wolves follow an unspoken guild of scent, patience, and apex hunts\u2014from Greenholt's timber to the Whitefangs snowfields and the Red Waste rim.",
+      "objectives": [
+        {
+          "id": "find_concealed_stash",
+          "label": "Click Smell or attentive stillness to unearth a concealed wilderness cache (Snow-Drift Stash, Turf-Buried Shears, Bog-Oak Strongbox, or Dune-Buried Amphora).",
+          "on": "poi searched",
+          "match": {
+            "target": {
+              "in": [
+                "poi_middle_snow_cache",
+                "poi_downs_buried_bell",
+                "poi_se_fen_cache",
+                "poi_red_south_cache"
+              ]
+            }
+          }
+        },
+        {
+          "id": "hunt_apex_quarry",
+          "label": "Track and bring down an apex wilderness beast (red deer, mountain boar, or mountain bear).",
+          "on": "hunted",
+          "match": {
+            "target": {
+              "in": [
+                "red_deer",
+                "boar",
+                "bear"
+              ]
+            }
+          },
+          "after": [
+            "find_concealed_stash"
+          ]
+        },
+        {
+          "id": "sign_horizon_cairn",
+          "label": "Reach the edge of the charted continent and search either the Roof-of-the-World Cairn (northeast Whitefangs) or the Far-Rim Watch-Pillar (southeast Red Waste).",
+          "on": "poi searched",
+          "match": {
+            "target": {
+              "in": [
+                "poi_ne_glacier_outlook",
+                "poi_red_se_beacon"
+              ]
+            }
+          },
+          "after": [
+            "hunt_apex_quarry"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wildwood_trackers",
+          "points": 10,
+          "reason": "Earned the cedar-mark of the Wildwood Trackers.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "fang_charm",
+          "quantity": 1,
+          "tag": "wildwood_totem",
+          "name": "Carved Antler and Cedar Tracker Charm",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Earned the cedar-mark of the Wildwood Scent-Walkers by tracking hidden caches, apex prey, and the far rim of the realm."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Master Scent-Walker",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "wildwood_master_tracker",
+          "value": "yes",
+          "days": 120,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_frontier_trailhead",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": {
+          "in": [
+            "poi_alder_root",
+            "poi_slate_tarn_sled",
+            "poi_peat_boardwalk",
+            "poi_nw_avalanche_sled"
+          ]
+        }
+      },
+      "if": {
+        "test": "switch",
+        "var": "joined",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "joined"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "wildwood_trackers",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Fresh cedar-scrapings beside the trail mark the path of the Scent-Walkers\u2014unearth a hidden wild stash, bring down apex quarry, and sign one of the continent's far-rim cairns."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Seasoned frontier wolves leave cedar-scented challenges along the wilderness trails of Greenholt, Whitefangs, and the Fens.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Smelling a frontier trailhead, digging a concealed stash, hunting apex prey, and signing a far-",
+      "cohort": [
+        "player-birch"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_slate_tarn_sled",
+          "cell": "w_ridgemere_4_1"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_middle_snow_cache",
+          "cell": "w_ridgemere_11_1"
+        },
+        {
+          "id": "e3",
+          "kind": "hunted",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "bear",
+          "cell": "w_ridgemere_13_0"
+        },
+        {
+          "id": "e4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_ne_glacier_outlook",
+          "cell": "w_ridgemere_15_0"
+        }
+      ],
+      "expectTriggers": [
+        "t_frontier_trailhead"
+      ],
+      "expectQuests": {
+        "wildwood_trackers": {
+          "player-birch": "done"
+        }
+      }
+    }
+  ]
+}

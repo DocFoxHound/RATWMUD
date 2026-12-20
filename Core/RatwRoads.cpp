@@ -3,6 +3,7 @@
 #include "RatwClaims.h"
 #include "RatwItems.h"
 #include "RatwWorld.h"
+#include "RatwOrigins.h"
 
 #include "RatwCalendar.h"
 
@@ -88,6 +89,56 @@ bool World::arrivalIn(const std::string& townId, std::string& cellOut, Vec2& pos
     {
         cellOut = cell, positionOut = position;
         return true;
+    }
+    return false;
+}
+
+bool World::wardenArrival(std::string& cellOut, Vec2& positionOut)
+{
+    // Newly created Warden Order wolves arrive at the snowbound Whitefang Warden Outpost in the northern mountains
+    // (Upper Accord and the main Compound lie far beyond this map). Falls back to false in synthetic test worlds.
+    struct Spot { const char* cell; double x, y; };
+    for (const Spot s : {Spot{"warden_outpost_hall", 10.5, 11.5}, Spot{"r2_the_records_office", 16.5, 17.5}})
+    {
+        if (!cells_.count(s.cell) || !ensureLoaded(s.cell).ok)
+            continue;
+        for (const Vec2 step : {Vec2{0, 0}, Vec2{-1, 0}, Vec2{1, 0}, Vec2{0, -1}, Vec2{0, 1}, Vec2{-2, 0}, Vec2{2, 0}})
+        {
+            const Vec2 at{s.x + step.x, s.y + step.y};
+            if (standable(s.cell, at))
+            {
+                cellOut = s.cell;
+                positionOut = at;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool World::originArrival(const std::string& originId, const std::string& seedKey, std::string& cellOut, Vec2& positionOut)
+{
+    const auto* spec = origins::find(originId);
+    if (!spec || spec->spawns.empty())
+        return false;
+    const std::size_t n = spec->spawns.size();
+    const std::size_t startIdx = std::hash<std::string>{}(seedKey + "|" + originId) % n;
+    for (std::size_t k = 0; k < n; ++k)
+    {
+        const auto& s = spec->spawns[(startIdx + k) % n];
+        if (!cells_.count(s.cell) || !ensureLoaded(s.cell).ok)
+            continue;
+        for (const Vec2 step : {Vec2{0, 0}, Vec2{-1, 0}, Vec2{1, 0}, Vec2{0, -1}, Vec2{0, 1},
+                                Vec2{-2, 0}, Vec2{2, 0}, Vec2{0, -2}, Vec2{0, 2}, Vec2{1, 1}, Vec2{-1, -1}})
+        {
+            const Vec2 at{s.x + step.x, s.y + step.y};
+            if (standable(s.cell, at))
+            {
+                cellOut = s.cell;
+                positionOut = at;
+                return true;
+            }
+        }
     }
     return false;
 }

@@ -1,0 +1,278 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "fac-ridgemere-watch",
+  "title": "Lanterns of the Old Keep",
+  "prefix": "frw",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "enlisted",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf signed on as a Watch Irregular with Sergeant Bettany Nailley at the Old Keep."
+    }
+  ],
+  "quests": [
+    {
+      "id": "watch_commission",
+      "title": "Lanterns of the Old Keep",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "From the ancient stone walls of the Old Keep, Sergeant Bettany Nailley recruits sharp-nosed irregulars to trace fenced goods against the Keep's smith-sigil roster and curb Syndicate smuggling beyond Ridgemere's rain-slick gates.",
+      "objectives": [
+        {
+          "id": "sweep_crossroads",
+          "label": "Patrol north of Ridgemere and search the Old Boundary Crossroads post for courier warnings.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_rainward_gallows"
+          }
+        },
+        {
+          "id": "seize_signal_cache",
+          "label": "Click Smell along the Grayrock cliffs to uncover and search the concealed Hedgerow Signal-Cache.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_grayrock_watch_cache"
+          },
+          "after": [
+            "sweep_crossroads"
+          ]
+        },
+        {
+          "id": "expose_sea_cave",
+          "label": "Trace the smuggling line south to the Western Sea and search the hidden hide bales at the Smugglers' Sea-Cave.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sea_cave_cove"
+          },
+          "after": [
+            "seize_signal_cache"
+          ]
+        },
+        {
+          "id": "report_old_keep",
+          "label": "Return to Sergeant Bettany Nailley at the Old Keep with your evidence.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_bettany_nailley"
+          },
+          "after": [
+            "expose_sea_cave"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "ridgemere_watch",
+          "points": 10,
+          "reason": "Exposed coastal smuggling caches and earned a Watch Inspector's commission at.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "chapter_token",
+          "quantity": 1,
+          "tag": "keep_badge",
+          "name": "Iron Badge of the Old Keep",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Served as an irregular for the Old Keep, uncovering coastal signal-caches and exposing Brine-Paw's smuggling cove."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Inspector of the Watch",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "town",
+          "town": "ridgemere",
+          "key": "watch_smuggling_broken",
+          "value": "yes",
+          "days": 120,
+          "keep": true,
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_bettany_nailley",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Inspector! Good to see that iron badge shining\u2014Northgate and the Wharf both sleep easier since you cracked those signal-caches."
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_keep_enlist",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_bettany_nailley"
+      },
+      "if": {
+        "test": "switch",
+        "var": "enlisted",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "enlisted"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "watch_commission",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_2_0",
+            "x": 171,
+            "y": 183,
+            "player": "$actor",
+            "label": "Old Boundary Crossroads (Watch Beat)",
+            "minutes": 240
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Sergeant Nailley taps the smith-sigil roster at the Old Keep. 'The Syndicate has moved signal-caches back along the cliffs. Sweep the Old Boundary Crossroads, then put your nose to the Grayrock hedgerows.'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_crossroads_clue",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_rainward_gallows"
+      },
+      "if": {
+        "test": "switch",
+        "var": "enlisted",
+        "is": true
+      },
+      "actions": [
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_0_2",
+            "x": 172,
+            "y": 128,
+            "player": "$actor",
+            "label": "Hedgerow Signal-Cache (Click Smell)",
+            "minutes": 240
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The Watch beat leads west toward Grayrock's hedgerows\u2014click Smell along the cliff verge to pinpoint the concealed dead-drop."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "At the Old Keep, Sergeant Bettany Nailley recruits sharp-nosed wolves to investigate smuggling beyond Ridgemere's walls.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Enlisting at the Old Keep, seizing caches, exposing sea-cave, and reporting earns Inspector bad",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "rm_bettany_nailley",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_rainward_gallows",
+          "cell": "w_ridgemere_2_0"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_grayrock_watch_cache",
+          "cell": "w_ridgemere_0_2"
+        },
+        {
+          "id": "e4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "rm_bettany_nailley",
+          "cell": "r2_the_keep"
+        }
+      ],
+      "expectTriggers": [
+        "t_keep_enlist",
+        "t_crossroads_clue"
+      ],
+      "expectQuests": {
+        "watch_commission": {
+          "player-ash": "done"
+        }
+      }
+    }
+  ]
+}

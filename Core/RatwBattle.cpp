@@ -1244,7 +1244,7 @@ void World::beginTurn(Battle& b, BattleFighter& f)
     auto* e = entity(f.id);
     f.acting = true;
     f.turnStarted = time_;
-    f.deadline = time_ + battle::TurnSeconds;
+    f.deadline = time_ + (b.rpPace ? battle::RpTurnSeconds : battle::TurnSeconds);
     f.moved = f.acted = f.extended = f.faced = false;
     if (const auto lying = huntHunters_.find(f.id); lying != huntHunters_.end())
         lying->second.waiting = false;              // (Its own turn again: no longer lying in wait, doc 53.)
@@ -2229,13 +2229,63 @@ Result World::battleStalk(const std::string& id, bool on)
 double World::meterHaste(const Battle& b) const
 {
     // No dead air (doc 37): while no player is taking a turn and no fire is gathering, the bars fill faster.
+    // In optional Roleplay Pace, bars fill gently so players have room to write IC scenes between blows.
     if (b.over || !b.casts.empty())
+        return 1;
+    if (b.rpPace)
+        return battle::RpPaceFactor;
+    if (b.rpBeatUntil > time_)
         return 1;
     for (const auto& f : b.fighters)
         if (f.acting && !f.away)
             if (const auto* e = entity(f.id); e && !e->npc)
                 return 1;
     return battle::Haste;
+}
+
+Result World::battleRpPace(const std::string& id)
+{
+    auto* b = battleFor(id);
+    auto* f = b ? b->fighter(id) : nullptr;
+    const auto* e = entity(id);
+    if (!b || !f || !e || b->over)
+        return {false, "You aren't in a fight.", {}};
+    if (f->status == "fled" || f->status == "dead")
+        return {false, "You are no longer fighting.", {}};
+    b->rpPace = !b->rpPace;
+    for (auto& o : b->fighters)
+        if (o.acting)
+            if (const auto* oe = entity(o.id); oe && !oe->npc)
+            {
+                if (b->rpPace)
+                    o.deadline = std::max(o.deadline, time_ + battle::RpTurnSeconds);
+                else
+                    o.deadline = std::min(o.deadline, time_ + battle::TurnSeconds);
+            }
+    if (b->rpPace)
+    {
+        fightLine(*b, id, {}, "rppace", e->name + " slows the fight to roleplay pace — take your time between blows.");
+        return {true, "Roleplay pace is on (90s turns, unhurried bars). Press again for brisk pace.", {}};
+    }
+    fightLine(*b, id, {}, "rppace", e->name + " quickens the fight back to brisk pace.");
+    return {true, "Brisk pace restored.", {}};
+}
+
+void World::battleSpoke(const std::string& id)
+{
+    auto* b = battleFor(id);
+    auto* f = b ? b->fighter(id) : nullptr;
+    if (!b || !f || b->over)
+        return;
+    // Speaking or emoting in-character never costs your turn or action: it adds a brief RP breather so players
+    // can roleplay right inside their turns without being cut off.
+    if (f->acting)
+    {
+        const double bonus = b->rpPace ? battle::RpTurnSeconds : (battle::TurnSeconds + battle::RpBeatSeconds);
+        f->deadline = std::max(f->deadline, time_ + bonus);
+        f->partsAt = std::max(f->partsAt, time_ + 3.0);
+    }
+    b->rpBeatUntil = std::max(b->rpBeatUntil, time_ + battle::RpSpeakPause);
 }
 
 Result World::battleAct(const std::string& id, const std::string& action, const std::string& target)
@@ -2686,6 +2736,8 @@ void World::checkOver(Battle& b)
     b.banner = winner.empty() ? how : how + " · " + winner + "'s side stands";
     fightLine(b, {}, {}, "over", b.banner + ".");
     huntBanner(b);                                  // A hunt says how it went (doc 41).
+    checkWardenHuntCombatEnd(b);                    // Offer consensual custody / close Warden dossiers if a hunting Warden defeated a Maverick.
+    checkTrailCombatEnd(b);                         // Resolve active NPC trail cases if an investigator defeated their quarry/brigand pack.
 }
 
 void World::standUp(Entity& e, double health, const std::string& by)
@@ -2870,6 +2922,35 @@ void World::npcTurn(Battle& b, BattleFighter& f)
             battleAct(f.id, "struggle");
         else
             battleAct(f.id, "wait");
+        return;
+    }
+    // Hemlock, the Silent General (unwinnable survival encounter): never speaks, never yields,
+    // systematically immobilizes every opponent in dead silence with taut crimson blood threads.
+    if (const auto* foe = storyFoeOf(f.id); foe && foe->spec.foe == "hemlock_unwinnable")
+    {
+        BattleFighter* prey = nullptr;
+        double bestDist = 1e9;
+        for (auto& o : b.fighters)
+        {
+            if (o.side == f.side || o.status != "fighting")
+                continue;
+            const double dist = std::hypot(o.x - f.x, o.y - f.y);
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                prey = &o;
+            }
+        }
+        if (prey)
+        {
+            const auto* pe = entity(prey->id);
+            f.facing = battle::octant(prey->x - f.x, prey->y - f.y);
+            fightLine(b, f.id, prey->id, "hit",
+                      "Without a single sound, Hemlock whips taut crimson blood threads around " +
+                          (pe ? pe->name : std::string("his opponent")) + ", pinning their limbs in dead silence.");
+            hurtFighter(b, *prey, 55.0, battle::DownedBlunt, f.id, true);
+        }
+        endTurn(b, f);
         return;
     }
     const auto temper = temperamentOf(*e);
@@ -3751,7 +3832,21 @@ void World::hurtFighter(Battle& b, BattleFighter& t, double damage, double downe
     damage = huntBlow(b, t, damage, downedBase, by);   // An animal (doc 41): its own health, and the blow remembered.
     damage = sparBlow(b, damage, by);               // A spar (doc 53, 5): a blade strikes blunted.
     if (const auto* foe = d->npc ? storyFoeOf(t.id) : nullptr)   // A story's foe takes a blow as its kind's hp says (doc 86, C10).
+    {
+        if (foe->spec.foe == "hemlock_unwinnable")
+        {
+            // Hemlock is mechanically unwinnable: silently heals through every blow in crimson blood threads.
+            d->hurt = 0.0;
+            t.bleeding = 0;
+            t.staggered = 0;
+            if (auto* striker = b.fighter(by))
+                striker->tally.dealt += damage;
+            fightLine(b, t.id, by, "heal",
+                      "Hemlock makes no sound—taut crimson threads knit the wound shut in a heartbeat.");
+            return;
+        }
         damage *= foes::hurtScale(foeLeader(t.id) ? foe->spec.tier : "follower");
+    }
     d->hurt += damage;
     t.tally.taken += damage;                        // (The end screen's figures: doc 51.)
     if (auto* striker = b.fighter(by))

@@ -1,0 +1,328 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-unmarked-wagon",
+  "title": "The Unmarked Wagon",
+  "prefix": "uw",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf caught the quicklime-and-cider trail at the Split Milestone."
+    },
+    {
+      "id": "found_cart",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf inspected the Overturned Lime Cart and read the quarry tally."
+    }
+  ],
+  "quests": [
+    {
+      "id": "unmarked_wagon",
+      "title": "The Unmarked Wagon",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A scent of crushed quicklime, spilled cider, and fresh axle-grease leads off the Rainward Road toward The Greenholt.",
+      "objectives": [
+        {
+          "id": "follow_cart",
+          "label": "Follow the quicklime scent east into the Rainward Hills and smell the overturned wagon.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_lime_cart"
+          }
+        },
+        {
+          "id": "check_quarry",
+          "label": "Track the silver-ore scent to the Flooded Lime Pit in The Greenholt and search the rim.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_flooded_pit"
+          },
+          "after": [
+            "follow_cart"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Tracked a smuggled silver-ore run from the Rainward Road to the Flooded Lime Pit."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Quarry Sleuth",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "letter",
+          "quantity": 1,
+          "tag": "alder_wren_bill",
+          "name": "Wax-Sealed Alder Wren Manifest",
+          "keep": true
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_dagny_rustcot",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "So you traced the lime-cart all the way to the flooded pit! The Wharf Office has been missing that manifest since autumn."
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_milestone_scent",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_split_milestone"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "unmarked_wagon",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Your nose locks onto the quicklime and sour cider trail veering off the Rainward Road toward the hills east of here."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_3_2",
+            "x": 105,
+            "y": 141,
+            "player": "$actor",
+            "label": "Lime & cider scent trail",
+            "minutes": 90
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Caught a heavy trail of quicklime, cider, and axle-grease turning east off the Split Milestone."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_milestone_examine",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_split_milestone"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "unmarked_wagon",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Deep iron-rimmed wheel ruts peel off the cobbles here into the Rainward Hills\u2014and the air smells sharply of quicklime."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_3_2",
+            "x": 105,
+            "y": 141,
+            "player": "$actor",
+            "label": "Off-road wheel ruts",
+            "minutes": 90
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_cart_smelled",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_lime_cart"
+      },
+      "if": {
+        "test": "switch",
+        "var": "found_cart",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "turn on",
+          "var": "found_cart"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Beneath the blinding quicklime lies the unmistakable metallic bite of raw silver ore\u2014hauled east toward the Greenholt quarry pit."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_6_3",
+            "x": 161,
+            "y": 59,
+            "player": "$actor",
+            "label": "Flooded Lime Pit",
+            "minutes": 120
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The overturned lime cart hides silver-ore dust beneath caustic chalk. The haul leads east to the Flooded Lime Pit."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Strange scents drift off the Rainward Road between Ridgemere and The Greenholt.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Following the lime scent from milestone to cart to quarry pit completes the quest",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_split_milestone",
+          "cell": "w_ridgemere_2_2"
+        },
+        {
+          "id": "e2",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_lime_cart",
+          "cell": "w_ridgemere_3_2"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_flooded_pit",
+          "cell": "w_ridgemere_6_3"
+        }
+      ],
+      "expectTriggers": [
+        "t_milestone_scent",
+        "t_cart_smelled"
+      ],
+      "expectQuests": {
+        "unmarked_wagon": {
+          "player-ash": "done"
+        }
+      }
+    },
+    {
+      "name": "Examining the split milestone also launches the trail",
+      "cohort": [
+        "player-elm"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_split_milestone",
+          "cell": "w_ridgemere_2_2"
+        }
+      ],
+      "expectTriggers": [
+        "t_milestone_examine"
+      ],
+      "expectQuests": {
+        "unmarked_wagon": {
+          "player-elm": "active"
+        }
+      }
+    }
+  ]
+}

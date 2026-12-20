@@ -1,0 +1,1807 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "camp-wildwood-trackers",
+  "title": "Wildwood Trackers Campaign: The Ghost of the Concord",
+  "prefix": "cwt",
+  "audience": {
+    "kind": "everyone",
+    "days": 60
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "act1",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Trackers Act I: Tracks in the Ash."
+    },
+    {
+      "id": "shrine_watch",
+      "type": "switch",
+      "scope": "story",
+      "note": "Corrupt Watchmen at the Seven Stones confronted."
+    },
+    {
+      "id": "act2",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Trackers Act II: Echoes of a Century-Old War."
+    },
+    {
+      "id": "mav_choice",
+      "type": "switch",
+      "scope": "player",
+      "note": "Decided whether to aid Wardens or shelter the peaceful Maverick."
+    },
+    {
+      "id": "act3",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Trackers Act III: The Vigilante's Burden."
+    },
+    {
+      "id": "tax_mercs_sprung",
+      "type": "switch",
+      "scope": "story",
+      "note": "Corrupt tax-collector mercenaries confronted."
+    },
+    {
+      "id": "act4",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Trackers Act IV: The Ghost of the Concord."
+    },
+    {
+      "id": "met_hemlock",
+      "type": "switch",
+      "scope": "player",
+      "note": "Stood face to face with silent Hemlock at the Mountain War Memorial."
+    },
+    {
+      "id": "stand_triggered",
+      "type": "switch",
+      "scope": "story",
+      "note": "Rallied weapons for Path A: The Vigilante's Stand (Unwinnable Boss Fight)."
+    },
+    {
+      "id": "verdict_chosen",
+      "type": "switch",
+      "scope": "player",
+      "note": "Resolved Act IV via Path A (Vigilante's Stand) or Path B (The Silent Vigil)."
+    },
+    {
+      "id": "side_disasters",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Natural Disasters frontier rescue sidequest."
+    },
+    {
+      "id": "side_shrines",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Shrine Keeper's Lore sidequest."
+    },
+    {
+      "id": "side_bounty",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Vigilante Bounties sidequest."
+    },
+    {
+      "id": "apex_sprung",
+      "type": "switch",
+      "scope": "story",
+      "note": "Greytarn apex predator engaged."
+    }
+  ],
+  "quests": [
+    {
+      "id": "trackers_act1_ash",
+      "title": "Act I: Tracks in the Ash",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Investigate an impossible silent slaughter marked by crimson threads and old carrion scent, train mountain hunters, and clear corrupt Watchmen from the First Shrine.",
+      "objectives": [
+        {
+          "id": "t1_1_smell",
+          "label": "1.1 The Unclaimed Slaughter: Smell The Ash-Stained Ambush Clearing for dried crimson threads and old carrion scent.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_black_wolf_ambush_site"
+          }
+        },
+        {
+          "id": "t1_2_hunt",
+          "label": "1.2 Teaching the Pack: Examine The Gouged Tarn Wallow to teach mountain youths to track, flank, and hunt elk.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_kestrel_wallow"
+          },
+          "after": [
+            "t1_1_smell"
+          ]
+        },
+        {
+          "id": "t1_2_elder",
+          "label": "1.2 Teaching the Pack: Hear the campfire tale of \"the Silent General\" from Field Trail-Scout Halvor.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_platoon_scout_halvor"
+          },
+          "after": [
+            "t1_2_hunt"
+          ]
+        },
+        {
+          "id": "t1_3_shrine",
+          "label": "1.3 The First Shrine: Examine The Ring of Seven Stones to uncover the century-old Concord-Warden battle relief.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_seven_standing_stones"
+          },
+          "after": [
+            "t1_2_elder"
+          ]
+        },
+        {
+          "id": "t1_3_watch",
+          "label": "1.3 The First Shrine: Drive off the corrupt Watchmen shaking down shrine pilgrims.",
+          "on": "foe defeated",
+          "match": {
+            "target": "corrupt_shrine_watch"
+          },
+          "after": [
+            "t1_3_shrine"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wildwood_trackers",
+          "points": 8,
+          "reason": "Tracked the Silent General's first crimson-thread trail to the Seven Stones.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "scent_locket",
+          "quantity": 1,
+          "tag": "tracker_ash_compass",
+          "name": "Wildwood Caribou-Bone Trail Charm",
+          "keep": true
+        }
+      ]
+    },
+    {
+      "id": "trackers_act2_echoes",
+      "title": "Act II: Echoes of a Century-Old War",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Navigate the Warden-Maverick divide in the swamp, unearth a tablet naming Blood Wolf general Hemlock, and rescue canyon wolves beneath his silent yellow gaze.",
+      "objectives": [
+        {
+          "id": "t2_1_swamp",
+          "label": "2.1 The Maverick's Choice: Smell The Drowned Peat Boardwalk to track the fleeing Maverick's trail.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_peat_boardwalk"
+          }
+        },
+        {
+          "id": "t2_1_choice",
+          "label": "2.1 Choice: Assist Marshal Aldric Frosthem (Warden war maps) OR shelter the peaceful Maverick via Darek Ochre (chilling mass-grave account).",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_warden_marshal",
+                "rm_caravan_darek_ochre"
+              ]
+            }
+          },
+          "after": [
+            "t2_1_swamp"
+          ]
+        },
+        {
+          "id": "t2_2_battlefield",
+          "label": "2.2 The Sunken Battlefield: Search The Drowned Abbey Reliquary for rusted Concord armor and the tablet naming Hemlock.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_swamp_abbey_scrolls"
+          },
+          "after": [
+            "t2_1_choice"
+          ]
+        },
+        {
+          "id": "t2_3_rescue",
+          "label": "2.3 The Second Sighting: Search The Prospectors' Rock-Shelter in Ochre Canyon to rescue trapped wolves while Hemlock watches silently from the ridge.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_ochre_canyon_camp"
+          },
+          "after": [
+            "t2_2_battlefield"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wildwood_trackers",
+          "points": 10,
+          "reason": "Identified the Silent General as Hemlock and saved trapped canyon survivors.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Uncovered the Sunken Battlefield tablet naming Hemlock, Blood Wolf commander of the Concord-Warden War."
+        }
+      ]
+    },
+    {
+      "id": "trackers_act3_vigilante",
+      "title": "Act III: The Vigilante's Burden",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Deliver frontier justice where the Watch won't tread, inspect the brushed-clean chronicle at the Desert Shrine, and plot Hemlock's retreat path.",
+      "objectives": [
+        {
+          "id": "t3_1_mercs",
+          "label": "3.1 Frontier Justice: Examine The Burnt Windmill Ring to break the corrupt tax-collector's mercenaries.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_sunfields_mill_ruin"
+          }
+        },
+        {
+          "id": "t3_1_break",
+          "label": "3.1 Frontier Justice: Defeat the corrupt tax-collector's mercenary ring.",
+          "on": "foe defeated",
+          "match": {
+            "target": "tax_mercs"
+          },
+          "after": [
+            "t3_1_mercs"
+          ]
+        },
+        {
+          "id": "t3_1_convoy",
+          "label": "3.1 Frontier Justice: Confirm safe badlands escort with Harbourmaster Dagny Rustcot.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_dagny_rustcot"
+          },
+          "after": [
+            "t3_1_break"
+          ]
+        },
+        {
+          "id": "t3_2_shrine",
+          "label": "3.2 The Shrine of the Falling Star: Smell The Shrine of the Falling Star for fresh altar blood and dust brushed cleanly off the war chronicle.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_desert_dark_one_shrine"
+          },
+          "after": [
+            "t3_1_convoy"
+          ]
+        },
+        {
+          "id": "t3_3_map",
+          "label": "3.3 The Trail Goes Hot: Plot Hemlock's century-old army retreat path with Master Fenn Mossstride to the Mountain War Memorial.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_tracker_warden_fenn"
+          },
+          "after": [
+            "t3_2_shrine"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wildwood_trackers",
+          "points": 10,
+          "reason": "Plotted Hemlock's century-old retreat path straight to the Mountain War Memor.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wharf_caravan_guild",
+          "points": 5,
+          "reason": "Protected a desperate Caravan Guild convoy across the badlands.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "trackers_act4_ghost",
+      "title": "Act IV: The Ghost of the Concord",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Stand face to face with silent Hemlock at the Concord-Warden War Memorial: survive his unwinnable Vigilante's Stand OR lower your weapons for The Silent Vigil.",
+      "objectives": [
+        {
+          "id": "t4_1_memorial",
+          "label": "4.1 The Convergence: Examine The Concord-Warden War Memorial ahead of brigand looters and Warden scouts.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_mountain_war_memorial"
+          }
+        },
+        {
+          "id": "t4_2_hemlock",
+          "label": "4.2 Face to Face: Approach Hemlock beside the frost-scoured stone marker of his fallen legion.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_hemlock_black_wolf"
+          },
+          "after": [
+            "t4_1_memorial"
+          ]
+        },
+        {
+          "id": "t4_3_verdict",
+          "label": "4.3 The Tracker's Verdict: Search the Memorial to attack Hemlock (Path A: Unwinnable Stand) OR Listen beside the Memorial to lower weapons (Path B: Silent Vigil), then report to.",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_tracker_warden_fenn",
+                "rm_warden_marshal"
+              ]
+            }
+          },
+          "after": [
+            "t4_2_hemlock"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wildwood_trackers",
+          "points": 10,
+          "reason": "Survived face to face with Hemlock, the Silent General of the Concord-Warden.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "steel_sword",
+          "quantity": 1,
+          "tag": "tracker_frontier_blade",
+          "name": "Winter-Forged Frontier Fang Blade",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Stood before silent Hemlock at the Concord-Warden War Memorial and lived to tell of it."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "hemlock_silent_general",
+          "value": "encountered",
+          "days": 180,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "trackers_side_disasters",
+      "title": "Frontier Rescue: Natural Disasters",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Dig stranded couriers out of a Whitefang avalanche and guide lost pups clear of the Sallow Fens fog.",
+      "objectives": [
+        {
+          "id": "nd_avalanche",
+          "label": "Search The Avalanche Mail-Sled in the northwest Whitefangs to dig out stranded travellers.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_nw_avalanche_sled"
+          }
+        },
+        {
+          "id": "nd_bog",
+          "label": "Examine The Mossy Bell-Causeway to guide lost pups clear of the swamp fog.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_mossy_causeway"
+          },
+          "after": [
+            "nd_avalanche"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wildwood_trackers",
+          "points": 6,
+          "reason": "Saved travellers from mountain avalanche and marsh fog.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "trackers_side_shrine_lore",
+      "title": "Wilderness Lore: The Shrine Keeper's Stones",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Take charcoal rubbings from ancient boundary stones across the wilds to preserve lore of the Bright One, Dark One, and old wars.",
+      "objectives": [
+        {
+          "id": "sl_cairn",
+          "label": "Examine The Weeping Cairn in the Rainward Hills to take a charcoal rubbing.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_weeping_cairn"
+          }
+        },
+        {
+          "id": "sl_arch",
+          "label": "Examine The Limestone Pasture Arch along Glasswater to record its boundary glyphs.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_glasswater_border_arch"
+          }
+        },
+        {
+          "id": "sl_hearth",
+          "label": "Examine The Rune-Carved Hearth Seam at the Seven Stones.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_seven_stones_hearth"
+          }
+        },
+        {
+          "id": "sl_turnin",
+          "label": "Deliver your complete stone-rubbings to Field Keeper Torin Runecrest.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_stone_keeper_torin"
+          },
+          "after": [
+            "sl_cairn",
+            "sl_arch",
+            "sl_hearth"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wildwood_trackers",
+          "points": 5,
+          "reason": "Mapped ancient wilderness boundary stones.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "old_stones_circle",
+          "points": 5,
+          "reason": "Shared frontier stone-rubbings with the Keepers.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "trackers_side_bounties",
+      "title": "Frontier Bounty: The Greytarn Stalker",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Track and put down an aggressive apex predator killing livestock near Greytarn where the Watch refuses to patrol.",
+      "objectives": [
+        {
+          "id": "vb_den",
+          "label": "Use Smell outside The Greytarn Tusker Den to flush out the livestock-killing predator.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_greytarn_den"
+          }
+        },
+        {
+          "id": "vb_cull",
+          "label": "Defeat the Greytarn Apex Stalker.",
+          "on": "foe defeated",
+          "match": {
+            "target": "greytarn_apex"
+          },
+          "after": [
+            "vb_den"
+          ]
+        },
+        {
+          "id": "vb_report",
+          "label": "Report the frontier bounty cleared to Master Fenn Mossstride.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_tracker_warden_fenn"
+          },
+          "after": [
+            "vb_cull"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wildwood_trackers",
+          "points": 6,
+          "reason": "Cleared the Greytarn livestock-killing predator.",
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "tt_start_act1",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_tracker_warden_fenn"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act1"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "trackers_act1_ash",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_6_5",
+            "x": 132,
+            "y": 116,
+            "player": "$actor",
+            "label": "Ash-Stained Ambush Clearing",
+            "minutes": 180
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Fenn Mossstride lays a broken brigand blade on the map. \"A massive, silent Black Wolf stepped out of the fog near Greenholt, slaughtered twelve armed raiders without a sound, and vanished. Go smell the clearing.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act1",
+        "is": false
+      }
+    },
+    {
+      "id": "tt_shrine_watch",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_seven_standing_stones"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "shrine_watch"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "corrupt_shrine_watch",
+            "name": "Corrupt Pilgrim-Shakedown Guards",
+            "cell": "w_ridgemere_10_7",
+            "x": 120,
+            "y": 120,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Rogue Watchmen extorting coin from travellers at the Ring of Seven Stones."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Crooked Watchmen step out from behind the monoliths with clubs raised\u2014clear them off the century-old Concord-Warden relief!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act1",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "shrine_watch",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tt_start_act2",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "trackers_act1_ash"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act2"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "trackers_act2_echoes",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Dried crimson threads, old carrion scent, and a century-old relief of white-cloaked Concord armies clashing with Wardens. Head to the Sallow Fens\u2014a Warden patrol is hunting a Maverick along the boardwalk.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act2",
+        "is": false
+      }
+    },
+    {
+      "id": "tt_mav_wardens",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_warden_marshal"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "mav_choice"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "warden_order",
+            "points": 6,
+            "reason": "Assisted the Warden Order with a dangerous swamp Maverick.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Marshal Frosthem shared century-old war maps marking a sunken Concord massacre site in the Sallow Fens."
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act2",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "mav_choice",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tt_mav_shelter",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_caravan_darek_ochre"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "mav_choice"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "wildwood_trackers",
+            "points": 6,
+            "reason": "Sheltered a peaceful Maverick and heard a chilling account of the silent Blac.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The terrified Maverick watched the silent Black Wolf stand motionless over a sunken mass grave as red threads drifted into the mud and buried bones shifted beneath."
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act2",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "mav_choice",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tt_start_act3",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "trackers_act2_echoes"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act3"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "trackers_act3_vigilante",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The sunken tablet names him: Hemlock, Blood Wolf general of the Concord. In Ochre Canyon, survivors saw him standing motionless in the rain on the ridge, muzzle tilted down, before vanishing toward the Red Waste.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act3",
+        "is": false
+      }
+    },
+    {
+      "id": "tt_tax_mercs",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_sunfields_mill_ruin"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "tax_mercs_sprung"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "tax_mercs",
+            "name": "Corrupt Tax-Collector Mercenaries",
+            "cell": "w_ridgemere_8_14",
+            "x": 120,
+            "y": 120,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Hired bullies extorting Sunfields farmers where the Watch refuses to tread."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The corrupt tax-collector's hired mercenaries block the windmill path\u2014show them Wildwood Tracker justice!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act3",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "tax_mercs_sprung",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tt_start_act4",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "trackers_act3_vigilante"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act4"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "trackers_act4_ghost",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_13_0",
+            "x": 120,
+            "y": 120,
+            "player": "$actor",
+            "label": "Concord-Warden War Memorial",
+            "minutes": 180
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Fenn traces a stark line north: \"Nothing was looted at the desert shrine\u2014only dust brushed off his war chronicle. Hemlock is walking the retreat path of his dead legion straight to the High-Pass War Memorial!\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act4",
+        "is": false
+      }
+    },
+    {
+      "id": "tt_meet_hemlock",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_hemlock_black_wolf"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "met_hemlock"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Hemlock does not snarl, does not threaten, and does not speak a single word. He stands motionless beside the stone marker of his fallen legion, watching with cold yellow eyes. Choose: Search the Memorial to attack (Path A: Vigilante's Stand) OR Listen beside the Memorial to.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "met_hemlock",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tt_path_a_attack",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_mountain_war_memorial"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "stand_triggered"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "hemlock_unwinnable",
+            "name": "Hemlock, the Silent General",
+            "cell": "w_ridgemere_13_0",
+            "x": 120,
+            "y": 122,
+            "strength": "champion",
+            "band": 0,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "A towering, silent black Blood Wolf healing through every blow and binding opponents in taut crimson blood threads."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "You rally the Trackers and Warden scouts to strike! Hemlock moves in dead silence\u2014crimson blood threads erupting from the snow as every blow you land knits shut before your eyes!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "met_hemlock",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "stand_triggered",
+            "is": false
+          },
+          {
+            "test": "switch",
+            "var": "verdict_chosen",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tt_path_a_survived",
+      "audience": "participant",
+      "on": "foe fled",
+      "match": {
+        "target": "hemlock_unwinnable"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "verdict_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Witness of the Silent General",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "warden_order",
+            "points": 8,
+            "reason": "Stood against Hemlock in dead silence and survived his withheld blow.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "wildwood_trackers",
+            "points": 8,
+            "reason": "Humbled yet respected across the realm for standing against a living myth.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "hemlock_verdict",
+            "value": "vigilante_stand_spared",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Path A \u2014 The Vigilante's Stand: Shaken to your core, you rise from the snow where Hemlock withheld the killing blow and vanished into the fog. Report back to Fenn or Marshal Frosthem.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "stand_triggered",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "verdict_chosen",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tt_path_b_vigil",
+      "audience": "participant",
+      "on": "poi listened",
+      "match": {
+        "target": "poi_mountain_war_memorial"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "verdict_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Keeper of the Silent Vigil",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "item.give",
+            "player": "$actor",
+            "item": "scent_locket",
+            "quantity": 1,
+            "tag": "hemlock_concord_token",
+            "name": "Century-Old Concord War-Token",
+            "keep": true
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "wildwood_trackers",
+            "points": 10,
+            "reason": "Honoured Hemlock's silent vigil with discipline and wisdom.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "hemlock_verdict",
+            "value": "silent_vigil",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Path B \u2014 The Silent Vigil: You order every weapon lowered in complete silence. Hemlock finishes his vigil, turns, gives one slow, deliberate inclination of his head, and vanishes into the mist\u2014leaving a century-old Concord war-token on the altar. Report back to Fenn.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "met_hemlock",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "verdict_chosen",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tt_side_disasters",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_platoon_scout_halvor"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_disasters"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "trackers_side_disasters",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Scout Halvor points north and south. \"Avalanche buried a mail-sled in the Whitefangs, and marsh fog swallowed two pups by the Mossy Causeway. Move fast!\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_disasters",
+        "is": false
+      }
+    },
+    {
+      "id": "tt_side_shrines",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_stone_keeper_torin"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_shrines"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "trackers_side_shrine_lore",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Torin Runecrest hands you charcoal sticks. \"Bring me rubbings from the Weeping Cairn, Glasswater Arch, and Seven Stones Hearth to preserve the old boundary lore.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_shrines",
+        "is": false
+      }
+    },
+    {
+      "id": "tt_side_bounty",
+      "audience": "participant",
+      "on": "poi discovered",
+      "match": {
+        "target": "poi_hq_wildwood_lodge"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_bounty"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "trackers_side_bounties",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Trackers Board: Put down the livestock-killing apex stalker denning at Greytarn."
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_bounty",
+        "is": false
+      }
+    },
+    {
+      "id": "tt_apex_spawn",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_greytarn_den"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "apex_sprung"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "greytarn_apex",
+            "name": "Greytarn Apex Stalker",
+            "cell": "w_ridgemere_13_2",
+            "x": 120,
+            "y": 120,
+            "strength": "fierce",
+            "band": 1,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "A massive frost-scarred wilderness predator terrorizing frontier flocks."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "A guttural snarl rumbles from the Greytarn den mouth\u2014the Apex Stalker lunges into the snow!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "side_bounty",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "apex_sprung",
+            "is": false
+          }
+        ]
+      }
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Speak with Master Fenn Mossstride at the Wildwood Trackers' Lodge to begin the Wildwood Trackers campaign.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Trackers Path B: The Silent Vigil (non-violent + Concord war-token) + all 3 sidequests",
+      "cohort": [
+        "player-wt1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wt1",
+          "target": "rm_tracker_warden_fenn",
+          "cell": "wildwood_trackers_lodge"
+        },
+        {
+          "id": "e2",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-wt1",
+          "target": "poi_black_wolf_ambush_site",
+          "cell": "w_ridgemere_6_5"
+        },
+        {
+          "id": "e3",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-wt1",
+          "target": "poi_kestrel_wallow",
+          "cell": "w_ridgemere_9_2"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wt1",
+          "target": "rm_platoon_scout_halvor",
+          "cell": "w_ridgemere_2_6"
+        },
+        {
+          "id": "e5",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-wt1",
+          "target": "poi_seven_standing_stones",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e6",
+          "kind": "foe defeated",
+          "day": 1,
+          "actor": "player-wt1",
+          "target": "corrupt_shrine_watch",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e7",
+          "kind": "poi smelled",
+          "day": 2,
+          "actor": "player-wt1",
+          "target": "poi_peat_boardwalk",
+          "cell": "w_ridgemere_3_11"
+        },
+        {
+          "id": "e8",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wt1",
+          "target": "rm_caravan_darek_ochre",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e9",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-wt1",
+          "target": "poi_swamp_abbey_scrolls",
+          "cell": "w_ridgemere_4_13"
+        },
+        {
+          "id": "e10",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-wt1",
+          "target": "poi_ochre_canyon_camp",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e11",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wt1",
+          "target": "poi_sunfields_mill_ruin",
+          "cell": "w_ridgemere_8_14"
+        },
+        {
+          "id": "e12",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-wt1",
+          "target": "tax_mercs",
+          "cell": "w_ridgemere_8_14"
+        },
+        {
+          "id": "e13",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-wt1",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e14",
+          "kind": "poi smelled",
+          "day": 3,
+          "actor": "player-wt1",
+          "target": "poi_desert_dark_one_shrine",
+          "cell": "w_ridgemere_14_10"
+        },
+        {
+          "id": "e15",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-wt1",
+          "target": "rm_tracker_warden_fenn",
+          "cell": "wildwood_trackers_lodge"
+        },
+        {
+          "id": "e16",
+          "kind": "poi examined",
+          "day": 4,
+          "actor": "player-wt1",
+          "target": "poi_mountain_war_memorial",
+          "cell": "w_ridgemere_13_0"
+        },
+        {
+          "id": "e17",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-wt1",
+          "target": "rm_hemlock_black_wolf",
+          "cell": "w_ridgemere_13_0"
+        },
+        {
+          "id": "e18",
+          "kind": "poi listened",
+          "day": 4,
+          "actor": "player-wt1",
+          "target": "poi_mountain_war_memorial",
+          "cell": "w_ridgemere_13_0"
+        },
+        {
+          "id": "e19",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-wt1",
+          "target": "rm_tracker_warden_fenn",
+          "cell": "wildwood_trackers_lodge"
+        },
+        {
+          "id": "e20",
+          "kind": "poi searched",
+          "day": 5,
+          "actor": "player-wt1",
+          "target": "poi_nw_avalanche_sled",
+          "cell": "w_ridgemere_5_0"
+        },
+        {
+          "id": "e21",
+          "kind": "poi examined",
+          "day": 5,
+          "actor": "player-wt1",
+          "target": "poi_mossy_causeway",
+          "cell": "w_ridgemere_4_10"
+        },
+        {
+          "id": "e22",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wt1",
+          "target": "rm_stone_keeper_torin",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e23",
+          "kind": "poi examined",
+          "day": 5,
+          "actor": "player-wt1",
+          "target": "poi_weeping_cairn",
+          "cell": "w_ridgemere_5_3"
+        },
+        {
+          "id": "e24",
+          "kind": "poi examined",
+          "day": 5,
+          "actor": "player-wt1",
+          "target": "poi_glasswater_border_arch",
+          "cell": "w_ridgemere_8_11"
+        },
+        {
+          "id": "e25",
+          "kind": "poi examined",
+          "day": 5,
+          "actor": "player-wt1",
+          "target": "poi_seven_stones_hearth",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e26",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wt1",
+          "target": "rm_stone_keeper_torin",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e27",
+          "kind": "poi discovered",
+          "day": 5,
+          "actor": "player-wt1",
+          "target": "poi_hq_wildwood_lodge",
+          "cell": "wildwood_trackers_lodge"
+        },
+        {
+          "id": "e28",
+          "kind": "poi smelled",
+          "day": 5,
+          "actor": "player-wt1",
+          "target": "poi_greytarn_den",
+          "cell": "w_ridgemere_13_2"
+        },
+        {
+          "id": "e29",
+          "kind": "foe defeated",
+          "day": 5,
+          "actor": "player-wt1",
+          "target": "greytarn_apex",
+          "cell": "w_ridgemere_13_2"
+        },
+        {
+          "id": "e30",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-wt1",
+          "target": "rm_tracker_warden_fenn",
+          "cell": "wildwood_trackers_lodge"
+        }
+      ],
+      "expectQuests": {
+        "trackers_act4_ghost": {
+          "player-wt1": "done"
+        },
+        "trackers_side_disasters": {
+          "player-wt1": "done"
+        },
+        "trackers_side_shrine_lore": {
+          "player-wt1": "done"
+        },
+        "trackers_side_bounties": {
+          "player-wt1": "done"
+        }
+      }
+    },
+    {
+      "name": "Trackers Path A: The Vigilante's Stand (Unwinnable Hemlock Boss Fight -> Withheld Blow -> Vanishes)",
+      "cohort": [
+        "player-wt2"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wt2",
+          "target": "rm_tracker_warden_fenn",
+          "cell": "wildwood_trackers_lodge"
+        },
+        {
+          "id": "e2",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-wt2",
+          "target": "poi_black_wolf_ambush_site",
+          "cell": "w_ridgemere_6_5"
+        },
+        {
+          "id": "e3",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-wt2",
+          "target": "poi_kestrel_wallow",
+          "cell": "w_ridgemere_9_2"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-wt2",
+          "target": "rm_platoon_scout_halvor",
+          "cell": "w_ridgemere_2_6"
+        },
+        {
+          "id": "e5",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-wt2",
+          "target": "poi_seven_standing_stones",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e6",
+          "kind": "foe defeated",
+          "day": 1,
+          "actor": "player-wt2",
+          "target": "corrupt_shrine_watch",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e7",
+          "kind": "poi smelled",
+          "day": 2,
+          "actor": "player-wt2",
+          "target": "poi_peat_boardwalk",
+          "cell": "w_ridgemere_3_11"
+        },
+        {
+          "id": "e8",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-wt2",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e9",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-wt2",
+          "target": "poi_swamp_abbey_scrolls",
+          "cell": "w_ridgemere_4_13"
+        },
+        {
+          "id": "e10",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-wt2",
+          "target": "poi_ochre_canyon_camp",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e11",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-wt2",
+          "target": "poi_sunfields_mill_ruin",
+          "cell": "w_ridgemere_8_14"
+        },
+        {
+          "id": "e12",
+          "kind": "foe defeated",
+          "day": 3,
+          "actor": "player-wt2",
+          "target": "tax_mercs",
+          "cell": "w_ridgemere_8_14"
+        },
+        {
+          "id": "e13",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-wt2",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e14",
+          "kind": "poi smelled",
+          "day": 3,
+          "actor": "player-wt2",
+          "target": "poi_desert_dark_one_shrine",
+          "cell": "w_ridgemere_14_10"
+        },
+        {
+          "id": "e15",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-wt2",
+          "target": "rm_tracker_warden_fenn",
+          "cell": "wildwood_trackers_lodge"
+        },
+        {
+          "id": "e16",
+          "kind": "poi examined",
+          "day": 4,
+          "actor": "player-wt2",
+          "target": "poi_mountain_war_memorial",
+          "cell": "w_ridgemere_13_0"
+        },
+        {
+          "id": "e17",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-wt2",
+          "target": "rm_hemlock_black_wolf",
+          "cell": "w_ridgemere_13_0"
+        },
+        {
+          "id": "e18",
+          "kind": "poi searched",
+          "day": 4,
+          "actor": "player-wt2",
+          "target": "poi_mountain_war_memorial",
+          "cell": "w_ridgemere_13_0"
+        },
+        {
+          "id": "e19",
+          "kind": "foe fled",
+          "day": 4,
+          "actor": "player-wt2",
+          "target": "hemlock_unwinnable",
+          "cell": "w_ridgemere_13_0"
+        },
+        {
+          "id": "e20",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-wt2",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        }
+      ],
+      "expectQuests": {
+        "trackers_act4_ghost": {
+          "player-wt2": "done"
+        }
+      }
+    }
+  ]
+}

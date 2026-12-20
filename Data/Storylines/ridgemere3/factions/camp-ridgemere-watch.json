@@ -1,0 +1,1776 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "camp-ridgemere-watch",
+  "title": "Ridgemere Watch Campaign: The Siege of Ridgemere",
+  "prefix": "cw",
+  "audience": {
+    "kind": "everyone",
+    "days": 60
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "act1",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Watch Act I: The Bleeding Perimeter."
+    },
+    {
+      "id": "act2",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Watch Act II: The Scent of Treason."
+    },
+    {
+      "id": "pass_ambush",
+      "type": "switch",
+      "scope": "story",
+      "note": "Brigand vanguard ambushed the mountain pass."
+    },
+    {
+      "id": "act3",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Watch Act III: Cutting the Supply Lines."
+    },
+    {
+      "id": "act4",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Watch Act IV: The Siege of Ridgemere."
+    },
+    {
+      "id": "siege_begun",
+      "type": "switch",
+      "scope": "story",
+      "note": "Defecting Watch Commander marched on Ridgemere Gates."
+    },
+    {
+      "id": "duel_won",
+      "type": "switch",
+      "scope": "player",
+      "note": "Defeated Commander Vane Ironfang at the Northgate Bridge."
+    },
+    {
+      "id": "resolution_chosen",
+      "type": "switch",
+      "scope": "player",
+      "note": "Chose execution vs. public trial for the Defecting Officer."
+    },
+    {
+      "id": "side_mire",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Mire Ripper regional murder mystery."
+    },
+    {
+      "id": "side_sand",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Sand-Strider Toll regional sidequest."
+    },
+    {
+      "id": "sand_foes",
+      "type": "switch",
+      "scope": "story",
+      "note": "Corrupt Sand-Strider toll guards challenged."
+    },
+    {
+      "id": "side_harvest",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Harvest Rustlers regional sidequest."
+    }
+  ],
+  "quests": [
+    {
+      "id": "watch_act1_perimeter",
+      "title": "Act I: The Bleeding Perimeter",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Disciplined brigands are stealing Watch armor and signal horns. Investigate the raided cart, interrogate Sump fences, and uncover the Ghost of the Garrison.",
+      "objectives": [
+        {
+          "id": "q1_1_mud_iron",
+          "label": "1.1 Mud and Iron: Search The Overturned Lime Cart for disciplined tracks and missing Watch gear.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_lime_cart"
+          }
+        },
+        {
+          "id": "q1_2_sump_pits",
+          "label": "1.2 The Sump Suspect: Search The Sump Cellar Pits to uncover the Syndicate fence ledger.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sump_fighting_pits"
+          },
+          "after": [
+            "q1_1_mud_iron"
+          ]
+        },
+        {
+          "id": "q1_2_fence",
+          "label": "1.2 The Sump Suspect: Confront Verrick Coalwhisker at The Knucklebones about the patrol leaks.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_sump_broker_verrick"
+          },
+          "after": [
+            "q1_2_sump_pits"
+          ]
+        },
+        {
+          "id": "q1_3_garrison",
+          "label": "1.3 The Ghost of the Garrison: Examine The Oiled Flagstone at Hollow Watchtower for the defector's mark.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_watchtower_keystone"
+          },
+          "after": [
+            "q1_2_fence"
+          ]
+        },
+        {
+          "id": "q1_3_report",
+          "label": "1.3 The Ghost of the Garrison: Report the former Watch Captain's ambush to Sergeant Bramwell.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_platoon_sgt_bramwell"
+          },
+          "after": [
+            "q1_3_garrison"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "ridgemere_watch",
+          "points": 8,
+          "reason": "Uncovered the former Watch Captain leading the brigands.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "horn",
+          "quantity": 1,
+          "tag": "watch_signal_horn",
+          "name": "Ridgemere Watch Field Horn",
+          "keep": true
+        }
+      ]
+    },
+    {
+      "id": "watch_act2_treason",
+      "title": "Act II: The Scent of Treason",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Petition the Concord Envoy, lay a canary trap for Watch lieutenants, survive the mountain pass ambush, and smell the true mole's scent at the Quartermaster's desk.",
+      "objectives": [
+        {
+          "id": "q2_1_envoy",
+          "label": "2.1 Red Tape and White Cloaks: Petition Concord Envoy Valen Greymantle in the Palace Antechamber for aid.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_concord_envoy_valen"
+          }
+        },
+        {
+          "id": "q2_2_qm",
+          "label": "2.2 The Mole Hunt: Feed the northern pass canary route to Quartermaster Brand Mudridge.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_brand_mudridge"
+          },
+          "after": [
+            "q2_1_envoy"
+          ]
+        },
+        {
+          "id": "q2_2_clerk",
+          "label": "2.2 The Mole Hunt: Feed the second fake route to Desk Clerk Bettany Ropegate.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_bettany_ropegate"
+          },
+          "after": [
+            "q2_1_envoy"
+          ]
+        },
+        {
+          "id": "q2_2_gate",
+          "label": "2.2 The Mole Hunt: Feed the third fake route to Sergeant Bettany Nailley.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_bettany_nailley"
+          },
+          "after": [
+            "q2_1_envoy"
+          ]
+        },
+        {
+          "id": "q2_3_pass",
+          "label": "2.3 Thunder in the Pass: Ride to The Frostwatch Signal Tower to intercept the leaked route.",
+          "on": "poi discovered",
+          "match": {
+            "target": "poi_north_signal_beacon"
+          },
+          "after": [
+            "q2_2_qm",
+            "q2_2_clerk",
+            "q2_2_gate"
+          ]
+        },
+        {
+          "id": "q2_3_ambush",
+          "label": "2.3 Thunder in the Pass: Break the brigand vanguard ambush at the northern pass.",
+          "on": "foe defeated",
+          "match": {
+            "target": "watch_pass_vanguard"
+          },
+          "after": [
+            "q2_3_pass"
+          ]
+        },
+        {
+          "id": "q2_3_twist",
+          "label": "2.3 The Scent-Log Twist: Use Smell on The Quartermaster's Scent-Logged Desk at Ridgemere Keep.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_watch_quartermaster_desk"
+          },
+          "after": [
+            "q2_3_ambush"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "ridgemere_watch",
+          "points": 10,
+          "reason": "Survived the pass ambush and discovered the mole is still alive.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Unmasked the canary-trap twist inside Ridgemere Keep after witnessing a Warden break a brigand flank."
+        }
+      ]
+    },
+    {
+      "id": "watch_act3_supply_lines",
+      "title": "Act III: Cutting the Supply Lines",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Forge an uneasy truce with the Sump Syndicate, cripple the brigand army's three strongholds across swamp, desert, and forest, and unmask the Keep's mole.",
+      "objectives": [
+        {
+          "id": "q3_1_truce",
+          "label": "3.1 Shadows in the Sump: Meet Syndicate Lieutenant Kestrel Cinderpaw at The Knucklebones for the coded ledger.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_sump_lieutenant_kestrel"
+          }
+        },
+        {
+          "id": "q3_2_swamp",
+          "label": "3.2 Stronghold I (Swamp Ruins): Search The Bog-Iron Smelting Mound to burn the brigands' stolen armory.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_ne_fen_hearth"
+          },
+          "after": [
+            "q3_1_truce"
+          ]
+        },
+        {
+          "id": "q3_2_desert",
+          "label": "3.2 Stronghold II (Desert Canyon): Search The Sand-Strider Toll Post to cut their water-smuggling cache.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_canyon_tollbooth"
+          },
+          "after": [
+            "q3_1_truce"
+          ]
+        },
+        {
+          "id": "q3_2_forest",
+          "label": "3.2 Stronghold III (Forest Camp): Search The Bracken Poacher Camp to free captured Watch recruits.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_rainwood_poacher_camp"
+          },
+          "after": [
+            "q3_1_truce"
+          ]
+        },
+        {
+          "id": "q3_3_unmask",
+          "label": "3.3 The Unmasking: Use Smell at The Bracken Poacher Camp to match the parchment's winter-mint balm.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_rainwood_poacher_camp"
+          },
+          "after": [
+            "q3_2_swamp",
+            "q3_2_desert",
+            "q3_2_forest"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "ridgemere_watch",
+          "points": 10,
+          "reason": "Crippled all three brigand strongholds and unmasked the Watch mole.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "sump_syndicate",
+          "points": 5,
+          "reason": "Honoured the temporary Sump-Watch truce against the brigands.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "watch_act4_siege",
+      "title": "Act IV: The Siege of Ridgemere",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Arrest Watch Surgeon Hale Willowbark, rally the realm's allies, defeat the Defecting Commander at Ridgemere's Gates, and decide his fate.",
+      "objectives": [
+        {
+          "id": "q4_1_arrest",
+          "label": "4.1 The Arrest: Confront Surgeon Hale Willowbark inside Ridgemere Keep to arrest him or secure a false horn signal.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_watch_surgeon_hale"
+          }
+        },
+        {
+          "id": "q4_2_rally_wharf",
+          "label": "4.2 Rally the Realm: Call in Harbourmaster Dagny Rustcot's Wharf guards for the city defense.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_dagny_rustcot"
+          },
+          "after": [
+            "q4_1_arrest"
+          ]
+        },
+        {
+          "id": "q4_2_rally_trackers",
+          "label": "4.2 Rally the Realm: Call in Fenn Mossstride's Wildwood Trackers to flank the siege.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_tracker_warden_fenn"
+          },
+          "after": [
+            "q4_1_arrest"
+          ]
+        },
+        {
+          "id": "q4_3_gates",
+          "label": "4.3 The Battle at the Gates: Take position at The Northgate Bridge & Palisade to face the brigand army.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_ridgemere_main_gates"
+          },
+          "after": [
+            "q4_2_rally_wharf",
+            "q4_2_rally_trackers"
+          ]
+        },
+        {
+          "id": "q4_3_duel",
+          "label": "4.3 The Battle at the Gates: Defeat Commander Vane Ironfang and his siege vanguard on the bridge.",
+          "on": "foe defeated",
+          "match": {
+            "target": "defecting_watch_cmdr"
+          },
+          "after": [
+            "q4_3_gates"
+          ]
+        },
+        {
+          "id": "q4_3_verdict",
+          "label": "4.3 Resolution: Deliver Vane's fate to Envoy Valen (Execute on Field) OR Commander Corra Slagmore (Public Trial).",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_concord_envoy_valen",
+                "rm_corra_slagmore"
+              ]
+            }
+          },
+          "after": [
+            "q4_3_duel"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "ridgemere_watch",
+          "points": 10,
+          "reason": "Broke the Siege of Ridgemere at the Northgate Bridge.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "brigandine_coat",
+          "quantity": 1,
+          "tag": "watch_captain_coat",
+          "name": "Ridgemere Watch Commander Brigandine",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Broke the Defecting Commander's brigand army at the Siege of Ridgemere."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "watch_siege_ridgemere",
+          "value": "won",
+          "days": 180,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "watch_side_mire_ripper",
+      "title": "Outpost Case: The Mire Ripper",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Mutilated bodies in the Sallow Fens are blamed on a feral Maverick. Track the marsh scents to unmask the true killer.",
+      "objectives": [
+        {
+          "id": "mire_scent",
+          "label": "Use Smell along The Drowned Peat Boardwalk to track the nightshade and sour mash scent.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_peat_boardwalk"
+          }
+        },
+        {
+          "id": "mire_confront",
+          "label": "Confront tapster Morg Peatbarrel in Fenshore about his illicit poison-moonshine operation.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_fen_tavern_morg"
+          },
+          "after": [
+            "mire_scent"
+          ]
+        },
+        {
+          "id": "mire_report",
+          "label": "Report the Mire Ripper's true identity to Bailiff Korin Fen.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_bailiff_korin_fen"
+          },
+          "after": [
+            "mire_confront"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "ridgemere_watch",
+          "points": 6,
+          "reason": "Solved the Mire Ripper murders in Fenshore.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Exposed Morg Peatbarrel as the Mire Ripper of Fenshore, clearing an innocent Maverick."
+        }
+      ]
+    },
+    {
+      "id": "watch_side_sand_strider",
+      "title": "Outpost Case: The Sand-Strider Toll",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A desert crime boss has bribed the Ochre Canyon Watch squad to tax caravans. Break the toll ring and report the corrupt sergeant.",
+      "objectives": [
+        {
+          "id": "sand_inspect",
+          "label": "Examine The Sand-Strider Toll Post in Ochre Canyon for double-column bribe ledgers.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_canyon_tollbooth"
+          }
+        },
+        {
+          "id": "sand_clear",
+          "label": "Drive off the Sand-Strider enforcers guarding the crooked tollgate.",
+          "on": "foe defeated",
+          "match": {
+            "target": "sand_strider_boss"
+          },
+          "after": [
+            "sand_inspect"
+          ]
+        },
+        {
+          "id": "sand_report",
+          "label": "Hand the bribe roster to Caravan-Master Darek Ochre to clean out the corrupt post.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_caravan_darek_ochre"
+          },
+          "after": [
+            "sand_clear"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "ridgemere_watch",
+          "points": 6,
+          "reason": "Broke the Sand-Strider bribe ring in Ochre Canyon.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wharf_caravan_guild",
+          "points": 5,
+          "reason": "Restored honest passage along the Ochre Canyon road.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "watch_side_harvest_rustlers",
+      "title": "Outpost Case: The Harvest Rustlers",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Grain and livestock thefts in Sunfields lead to desperate farmers secretly feeding brigands for protection from heavy taxes.",
+      "objectives": [
+        {
+          "id": "harv_mill",
+          "label": "Search The Burnt Windmill Ring in Sunfields to uncover the hidden grain-transfer cache.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sunfields_mill_ruin"
+          }
+        },
+        {
+          "id": "harv_settle",
+          "label": "Report the starving farmers' predicament to Road-Factor Maren Sunfield to broker relief.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_factor_maren_sunfield"
+          },
+          "after": [
+            "harv_mill"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "ridgemere_watch",
+          "points": 5,
+          "reason": "Ended the Sunfields harvest rustling without needless bloodshed.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Resolved the Sunfields Harvest Rustlers crisis by uncovering tax desperation."
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "tw_start_act1",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_corra_slagmore"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act1"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "watch_act1_perimeter",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_3_2",
+            "x": 120,
+            "y": 120,
+            "player": "$actor",
+            "label": "Raided Supply Cart",
+            "minutes": 180
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Commander Corra Slagmore slams a dented Watch helm on the table. \"Another wagon hit north of the walls\u2014luxury cargo untouched, only Watch armor and horns taken. Inspect the overturned cart!\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act1",
+        "is": false
+      }
+    },
+    {
+      "id": "tw_start_act2",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "watch_act1_perimeter"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act2"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "watch_act2_treason",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Act II begun: Someone inside Ridgemere Keep is feeding secret sergeant routes to the Defecting Captain."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Corra Slagmore lowers her voice. \"Only sergeants knew that relief road. First petition Envoy Valen at the Palace, then we set a canary trap for three officers.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act2",
+        "is": false
+      }
+    },
+    {
+      "id": "tw_pass_ambush",
+      "audience": "participant",
+      "on": "poi discovered",
+      "match": {
+        "target": "poi_north_signal_beacon"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "pass_ambush"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "watch_pass_vanguard",
+            "name": "Brigand Pass Vanguard",
+            "cell": "w_ridgemere_8_0",
+            "x": 120,
+            "y": 122,
+            "strength": "tough",
+            "band": 3,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Disciplined brigand wolves wearing stolen Ridgemere Watch steel and holding the frozen pass."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Horns echo off the snow cliffs\u2014the Quartermaster's canary route was leaked! As the ambush closes in, a lone black-and-silver Warden flashes down the ridge, shatters their flank in seconds, and vanishes: \"The Order does not fight mortal wars. Do not ask again.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act2",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "pass_ambush",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tw_start_act3",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "watch_act2_treason"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act3"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "watch_act3_supply_lines",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The Quartermaster was killed with a spare key; the desk smells of rare winter-mint balm. Meet Kestrel Cinderpaw in the Sump."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The Quartermaster's lock was opened with a spare key, and a faint whiff of winter-mint apothecary balm lingers on his blotter. The mole is still active\u2014time for an uneasy truce with the Sump Syndicate.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act3",
+        "is": false
+      }
+    },
+    {
+      "id": "tw_start_act4",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "watch_act3_supply_lines"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act4"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "watch_act4_siege",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The parchment's winter-mint scent matches Watch Chief Surgeon Hale Willowbark\u2014the Defecting Officer's old comrade! Confront him in Ridgemere Keep."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The rare winter-mint and silver-moss balm belongs to only one wolf in the Keep: Chief Surgeon Hale Willowbark. Confront him before the Defecting Officer's army reaches the gates!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act4",
+        "is": false
+      }
+    },
+    {
+      "id": "tw_siege_spawn",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_ridgemere_main_gates"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "siege_begun"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "defecting_watch_cmdr",
+            "name": "Commander Vane Ironfang",
+            "cell": "w_ridgemere_1_0",
+            "x": 120,
+            "y": 122,
+            "strength": "champion",
+            "band": 4,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "The Defecting Watch Captain in scarred officer plate, commanding stolen siege crossbows at the Northgate Bridge."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "world",
+            "text": "WAR HORNS SHAKE RIDGEMERE! Commander Vane Ironfang and his brigand army are storming the Northgate Bridge\u2014all wolves may rally to defend the gates!"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "siege_begun",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tw_duel_won",
+      "audience": "participant",
+      "on": "foe defeated",
+      "match": {
+        "target": "defecting_watch_cmdr"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "duel_won"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Commander Vane Ironfang has fallen! Choose his fate: Envoy Valen (Execute on Field) OR Commander Corra Slagmore (Public Trial)."
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "duel_won",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tw_res_execute",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_concord_envoy_valen"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "resolution_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Iron Hand of the Watch",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "council_of_houses",
+            "points": 8,
+            "reason": "Executed the traitor on the field, winning hardline Concord approval.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "npc.greet",
+            "npc": "rm_concord_envoy_valen",
+            "player": "$actor",
+            "days": 28,
+            "ifRefused": "skip",
+            "text": "Decisive steel on the Northgate Bridge. The Concord notes wolves who finish rebellions cleanly."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "You deliver Vane Ironfang's sword to Envoy Valen after executing the defector on the bridge. The Concord nods coldly, and hardline Watch veterans salute your iron resolve.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "duel_won",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "resolution_chosen",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tw_res_trial",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_corra_slagmore"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "resolution_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Defender of Ridgemere's Gates",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "ridgemere_watch",
+            "points": 10,
+            "reason": "Brought the defector to public trial, exposing Concord neglect.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "npc.greet",
+            "npc": "rm_corra_slagmore",
+            "player": "$actor",
+            "days": 28,
+            "ifRefused": "skip",
+            "text": "You saved our gates and gave the city the truth in open court. Ridgemere stands taller for it."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "You march Vane Ironfang in irons before Commander Slagmore for public trial. His testimony exposes the Concord's pension cuts, igniting fierce civic pride across Ridgemere.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "duel_won",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "resolution_chosen",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tw_side_mire",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_bailiff_korin_fen"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_mire"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "watch_side_mire_ripper",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Bailiff Korin Fen wipes marsh rain from his muzzle. \"Three bodies in the reeds, and folks scream Maverick. Put your nose to the Drowned Peat Boardwalk\u2014something smells off.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_mire",
+        "is": false
+      }
+    },
+    {
+      "id": "tw_side_sand",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_caravan_darek_ochre"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_sand"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "watch_side_sand_strider",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Darek Ochre spits red dust. \"The Sand-Strider boss has the whole canyon Watch squad on his payroll. Inspect that toll post and break his grip!\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_sand",
+        "is": false
+      }
+    },
+    {
+      "id": "tw_side_sand_foe",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_canyon_tollbooth"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "sand_foes"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "sand_strider_boss",
+            "name": "Sand-Strider Toll Enforcers",
+            "cell": "w_ridgemere_10_11",
+            "x": 122,
+            "y": 120,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Bribed desert thugs guarding the crooked Ochre Canyon tollgate."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Armed toll-thugs step out from behind the canyon awning with bared teeth\u2014the Sand-Strider crew is defending its bribe ledger!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "side_sand",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "sand_foes",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tw_side_harvest",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_factor_maren_sunfield"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_harvest"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "watch_side_harvest_rustlers",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Maren Sunfield glances over the golden slope. \"Grain sacks keep vanishing toward the Burnt Windmill Ring, yet no farmer raises alarm. Go search the mill.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_harvest",
+        "is": false
+      }
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Speak with Commander Corra Slagmore at Ridgemere Keep to begin the Ridgemere Watch campaign.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Full Watch Acts I-IV (Public Trial ending) + all 3 regional outpost sidequests",
+      "cohort": [
+        "player-watch1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-watch1",
+          "target": "rm_corra_slagmore",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-watch1",
+          "target": "poi_lime_cart",
+          "cell": "w_ridgemere_3_2"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-watch1",
+          "target": "poi_sump_fighting_pits",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-watch1",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e5",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-watch1",
+          "target": "poi_watchtower_keystone",
+          "cell": "w_ridgemere_2_6"
+        },
+        {
+          "id": "e6",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-watch1",
+          "target": "rm_platoon_sgt_bramwell",
+          "cell": "w_ridgemere_2_6"
+        },
+        {
+          "id": "e7",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-watch1",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e8",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-watch1",
+          "target": "rm_brand_mudridge",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e9",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-watch1",
+          "target": "rm_bettany_ropegate",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e10",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-watch1",
+          "target": "rm_bettany_nailley",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e11",
+          "kind": "poi discovered",
+          "day": 2,
+          "actor": "player-watch1",
+          "target": "poi_north_signal_beacon",
+          "cell": "w_ridgemere_8_0"
+        },
+        {
+          "id": "e12",
+          "kind": "foe defeated",
+          "day": 2,
+          "actor": "player-watch1",
+          "target": "watch_pass_vanguard",
+          "cell": "w_ridgemere_8_0"
+        },
+        {
+          "id": "e13",
+          "kind": "poi smelled",
+          "day": 2,
+          "actor": "player-watch1",
+          "target": "poi_watch_quartermaster_desk",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e14",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-watch1",
+          "target": "rm_sump_lieutenant_kestrel",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e15",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-watch1",
+          "target": "poi_ne_fen_hearth",
+          "cell": "w_ridgemere_5_12"
+        },
+        {
+          "id": "e16",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-watch1",
+          "target": "poi_canyon_tollbooth",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e17",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-watch1",
+          "target": "poi_rainwood_poacher_camp",
+          "cell": "w_ridgemere_3_8"
+        },
+        {
+          "id": "e18",
+          "kind": "poi smelled",
+          "day": 3,
+          "actor": "player-watch1",
+          "target": "poi_rainwood_poacher_camp",
+          "cell": "w_ridgemere_3_8"
+        },
+        {
+          "id": "e19",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-watch1",
+          "target": "rm_watch_surgeon_hale",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e20",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-watch1",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e21",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-watch1",
+          "target": "rm_tracker_warden_fenn",
+          "cell": "wildwood_trackers_lodge"
+        },
+        {
+          "id": "e22",
+          "kind": "poi examined",
+          "day": 4,
+          "actor": "player-watch1",
+          "target": "poi_ridgemere_main_gates",
+          "cell": "w_ridgemere_1_0"
+        },
+        {
+          "id": "e23",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-watch1",
+          "target": "defecting_watch_cmdr",
+          "cell": "w_ridgemere_1_0"
+        },
+        {
+          "id": "e24",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-watch1",
+          "target": "rm_corra_slagmore",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e25",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-watch1",
+          "target": "rm_bailiff_korin_fen",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e26",
+          "kind": "poi smelled",
+          "day": 5,
+          "actor": "player-watch1",
+          "target": "poi_peat_boardwalk",
+          "cell": "w_ridgemere_3_11"
+        },
+        {
+          "id": "e27",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-watch1",
+          "target": "rm_fen_tavern_morg",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e28",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-watch1",
+          "target": "rm_bailiff_korin_fen",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e29",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-watch1",
+          "target": "rm_caravan_darek_ochre",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e30",
+          "kind": "poi examined",
+          "day": 5,
+          "actor": "player-watch1",
+          "target": "poi_canyon_tollbooth",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e31",
+          "kind": "foe defeated",
+          "day": 5,
+          "actor": "player-watch1",
+          "target": "sand_strider_boss",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e32",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-watch1",
+          "target": "rm_caravan_darek_ochre",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e33",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-watch1",
+          "target": "rm_factor_maren_sunfield",
+          "cell": "w_ridgemere_7_12"
+        },
+        {
+          "id": "e34",
+          "kind": "poi searched",
+          "day": 5,
+          "actor": "player-watch1",
+          "target": "poi_sunfields_mill_ruin",
+          "cell": "w_ridgemere_8_14"
+        },
+        {
+          "id": "e35",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-watch1",
+          "target": "rm_factor_maren_sunfield",
+          "cell": "w_ridgemere_7_12"
+        }
+      ],
+      "expectQuests": {
+        "watch_act1_perimeter": {
+          "player-watch1": "done"
+        },
+        "watch_act2_treason": {
+          "player-watch1": "done"
+        },
+        "watch_act3_supply_lines": {
+          "player-watch1": "done"
+        },
+        "watch_act4_siege": {
+          "player-watch1": "done"
+        },
+        "watch_side_mire_ripper": {
+          "player-watch1": "done"
+        },
+        "watch_side_sand_strider": {
+          "player-watch1": "done"
+        },
+        "watch_side_harvest_rustlers": {
+          "player-watch1": "done"
+        }
+      }
+    },
+    {
+      "name": "Watch Act IV alternate ending: Execute on the Field (Concord Envoy)",
+      "cohort": [
+        "player-watch2"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-watch2",
+          "target": "rm_corra_slagmore",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-watch2",
+          "target": "poi_lime_cart",
+          "cell": "w_ridgemere_3_2"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-watch2",
+          "target": "poi_sump_fighting_pits",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-watch2",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e5",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-watch2",
+          "target": "poi_watchtower_keystone",
+          "cell": "w_ridgemere_2_6"
+        },
+        {
+          "id": "e6",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-watch2",
+          "target": "rm_platoon_sgt_bramwell",
+          "cell": "w_ridgemere_2_6"
+        },
+        {
+          "id": "e7",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-watch2",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e8",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-watch2",
+          "target": "rm_brand_mudridge",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e9",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-watch2",
+          "target": "rm_bettany_ropegate",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e10",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-watch2",
+          "target": "rm_bettany_nailley",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e11",
+          "kind": "poi discovered",
+          "day": 2,
+          "actor": "player-watch2",
+          "target": "poi_north_signal_beacon",
+          "cell": "w_ridgemere_8_0"
+        },
+        {
+          "id": "e12",
+          "kind": "foe defeated",
+          "day": 2,
+          "actor": "player-watch2",
+          "target": "watch_pass_vanguard",
+          "cell": "w_ridgemere_8_0"
+        },
+        {
+          "id": "e13",
+          "kind": "poi smelled",
+          "day": 2,
+          "actor": "player-watch2",
+          "target": "poi_watch_quartermaster_desk",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e14",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-watch2",
+          "target": "rm_sump_lieutenant_kestrel",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e15",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-watch2",
+          "target": "poi_ne_fen_hearth",
+          "cell": "w_ridgemere_5_12"
+        },
+        {
+          "id": "e16",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-watch2",
+          "target": "poi_canyon_tollbooth",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e17",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-watch2",
+          "target": "poi_rainwood_poacher_camp",
+          "cell": "w_ridgemere_3_8"
+        },
+        {
+          "id": "e18",
+          "kind": "poi smelled",
+          "day": 3,
+          "actor": "player-watch2",
+          "target": "poi_rainwood_poacher_camp",
+          "cell": "w_ridgemere_3_8"
+        },
+        {
+          "id": "e19",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-watch2",
+          "target": "rm_watch_surgeon_hale",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e20",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-watch2",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e21",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-watch2",
+          "target": "rm_tracker_warden_fenn",
+          "cell": "wildwood_trackers_lodge"
+        },
+        {
+          "id": "e22",
+          "kind": "poi examined",
+          "day": 4,
+          "actor": "player-watch2",
+          "target": "poi_ridgemere_main_gates",
+          "cell": "w_ridgemere_1_0"
+        },
+        {
+          "id": "e23",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-watch2",
+          "target": "defecting_watch_cmdr",
+          "cell": "w_ridgemere_1_0"
+        },
+        {
+          "id": "e24",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-watch2",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        }
+      ],
+      "expectQuests": {
+        "watch_act4_siege": {
+          "player-watch2": "done"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,290 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-fenshore-lanterns",
+  "title": "The Lanterns of Fenshore",
+  "prefix": "fl",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [
+    {
+      "id": "fenshore_marshes",
+      "cell": "w_ridgemere_3_13",
+      "x1": 16,
+      "y1": 80,
+      "x2": 95,
+      "y2": 160
+    }
+  ],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf caught the spilled bog-oil and fen-fox trail on the Drowned Peat Boardwalk."
+    },
+    {
+      "id": "staged",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf staged the silver fen-fox hunt around the Half-Sunk Lantern Skiff."
+    }
+  ],
+  "quests": [
+    {
+      "id": "fenshore_lanterns",
+      "title": "The Lanterns of Fenshore",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A clever fen fox raided a bog-oil lantern crate on the peat boardwalk and left an oily scent trail south toward a half-sunk smugglers' skiff outside Fenshore.",
+      "objectives": [
+        {
+          "id": "hunt_fen_fox",
+          "label": "Track the bog-oil musk south to the Half-Sunk Lantern Skiff and hunt the silver-backed fen fox in the Fenshore marshes.",
+          "on": "hunted",
+          "match": {
+            "target": "fox"
+          },
+          "where": {
+            "cells": [
+              "w_ridgemere_3_13"
+            ]
+          }
+        },
+        {
+          "id": "unearth_strongbox",
+          "label": "Follow the tally-slate's clue east into the southeastern Sallow Fens, click Smell or sit still to find the concealed Bog-Oak Strongbox, and dig it up.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_se_fen_cache"
+          }
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Tracked the oil-thief fox across the Sallow Fens and unearthed the contraband bog-oak strongbox."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Mire Lantern",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "handbell",
+          "quantity": 1,
+          "tag": "mire_lantern_bell",
+          "name": "Fenshore Bog-Oil Wick Bell",
+          "keep": true
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "exp_fenshore_box",
+          "value": "recovered",
+          "days": 90,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_boardwalk_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_peat_boardwalk"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "fenshore_lanterns",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_3_13",
+            "x": 46,
+            "y": 118,
+            "player": "$actor",
+            "label": "Half-Sunk Lantern Skiff",
+            "minutes": 150
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Spilled bog-oil and bright fen-fox musk run straight south along the reeds toward Fenshore."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_skiff_stage",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_fenshore_skiff"
+      },
+      "if": {
+        "test": "switch",
+        "var": "staged",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "staged"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "hunt.stage",
+            "region": "fenshore_marshes",
+            "species": "fox",
+            "count": 1,
+            "minutes": 90
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Fresh fox musk clings to the chewed lantern locker\u2014the thief is still slinking through the Fenshore sedge. Begin a hunt!"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_skiff_search",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_fenshore_skiff"
+      },
+      "actions": [
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_6_14",
+            "x": 148,
+            "y": 112,
+            "player": "$actor",
+            "label": "Bog-Oak Strongbox",
+            "minutes": 150
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The smugglers' tally-slate says their bog-oak strongbox lies buried in the mossy bank to the southeast\u2014click Smell there to find it."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Spilled lantern-oil and clever fox tracks cross the old peat boardwalk north of Fenshore.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Boardwalk scent, Fenshore skiff hunt, and digging the concealed strongbox completes quest",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_peat_boardwalk",
+          "cell": "w_ridgemere_3_11"
+        },
+        {
+          "id": "e2",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_fenshore_skiff",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_fenshore_skiff",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e4",
+          "kind": "hunted",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "fox",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e5",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_se_fen_cache",
+          "cell": "w_ridgemere_6_14"
+        }
+      ],
+      "expectTriggers": [
+        "t_boardwalk_smell",
+        "t_skiff_stage",
+        "t_skiff_search"
+      ],
+      "expectQuests": {
+        "fenshore_lanterns": {
+          "player-ash": "done"
+        }
+      }
+    }
+  ]
+}

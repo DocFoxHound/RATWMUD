@@ -1,0 +1,174 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-pale-stag",
+  "title": "The Pale Stag of Alder Mere",
+  "prefix": "ps",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [
+    {
+      "id": "alder_mere_shore",
+      "cell": "w_ridgemere_5_4",
+      "x1": 96,
+      "y1": 4,
+      "x2": 180,
+      "y2": 64
+    }
+  ],
+  "variables": [
+    {
+      "id": "scent_caught",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf read the heavy stag musk at the Gouged Alder Trunk."
+    }
+  ],
+  "quests": [
+    {
+      "id": "pale_stag",
+      "title": "The Pale Stag of Alder Mere",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Heavy rut-musk and crushed marsh mint cling to a shredded alder trunk—a great pale stag is bedding near Alder Mere.",
+      "objectives": [
+        {
+          "id": "hunt_stag",
+          "label": "Stalk and hunt the pale red stag along the reeds of Alder Mere.",
+          "on": "hunted",
+          "match": {
+            "target": "red_deer"
+          },
+          "where": {
+            "cells": [
+              "w_ridgemere_5_4"
+            ]
+          }
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Tracked the Pale Stag by musk and crushed mint along the reeds of Alder Mere."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Mere Stalker",
+          "known": "realm",
+          "days": 0
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_alder_smelled",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_alder_root"
+      },
+      "if": {
+        "test": "switch",
+        "var": "scent_caught",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "scent_caught"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "pale_stag",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "hunt.stage",
+            "region": "alder_mere_shore",
+            "species": "red_deer",
+            "count": 1,
+            "minutes": 90
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_5_4",
+            "x": 132,
+            "y": 24,
+            "player": "$actor",
+            "label": "Fresh stag musk",
+            "minutes": 90
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The stag's musk is still warm on the sap. Keep downwind along the Alder Mere reeds and begin a hunt before the mist lifts."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "A pale stag leaves heavy musk along the north shore of Alder Mere.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Smelling the alder trunk stages the stag and hunting red_deer completes the quest",
+      "cohort": [
+        "player-birch"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_alder_root",
+          "cell": "w_ridgemere_5_4"
+        },
+        {
+          "id": "e2",
+          "kind": "hunted",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "red_deer",
+          "cell": "w_ridgemere_5_4"
+        }
+      ],
+      "expectTriggers": [
+        "t_alder_smelled"
+      ],
+      "expectQuests": {
+        "pale_stag": {
+          "player-birch": "done"
+        }
+      }
+    }
+  ]
+}

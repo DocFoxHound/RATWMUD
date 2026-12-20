@@ -7,7 +7,7 @@ import {Amber, Blue, Ink, Line, Muted, Panel, Paper, Raised, Sage, Scent, speaki
 import {arr, bool, boundedNum, clamp, isObject, num, obj, objects, str, wholeCount, wrapCoordinate, type Json} from './json.ts';
 import {elevationLabel, windLabel} from './labels.ts';
 import {Size as SheetSize, type Art, type Sheets} from './weatherArt.ts';
-import type {EntityView, GameState} from './state.ts';
+import {entityExpression, type EntityView, type GameState} from './state.ts';
 import {screenRect, screenTile} from './screen.ts';
 import {apart, chanceFrom, coverTile, coneTiles, FamilyColours, giftArea, myTurn, octantGap, pathTo, placeAt, stepToward, strikeFrom, type BattleView,
     type FighterView} from './battle.ts';
@@ -616,108 +616,245 @@ export class GamePainter {
     }
 
     /**
-     * Speech over the wolves (the user, 2026-11-14): while one writes, three dots bobbing in a wave; once a line is
-     * said, what was said, up to a length and then "…", for a few seconds (longer for longer lines), in the speaker's
-     * own chat colour, with their painted face at the bubble's left. Bubbles stack upward rather than cover each other.
+     * Speech over the wolves: while one writes, three dots bobbing in a wave; once a line is said, what was said,
+     * up to a length and then "…", with a larger pop-out portrait medallion on the left synced to their live expression
+     * beats (and a compact expression medallion alone when they send a bare /emotion). Bubbles stack upward cleanly.
      */
     private drawBubbles(ox: number, oy: number, tile: number) {
         const s = this.s, p = this.p, c = p.ctx;
-        type Bubble = {view: EntityView; lines: string[]; alpha: number; typing: boolean};
+        type Bubble = {view: EntityView; lines: string[]; alpha: number; typing: boolean; bareExpr: boolean; expr: ReturnType<typeof entityExpression>};
         const bubbles: Bubble[] = [];
         for (const view of s.entities.values()) {
             if (s.cinematic.suppressedActors.has(view.id)) continue;
+            const expr = entityExpression(view, s.clock);
             const saying = view.said && (view.saidUntil ?? 0) > s.clock;
             if (saying) {
                 const left = (view.saidUntil ?? 0) - s.clock;
-                bubbles.push({view, lines: [], alpha: clamp(left / 0.8, 0, 1) * clamp((s.clock - (view.saidAt ?? 0)) / 0.15, 0, 1), typing: false});
-            } else if (view.typing) bubbles.push({view, lines: [], alpha: 1, typing: true});
+                bubbles.push({view, lines: [], alpha: clamp(left / 0.8, 0, 1) * clamp((s.clock - (view.saidAt ?? 0)) / 0.15, 0, 1), typing: false, bareExpr: false, expr});
+            } else if (view.typing) {
+                bubbles.push({view, lines: [], alpha: 1, typing: true, bareExpr: false, expr});
+            } else if (expr !== 'normal' && view.expressionTimeline && view.expressionStartedAt !== undefined) {
+                const left = view.expressionStartedAt + view.expressionTimeline.duration - s.clock;
+                if (left > 0)
+                    bubbles.push({view, lines: [], alpha: clamp(left / 0.6, 0, 1) * clamp((s.clock - view.expressionStartedAt) / 0.15, 0, 1), typing: false, bareExpr: true, expr});
+            }
         }
         if (!bubbles.length) return;
         // Newest last, so the newest stays nearest its wolf; at most six at once.
-        bubbles.sort((a, b) => (a.typing ? 1e9 : a.view.saidAt ?? 0) - (b.typing ? 1e9 : b.view.saidAt ?? 0));
+        bubbles.sort((a, b) => (a.typing ? 1e9 : a.view.saidAt ?? a.view.expressionStartedAt ?? 0) - (b.typing ? 1e9 : b.view.saidAt ?? b.view.expressionStartedAt ?? 0));
         const shown = bubbles.slice(-6);
-        const face = 26, pad = 6, textSize = 9.5, lineHeight = 14, maxText = 236;
+        const medallion = 46, pad = 8, textSize = 10, lineHeight = 14.5, maxText = 244;
+        const inset = medallion * 0.62;
         c.save();
         c.font = font(textSize);
         const wanted: BubbleBox[] = shown.map(b => {
             const x = ox + b.view.x * tile, y = oy + b.view.y * tile;
-            if (b.typing) return {x: x - (face + pad * 3 + 26) / 2, y: y - 22 - (face + pad), w: face + pad * 3 + 26, h: face + pad};
+            if (b.bareExpr) return {x: x - medallion / 2, y: y - 22 - medallion, w: medallion, h: medallion};
+            if (b.typing) {
+                const bw = inset + pad * 2 + 30;
+                const bh = 32;
+                return {x: x - bw / 2, y: y - 22 - Math.max(bh, medallion), w: bw, h: Math.max(bh, medallion)};
+            }
             b.lines = wrapWords(c, bubbleText(b.view.said ?? ''), maxText);
             const w = Math.max(...b.lines.map(l => c.measureText(l).width));
-            const h = Math.max(face, b.lines.length * lineHeight) + pad;
-            const bw = face + pad * 3 + w;
+            const h = Math.max(medallion, b.lines.length * lineHeight + pad * 2);
+            const bw = inset + pad * 2 + w + 4;
             return {x: x - bw / 2, y: y - 22 - h, w: bw, h};
         });
-        const placed = stackBubbles(wanted);
+        const placed = stackBubbles(wanted, 5);
         shown.forEach((b, i) => {
             const box = placed[i], view = b.view, colour = speakingColor(b.typing ? view.color : view.saidColor ?? view.color);
             const x = ox + view.x * tile;
             c.globalAlpha = b.alpha;
-            // The bubble, with its tail down to the wolf when it sits right over it.
-            c.beginPath();
-            c.roundRect(box.x, box.y, box.w, box.h, 7);
-            if (box.y === wanted[i].y) {
-                c.moveTo(x - 5, box.y + box.h);
-                c.lineTo(x, box.y + box.h + 6);
-                c.lineTo(x + 5, box.y + box.h);
+            if (b.bareExpr) {
+                // Silent /emotion medallion floating over the wolf.
+                const cx = box.x + medallion / 2, cy = box.y + medallion / 2;
+                c.beginPath();
+                c.arc(cx, cy, medallion / 2, 0, Math.PI * 2);
+                c.fillStyle = 'rgba(17,25,27,0.94)';
+                c.fill();
+                c.strokeStyle = css(withAlpha(colour, 0.85));
+                c.lineWidth = 1.6;
+                c.stroke();
+                if (this.portraits)
+                    drawPortrait(c, this.portraits, view.appearance, box.x + 2, box.y + 2, medallion - 4, medallion - 4,
+                        undefined, {view: 'face', expression: b.expr, paper: false, pad: 0.02});
+                return;
             }
-            c.fillStyle = 'rgba(17,25,27,0.92)';
+            // Bubble card starts slightly tucked behind the pop-out portrait medallion on the left.
+            const cardX = box.x + medallion * 0.28;
+            const cardW = box.w - medallion * 0.28;
+            const cardH = b.typing ? 30 : Math.max(36, b.lines.length * lineHeight + pad * 2);
+            const cardY = box.y + (box.h - cardH) / 2;
+            c.beginPath();
+            c.roundRect(cardX, cardY, cardW, cardH, 8);
+            if (box.y === wanted[i].y) {
+                const tx = clamp(x, cardX + 18, cardX + cardW - 10);
+                c.moveTo(tx - 5, cardY + cardH);
+                c.lineTo(tx, cardY + cardH + 6);
+                c.lineTo(tx + 5, cardY + cardH);
+            }
+            c.fillStyle = 'rgba(17,25,27,0.94)';
             c.fill();
-            c.strokeStyle = css(withAlpha(colour, 0.75));
-            c.lineWidth = 1.2;
+            c.strokeStyle = css(withAlpha(colour, 0.78));
+            c.lineWidth = 1.3;
             c.stroke();
             if (box.y !== wanted[i].y) {
                 // Moved up out of another's way: a faint line down to its wolf, so whose it is still shows.
                 c.beginPath();
-                c.moveTo(Math.max(box.x + 8, Math.min(box.x + box.w - 8, x)), box.y + box.h);
+                c.moveTo(Math.max(cardX + 12, Math.min(cardX + cardW - 8, x)), cardY + cardH);
                 c.lineTo(x, oy + view.y * tile - 12);
                 c.strokeStyle = css(withAlpha(colour, 0.4));
                 c.lineWidth = 1;
                 c.stroke();
             }
-            const fx = box.x + pad, fy = box.y + (box.h - face) / 2;
-            if (!this.portraits || !drawPortrait(c, this.portraits, view.appearance, fx, fy, face, face, view.artwork, {view: 'face', paper: false})) {
+            // Pop-out portrait medallion anchored on the bubble's left edge.
+            const mx = box.x - 4, my = box.y + (box.h - medallion) / 2;
+            const r = medallion / 2;
+            c.save();
+            c.beginPath();
+            c.arc(mx + r, my + r, r, 0, Math.PI * 2);
+            c.fillStyle = 'rgba(20, 29, 31, 0.96)';
+            c.fill();
+            c.strokeStyle = css(withAlpha(colour, b.expr !== 'normal' ? 0.95 : 0.75));
+            c.lineWidth = b.expr !== 'normal' ? 1.8 : 1.3;
+            c.stroke();
+            c.clip();
+            if (!this.portraits || !drawPortrait(c, this.portraits, view.appearance, mx + 2, my + 2, medallion - 4, medallion - 4,
+                b.expr === 'normal' ? view.artwork : undefined, {view: 'face', expression: b.expr, paper: false, pad: 0.02})) {
                 c.fillStyle = css(withAlpha(colour, 0.25));
                 c.beginPath();
-                c.arc(fx + face / 2, fy + face / 2, face / 2 - 1, 0, Math.PI * 2);
+                c.arc(mx + r, my + r, r - 2, 0, Math.PI * 2);
                 c.fill();
             }
+            c.restore();
+
             c.fillStyle = css(colour);
+            const textX = mx + medallion + 6;
             if (b.typing) {
                 for (let d = 0; d < 3; ++d) {
                     const lift = s.reducedMotion ? 0 : dotLift(s.clock, d);
                     c.beginPath();
-                    c.arc(fx + face + pad + 5 + d * 8, box.y + box.h / 2 + 1 - lift, 2.4, 0, Math.PI * 2);
+                    c.arc(textX + 5 + d * 8, cardY + cardH / 2 + 1 - lift, 2.4, 0, Math.PI * 2);
                     c.fill();
                 }
             } else {
                 c.font = font(textSize);
                 c.textBaseline = 'middle';
-                const top = box.y + box.h / 2 - ((b.lines.length - 1) * lineHeight) / 2;
-                b.lines.forEach((line, n) => c.fillText(line, fx + face + pad, top + n * lineHeight));
+                const top = cardY + cardH / 2 - ((b.lines.length - 1) * lineHeight) / 2;
+                b.lines.forEach((line, n) => c.fillText(line, textX, top + n * lineHeight));
             }
         });
         c.restore();
     }
 
     private drawScent(sx: number, sy: number) {
-        // Fixed-radius compass hints, not where the scent comes from.
+        // Fixed-radius compass hints: violet for unseen wolves, warm amber-gold for scented landmarks off the road.
         const s = this.s, p = this.p;
         if (s.worldMap || !contains(s.mapRect, sx, sy)) return;
         for (const cue of s.scentCues) {
             const angle = cue.sector * Math.PI / 4;
-            const alpha = (0.26 + cue.strength * 0.13) * 1.2;
+            const alpha = (0.28 + cue.strength * 0.14) * 1.15;
+            const tone = cue.landmark ? Amber : Scent;
+            const baseR = cue.landmark ? 46 : 38;
             for (let ring = 0; ring < 2; ++ring) {
                 const arc: Point[] = [];
                 for (let step = 0; step <= 12; ++step) {
                     const theta = angle - Math.PI / 8 + step * (Math.PI / 4) / 12;
-                    arc.push([sx + Math.cos(theta) * (38 + ring * 5), sy + Math.sin(theta) * (38 + ring * 5)]);
+                    arc.push([sx + Math.cos(theta) * (baseR + ring * 5), sy + Math.sin(theta) * (baseR + ring * 5)]);
                 }
-                p.lines(arc, withAlpha(Scent, alpha * (ring ? 0.45 : 1)), 1.2);
+                p.lines(arc, withAlpha(tone, alpha * (ring ? 0.45 : 1)), cue.landmark ? 1.5 : 1.2);
             }
-            const x = sx + Math.cos(angle) * 40, y = sy + Math.sin(angle) * 40;
-            p.box(x - 9, y - 6, 18, 12, withAlpha(Ink, 0.8));
-            p.text(x - 8, y - 8, '~~', 11, withAlpha(Scent, alpha), true);
+            const x = sx + Math.cos(angle) * (baseR + 2), y = sy + Math.sin(angle) * (baseR + 2);
+            p.box(x - 9, y - 6, 18, 12, withAlpha(Ink, 0.82));
+            p.text(x - 8, y - 8, cue.landmark ? '~◈' : '~~', 10.5, withAlpha(tone, alpha), true);
+        }
+    }
+
+    /** Unified scent-interest point symbol (`~◈` inside soft concentric amber scent ripples) shared by BOTH
+     *  unseen sneaking wolves detected by nose AND uninspected / concealed POIs revealed via `/smell` or stillness. */
+    private drawScentInterestGlyph(x: number, y: number, tile: number, strength: number, pulse: number, fuzzy: boolean) {
+        const c = this.p.ctx;
+        const r = clamp(tile * (fuzzy ? 0.56 : 0.46), 10, 17);
+        const outer = r + (fuzzy ? 6 : 3.5) * pulse;
+        c.save();
+        // Soft outer scent ripple
+        c.beginPath();
+        c.arc(x, y, outer, 0, Math.PI * 2);
+        c.strokeStyle = css(withAlpha(Amber, (0.22 + 0.08 * strength) * (1.18 - 0.35 * pulse)));
+        c.lineWidth = fuzzy ? 1.25 : 1.1;
+        c.setLineDash(fuzzy ? [3, 4] : [2, 3]);
+        c.stroke();
+        c.setLineDash([]);
+        // Warm dark core disc
+        c.beginPath();
+        c.arc(x, y, r * 0.86, 0, Math.PI * 2);
+        c.fillStyle = 'rgba(20, 26, 26, 0.82)';
+        c.fill();
+        c.strokeStyle = css(withAlpha(Amber, (0.58 + 0.1 * strength) * pulse));
+        c.lineWidth = 1.4;
+        c.stroke();
+        // Unified `~◈` scent-interest mark
+        c.font = font(clamp(Math.round(tile * 0.44), 10, 13), true);
+        c.fillStyle = css(withAlpha(Amber, 0.94));
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('~◈', x, y + 0.5);
+        c.restore();
+    }
+
+    /** Visible inspectable world landmarks / POIs + unified scent-interest markers (sneaking wolves & scent-revealed POIs)
+     *  + expanding amber nose-sweep wave when the wolf actively runs `/smell`. */
+    private drawLandmarks(ox: number, oy: number, tile: number) {
+        const s = this.s, p = this.p, c = p.ctx;
+        if (s.battle) return;
+        const pulse = s.reducedMotion ? 1 : 0.78 + 0.22 * Math.sin(s.clock * 2.4);
+        // Active /smell expanding nose-sweep wave centered on the wolf.
+        const sweepAge = s.clock - s.scentSweepAt;
+        if (!s.reducedMotion && sweepAge >= 0 && sweepAge < 1.35) {
+            const me = s.entities.get(s.selfId);
+            if (me) {
+                const mx = ox + me.x * tile, my = oy + me.y * tile;
+                const t = sweepAge / 1.35;
+                const radius = tile * (1.2 + t * 14.0);
+                c.save();
+                c.beginPath();
+                c.arc(mx, my, radius, 0, Math.PI * 2);
+                c.strokeStyle = css(withAlpha(Amber, (1 - t) * 0.55));
+                c.lineWidth = 2.0 - t * 1.1;
+                c.stroke();
+                c.restore();
+            }
+        }
+        // 1. Rough scent-interest points for unseen/sneaking wolves (same ~◈ visual symbol as uninspected POIs!).
+        for (const pt of s.scentInterest) {
+            const x = ox + pt.x * tile, y = oy + pt.y * tile;
+            this.drawScentInterestGlyph(x, y, tile, pt.strength, pulse, true);
+        }
+        // 2. World landmarks / POIs: scent-only POIs share the unified ~◈ scent-interest symbol; discovered/close ones show their medallion.
+        for (const lm of s.landmarks) {
+            const x = ox + lm.x * tile, y = oy + lm.y * tile;
+            const r = clamp(tile * 0.48, 10, 15);
+            if (lm.scentOnly && !lm.discovered) {
+                this.drawScentInterestGlyph(x, y, tile, 2, pulse, false);
+            } else {
+                const ringColor = lm.kind === 'trace' ? rgb(0xc8dcff) : lm.discovered ? Amber : Sage;
+                c.save();
+                c.beginPath();
+                c.arc(x, y, r, 0, Math.PI * 2);
+                c.fillStyle = 'rgba(17, 25, 27, 0.88)';
+                c.fill();
+                c.strokeStyle = css(withAlpha(ringColor, (lm.discovered ? 0.85 : 0.72) * pulse));
+                c.lineWidth = lm.discovered ? 1.6 : 1.4;
+                c.stroke();
+                c.font = font(clamp(Math.round(tile * 0.56), 11, 15), true);
+                c.fillStyle = css(withAlpha(ringColor, 0.96));
+                c.textAlign = 'center';
+                c.textBaseline = 'middle';
+                c.fillText(lm.glyph || '◈', x, y + 0.5);
+                c.restore();
+            }
+            s.hits.push({rect: rect(x - r - 3, y - r - 3, x + r + 3, y + r + 3), action: 'target', target: lm.id});
         }
     }
 
@@ -1630,6 +1767,7 @@ export class GamePainter {
                 }
             }
         }
+        if (!s.battle) this.drawLandmarks(ox, oy, tile);
         if (!s.battle) this.drawBubbles(ox, oy, tile);
         // Where one's tie was when it was made (doc 52), for a while: a faint ring, never where they've gone since.
         const tieMark = obj(obj(obj(s.snapshot, 'self'), 'tie'), 'marker');

@@ -1,0 +1,209 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-rainwood-poachers",
+  "title": "The Sea-Cave Smugglers",
+  "prefix": "rp",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf uncovered the poachers' tally-stick in the Rainwood."
+    },
+    {
+      "id": "ambush_sprung",
+      "type": "switch",
+      "scope": "story",
+      "note": "Brine-Paw's smugglers appeared at the Sea-Cave Cove."
+    }
+  ],
+  "quests": [
+    {
+      "id": "rainwood_poachers",
+      "title": "The Sea-Cave Smugglers",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A screened poacher camp in the Rainwood is running salted stag hides down to a smuggling cove on the Western Sea.",
+      "objectives": [
+        {
+          "id": "find_cove",
+          "label": "Follow the salted-hide scent west to the Smugglers' Sea-Cave and search the hidden bales.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sea_cave_cove"
+          }
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Tracked Rainwood poachers to their Western Sea smuggling cove and exposed their hide bales."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Wildwood Warden",
+          "known": "realm",
+          "days": 0
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_camp_search",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_rainwood_poacher_camp"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "rainwood_poachers",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_0_7",
+            "x": 188,
+            "y": 16,
+            "player": "$actor",
+            "label": "Smugglers' Sea-Cave",
+            "minutes": 120
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The salted hides are bound for a Western Sea smuggling cove—stay sharp, the crew may still be guarding the beach."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_cove_ambush",
+      "audience": "participant",
+      "on": "poi discovered",
+      "match": {
+        "target": "poi_sea_cave_cove"
+      },
+      "if": {
+        "test": "switch",
+        "var": "ambush_sprung",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "ambush_sprung"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "brine_paw",
+            "name": "Brine-Paw the Smuggler",
+            "cell": "w_ridgemere_0_7",
+            "x": 186,
+            "y": 18,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 60,
+            "description": "A salt-stained outlaw wolf gripping a curved boat-hook behind the driftwood bales."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "A low snarl rises from behind the driftwood stack—Brine-Paw and two smugglers are guarding the hidden bales!"
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Low alder smoke and snare-wax betray a poacher ring operating between the Rainwood and the Western Sea.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Searching poacher camp, triggering sea-cave smugglers, and searching bales completes quest",
+      "cohort": [
+        "player-birch"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_rainwood_poacher_camp",
+          "cell": "w_ridgemere_3_8"
+        },
+        {
+          "id": "e2",
+          "kind": "poi discovered",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        }
+      ],
+      "expectTriggers": [
+        "t_camp_search",
+        "t_cove_ambush"
+      ],
+      "expectQuests": {
+        "rainwood_poachers": {
+          "player-birch": "done"
+        }
+      }
+    }
+  ]
+}

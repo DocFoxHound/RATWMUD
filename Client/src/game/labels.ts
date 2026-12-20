@@ -42,12 +42,23 @@ export interface ScentCue {
     sector: number;
     strength: number;
     windborne: boolean;
+    landmark?: boolean;
 }
 
 export function scentLabel(cues: readonly ScentCue[]): string {
     if (!cues.length) return 'SCENT · no unseen scent detected';
-    const directions = cues.slice(0, 2).map(c => compassName(c.sector)).join(' / ') + (cues.length > 2 ? ' …' : '');
-    return `SCENT · unseen wolf roughly ${directions}${cues.some(c => c.windborne) ? ' · upwind' : ''}`;
+    const wolf = cues.filter(c => !c.landmark);
+    const lms = cues.filter(c => c.landmark);
+    const parts: string[] = [];
+    if (wolf.length) {
+        const dirs = wolf.slice(0, 2).map(c => compassName(c.sector)).join(' / ') + (wolf.length > 2 ? ' …' : '');
+        parts.push(`unseen wolf roughly ${dirs}${wolf.some(c => c.windborne) ? ' · upwind' : ''}`);
+    }
+    if (lms.length) {
+        const dirs = lms.slice(0, 2).map(c => compassName(c.sector)).join(' / ');
+        parts.push(`landmark scent roughly ${dirs}`);
+    }
+    return `SCENT · ${parts.join(' · ')}`;
 }
 
 export function windLabel(outdoors: boolean, strength: number, direction: number, variable: boolean): string {

@@ -1,0 +1,144 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "tut-maverick-origins",
+  "title": "Opening Shadows of the Unbound Maverick",
+  "prefix": "tmo",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Three distinct opening tutorial questlines for unsworn Quickened Mavericks—teaching both how to wield Quickened abilities and how to avoid NPC witnesses and Warden detection.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {"id": "st_alley", "type": "switch", "scope": "player", "note": "Started Sump Back-Alley Spark Maverick tutorial."},
+    {"id": "st_hermit", "type": "switch", "scope": "player", "note": "Started Highmere Hermit's Awakening Maverick tutorial."},
+    {"id": "st_exile", "type": "switch", "scope": "player", "note": "Started Red-Waste Fugitive Maverick tutorial."}
+  ],
+  "quests": [
+    {
+      "id": "q_maverick_alley_spark",
+      "title": "Spark Out of Sight",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "As an unsworn Maverick, any NPC who sees your Quickening sends rumors to the Whitefang Warden Outpost. Learn to sweep for bystanders by clicking Smell, test your power in seclusion by the Sea-Cave, and watch for Maverick Alerts below your map.",
+      "objectives": [
+        {"id": "o_ma_smell", "label": "Click Smell at the Smugglers' Sea-Cave to confirm no resident NPCs are watching nearby.", "on": "poi smelled", "match": {"target": "poi_sea_cave_cove"}},
+        {"id": "o_ma_gift", "label": "Channel your Quickened Gift once OUT OF SIGHT of NPCs—watch below your map to confirm no Maverick Alert appears.", "on": "gift used", "after": ["o_ma_smell"]},
+        {"id": "o_ma_exam", "label": "Examine the Smugglers' Sea-Cave to learn coastal hiding spots and crouching or hood concealment.", "on": "poi examined", "match": {"target": "poi_sea_cave_cove"}, "after": ["o_ma_gift"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "candle_wax", "quantity": 1, "tag": "cove_wax", "name": "Sea-Cave Smudge Wax", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Learned to channel Quickened power unseen along Ridgemere's coves and stay off the Warden Outpost dispatch board."}
+      ]
+    },
+    {
+      "id": "q_maverick_hermit_awakening",
+      "title": "Quiet Beneath the Whitefangs",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "You awakened your Quickening dangerously close to the Whitefang Warden Outpost. Click Smell to read approaching scents on the ridge, practice your Quickened Gift alone, and guard your true name from strangers.",
+      "objectives": [
+        {"id": "o_mh_smell", "label": "Click Smell beside the Highmere Hermitage to check the mountain wind for nearby wolves or Wardens.", "on": "poi smelled", "match": {"target": "poi_highmere_hermitage"}},
+        {"id": "o_mh_gift", "label": "Test your Quickened Gift in solitude here where no resident can report your coat.", "on": "gift used", "after": ["o_mh_smell"]},
+        {"id": "o_mh_exam", "label": "Examine the Highmere Hermitage to study escape ridges and stay crouched or hooded near towns.", "on": "poi examined", "match": {"target": "poi_highmere_hermitage"}, "after": ["o_mh_gift"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "beeswax", "quantity": 1, "tag": "hermit_resin", "name": "Highmere Pine-Scent Resin", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Honed their Quickened Gift in mountain solitude right beneath the Whitefang Warden Outpost without leaving a witness."}
+      ]
+    },
+    {
+      "id": "q_maverick_waste_exile",
+      "title": "Unseen Across the Red Waste",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Far off the Concord's grid at the Shaded Willow Oasis, practice your Quickened Gift safely, read desert trails by clicking Smell, and learn how to evade Warden hunts (and decline custody via the on-screen prompt if cornered).",
+      "objectives": [
+        {"id": "o_mw_smell", "label": "Click Smell at the Shaded Willow Oasis to sweep the dunes for travelers or pursuers.", "on": "poi smelled", "match": {"target": "poi_red_north_oasis"}},
+        {"id": "o_mw_gift", "label": "Channel your Quickened Gift freely in the open desert where no NPC witnesses can report you.", "on": "gift used", "after": ["o_mw_smell"]},
+        {"id": "o_mw_exam", "label": "Examine the Shaded Willow Oasis before choosing when and how to approach settlements discreetly.", "on": "poi examined", "match": {"target": "poi_red_north_oasis"}, "after": ["o_mw_gift"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "key", "quantity": 1, "tag": "exile_charm", "name": "Red-Waste Nomad Latch", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Mastered off-grid Quickened power in the Red Waste and learned to keep their trail cold from the Warden Order."}
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_tmo_alley",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "maverick_alley_spark"},
+      "if": {"test": "switch", "var": "st_alley", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_alley"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_maverick_alley_spark", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Remember the Maverick's first rule: NPC witnesses spawn Warden dossiers! Sweep the Sea-Cave by clicking Smell first, test your Quickened Gift unseen, and watch for Maverick Alerts below your map."}}
+      ]
+    },
+    {
+      "id": "t_tmo_hermit",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "maverick_hermit_awakening"},
+      "if": {"test": "switch", "var": "st_hermit", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_hermit"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_maverick_hermit_awakening", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "The Whitefang Warden Outpost sits just north-east of Highmere! Click Smell to check the wind, channel your Quickened Gift out of NPC sight, and keep your real name guarded."}}
+      ]
+    },
+    {
+      "id": "t_tmo_exile",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "maverick_waste_exile"},
+      "if": {"test": "switch", "var": "st_exile", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_exile"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_maverick_waste_exile", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Far off the Order's grid at the Shaded Willow Oasis! Sweep the dunes by clicking Smell, practice your Quickened Gift unseen, and remember crouching or wearing a hood prevents casual NPC trail spottings."}}
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "All three Maverick opening tutorial origins trigger and complete cleanly",
+      "cohort": ["m1", "m2", "m3"],
+      "expect": ["open"],
+      "events": [
+        {"id": "e1", "kind": "welcome", "day": 1, "actor": "m1", "target": "maverick_alley_spark", "cell": "w_ridgemere_0_7"},
+        {"id": "e2", "kind": "poi smelled", "day": 1, "actor": "m1", "target": "poi_sea_cave_cove", "cell": "w_ridgemere_0_7"},
+        {"id": "e3", "kind": "gift used", "day": 1, "actor": "m1", "target": "flamethrower", "cell": "w_ridgemere_0_7"},
+        {"id": "e4", "kind": "poi examined", "day": 1, "actor": "m1", "target": "poi_sea_cave_cove", "cell": "w_ridgemere_0_7"},
+
+        {"id": "e5", "kind": "welcome", "day": 1, "actor": "m2", "target": "maverick_hermit_awakening", "cell": "w_ridgemere_6_1"},
+        {"id": "e6", "kind": "poi smelled", "day": 1, "actor": "m2", "target": "poi_highmere_hermitage", "cell": "w_ridgemere_6_1"},
+        {"id": "e7", "kind": "gift used", "day": 1, "actor": "m2", "target": "stone_wall", "cell": "w_ridgemere_6_1"},
+        {"id": "e8", "kind": "poi examined", "day": 1, "actor": "m2", "target": "poi_highmere_hermitage", "cell": "w_ridgemere_6_1"},
+
+        {"id": "e9", "kind": "welcome", "day": 1, "actor": "m3", "target": "maverick_waste_exile", "cell": "w_ridgemere_13_7"},
+        {"id": "e10", "kind": "poi smelled", "day": 1, "actor": "m3", "target": "poi_red_north_oasis", "cell": "w_ridgemere_13_7"},
+        {"id": "e11", "kind": "gift used", "day": 1, "actor": "m3", "target": "blink_strike", "cell": "w_ridgemere_13_7"},
+        {"id": "e12", "kind": "poi examined", "day": 1, "actor": "m3", "target": "poi_red_north_oasis", "cell": "w_ridgemere_13_7"}
+      ],
+      "expectTriggers": ["t_tmo_alley", "t_tmo_hermit", "t_tmo_exile"],
+      "expectQuests": {
+        "q_maverick_alley_spark": {"m1": "done"},
+        "q_maverick_hermit_awakening": {"m2": "done"},
+        "q_maverick_waste_exile": {"m3": "done"}
+      }
+    }
+  ]
+}

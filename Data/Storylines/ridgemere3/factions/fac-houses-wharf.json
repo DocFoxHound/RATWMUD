@@ -1,0 +1,464 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "fac-houses-wharf",
+  "title": "Ledgers of the Four Houses",
+  "prefix": "fhw",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "chartered",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf took a commercial audit commission from Ridgemere's Wharf and Great Houses."
+    },
+    {
+      "id": "patron_chosen",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf delivered the final trade dossier to either House Grayrock or House Fell."
+    },
+    {
+      "id": "assets_found",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf recovered trade evidence on the Saltpan or Sunfields."
+    }
+  ],
+  "quests": [
+    {
+      "id": "houses_wharf_compact",
+      "title": "Ledgers of the Four Houses",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Harbourmaster Dagny Rustcot and the Ridgemere Administration—alongside Greatly's stoneworks, Fell's iron forges, Grayrock's vineyards and farms, and Timberland's Wharf and shipyards—need a sharp factor to audit lost inland ledgers.",
+      "objectives": [
+        {
+          "id": "check_records_charter",
+          "label": "Cross-check the city's bonded manifests with Soren Kelpcot at the Records Office.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_soren_kelpcot"
+          }
+        },
+        {
+          "id": "audit_inland_wreck",
+          "label": "Trace the missing inland consignment by searching either the Unmarked Lime-Cart or the Bleached Caravan Ribs in the Ochre Hills.",
+          "on": "poi searched",
+          "match": {
+            "target": {
+              "in": [
+                "poi_lime_cart",
+                "poi_ochre_caravan_ribs"
+              ]
+            }
+          },
+          "after": [
+            "check_records_charter"
+          ]
+        },
+        {
+          "id": "recover_trade_assets",
+          "label": "Recover trade evidence by searching the Salt-Crusted Strongbox on the Saltpan or the Abandoned Hillside Apiary in Sunfields.",
+          "on": "poi searched",
+          "match": {
+            "target": {
+              "in": [
+                "poi_saltpan_strongbox",
+                "poi_sunfields_apiary"
+              ]
+            }
+          },
+          "after": [
+            "audit_inland_wreck"
+          ]
+        },
+        {
+          "id": "deliver_to_great_house",
+          "label": "Close your audit by delivering the charter dossier to Tobias Grayrock (Grayrock Hall) OR Corwin Fell (Fellhall) to choose your Great House patron.",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_tobias_grayrock_",
+                "rm_corwin_fell_"
+              ]
+            }
+          },
+          "after": [
+            "recover_trade_assets"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "council_of_houses",
+          "points": 10,
+          "reason": "Audited lost inland manifests for the Ridgemere Administration.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "wharf_caravan_guild",
+          "points": 10,
+          "reason": "Audited Wharf and inland ledgers for the Wharf & Caravan Guild.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "sealing_wax",
+          "quantity": 1,
+          "tag": "house_factor_seal",
+          "name": "Gilded Charter Seal of the Four Houses",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Earned a Factor's Charter from Ridgemere's Four Great Houses by auditing lost Wharf and inland ledgers."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Factor of the Four Houses",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "town",
+          "town": "ridgemere",
+          "key": "houses_charter_factor",
+          "value": "sworn",
+          "days": 120,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_harbourmaster_start",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_dagny_rustcot"
+      },
+      "if": {
+        "test": "switch",
+        "var": "chartered",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "chartered"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "houses_wharf_compact",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Dagny Rustcot shuts a salt-warped ledger. 'Greatly stone, Fell iron, Grayrock vineyards, Timberland ships\u2014half our inland tallies are missing. Check the charters with Soren Kelpcot, trace the road losses, and report to House Grayrock or House Fell.'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_assets_recovered",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": {
+          "in": [
+            "poi_saltpan_strongbox",
+            "poi_sunfields_apiary"
+          ]
+        }
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "chartered",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "assets_found",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "assets_found"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Trade evidence recovered\u2014deliver the dossier to Tobias Grayrock (Grayrock Hall) or Corwin Fell (Fellhall) to choose your Great House patron."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_patron_grayrock",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_tobias_grayrock_"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "patron_chosen",
+            "is": false
+          },
+          {
+            "test": "switch",
+            "var": "assets_found",
+            "is": true
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "patron_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "house_grayrock",
+            "points": 10,
+            "reason": "Delivered the Four Houses trade dossier to Tobias Grayrock.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "npc.greet",
+            "npc": "rm_tobias_grayrock_",
+            "player": "$actor",
+            "days": 28,
+            "ifRefused": "skip",
+            "text": "Ah, our sharpest Factor! House Grayrock remembers who kept our vintage and farm tallies straight\u2014a glass of our finest autumn mead waits whenever you pass."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_patron_fell",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_corwin_fell_"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "patron_chosen",
+            "is": false
+          },
+          {
+            "test": "switch",
+            "var": "assets_found",
+            "is": true
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "patron_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "house_fell",
+            "points": 10,
+            "reason": "Delivered the Four Houses trade dossier to House Fell's ironmasters.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "npc.greet",
+            "npc": "rm_corwin_fell_",
+            "player": "$actor",
+            "days": 28,
+            "ifRefused": "skip",
+            "text": "Welcome back to Fellhall, Factor\u2014House Fell's forges remember who kept our ore and iron tallies straight."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "At the Wharf Office, Harbourmaster Dagny Rustcot seeks a sharp factor to audit lost consignments for Ridgemere's Four Great Houses.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Completing the Four Houses audit and choosing House Grayrock awards Factor Charter and Grayrock",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "rm_soren_kelpcot",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_lime_cart",
+          "cell": "w_ridgemere_2_4"
+        },
+        {
+          "id": "e4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_sunfields_apiary",
+          "cell": "w_ridgemere_7_14"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "rm_tobias_grayrock_",
+          "cell": "rm_the_greatly_bonded_warehouse"
+        }
+      ],
+      "expectTriggers": [
+        "t_harbourmaster_start",
+        "t_assets_recovered",
+        "t_patron_grayrock"
+      ],
+      "expectQuests": {
+        "houses_wharf_compact": {
+          "player-ash": "done"
+        }
+      }
+    },
+    {
+      "name": "Choosing House Fell at the close of the audit awards House Fell standing",
+      "cohort": [
+        "player-birch"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "rm_soren_kelpcot",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_ochre_caravan_ribs",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "e4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_saltpan_strongbox",
+          "cell": "w_ridgemere_13_13"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "rm_corwin_fell_",
+          "cell": "rm_fellhall"
+        }
+      ],
+      "expectTriggers": [
+        "t_harbourmaster_start",
+        "t_assets_recovered",
+        "t_patron_fell"
+      ],
+      "expectQuests": {
+        "houses_wharf_compact": {
+          "player-birch": "done"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,1245 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "camp-sump-syndicate",
+  "title": "Sump Syndicate Campaign: The Velvet Noose",
+  "prefix": "css",
+  "audience": {
+    "kind": "everyone",
+    "days": 60
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "act1",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Syndicate Act I: Dirt Under the Claws."
+    },
+    {
+      "id": "act2",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Syndicate Act II: Expanding the Territory."
+    },
+    {
+      "id": "turf_foes",
+      "type": "switch",
+      "scope": "story",
+      "note": "Independent regional smugglers confronted during hostile takeover."
+    },
+    {
+      "id": "act3",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Syndicate Act III: Dirty Work for Clean Paws."
+    },
+    {
+      "id": "act4",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Syndicate Act IV: The Velvet Noose."
+    },
+    {
+      "id": "knives_sprung",
+      "type": "switch",
+      "scope": "story",
+      "note": "Royal Paw's Night of Knives enforcers struck The Sump."
+    },
+    {
+      "id": "side_fence",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started The Fence's Wishlist sidequest."
+    },
+    {
+      "id": "side_debt",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Debt Collection sidequest."
+    },
+    {
+      "id": "side_pits",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started The Sump Fighting Pits sidequest."
+    },
+    {
+      "id": "pit_brawler_sprung",
+      "type": "switch",
+      "scope": "story",
+      "note": "Pit brawler stepped into the Sump ring."
+    }
+  ],
+  "quests": [
+    {
+      "id": "sump_act1_dirt",
+      "title": "Act I: Dirt Under the Claws",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Run street tax collections, buy a Watch patrol sergeant's badge, and settle a spice-merchant rivalry to prove your Syndicate instincts.",
+      "objectives": [
+        {
+          "id": "s1_1_ring",
+          "label": "1.1 Street Tax: Search The Heights Bell-Step to lift the snooty merchant's signet ring.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_heights_bell_step"
+          }
+        },
+        {
+          "id": "s1_1_collect",
+          "label": "1.1 Street Tax: Collect protection coin (or quietly cut a loyal deal) with Commons merchant Orla Rainworth.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_orla_rainworth"
+          },
+          "after": [
+            "s1_1_ring"
+          ]
+        },
+        {
+          "id": "s1_2_badge",
+          "label": "1.2 Buying the Badge: Compromise Watch Sergeant Dagny Ropeley at Ridgemere Keep to secure patrol intel.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_dagny_ropeley"
+          },
+          "after": [
+            "s1_1_collect"
+          ]
+        },
+        {
+          "id": "s1_3_market",
+          "label": "1.3 Market Adjustment: Examine The Wharf & Caravan Dispatch Ledger to rough up or double-flip the spice rival.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_hq_wharf_guild"
+          },
+          "after": [
+            "s1_2_badge"
+          ]
+        },
+        {
+          "id": "s1_3_boss",
+          "label": "1.3 Market Adjustment: Deliver your cut to Verrick Coalwhisker at The Knucklebones.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_sump_broker_verrick"
+          },
+          "after": [
+            "s1_3_market"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "sump_syndicate",
+          "points": 8,
+          "reason": "Proved your street-smarts and bought eyes inside the Watch.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "key",
+          "quantity": 1,
+          "tag": "sump_skeleton_key",
+          "name": "Knucklebones Master Skeleton Key",
+          "keep": true
+        }
+      ]
+    },
+    {
+      "id": "sump_act2_territory",
+      "title": "Act II: Expanding the Territory",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Lead a Syndicate crew to take over an outlying town (Sunfields, Ochre Canyon, or Fenshore), crush independent smugglers, and face the Royal Paw's leash.",
+      "objectives": [
+        {
+          "id": "s2_1_turf",
+          "label": "2.1 Picking the Turf: Scout your expansion town \u2014 Sunfields Apiary (Trade), Ochre Rock-Shelter (Mining), OR Fenshore Skiff (Swamp).",
+          "on": "poi searched",
+          "match": {
+            "target": {
+              "in": [
+                "poi_sunfields_apiary",
+                "poi_ochre_canyon_camp",
+                "poi_fenshore_skiff"
+              ]
+            }
+          }
+        },
+        {
+          "id": "s2_2_takeover",
+          "label": "2.2 Hostile Takeover: Drive out the independent local smuggler crew contesting your new turf.",
+          "on": "foe defeated",
+          "match": {
+            "target": "rival_turf_crew"
+          },
+          "after": [
+            "s2_1_turf"
+          ]
+        },
+        {
+          "id": "s2_2_bribe",
+          "label": "2.2 Hostile Takeover: Grease the palms of the local contact (Maren Sunfield, Darek Ochre, OR Bailiff Korin Fen).",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_factor_maren_sunfield",
+                "rm_caravan_darek_ochre",
+                "rm_bailiff_korin_fen"
+              ]
+            }
+          },
+          "after": [
+            "s2_2_takeover"
+          ]
+        },
+        {
+          "id": "s2_3_leash",
+          "label": "2.3 The Royal Paw's Leash: Answer Royal Paw Cedric Rook's summons in the Administrative Wing.",
+          "on": "conversation",
+          "match": {
+            "target": "rmx_cedric_rook"
+          },
+          "after": [
+            "s2_2_bribe"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "sump_syndicate",
+          "points": 10,
+          "reason": "Established a permanent Syndicate chapter outside Ridgemere.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Expanded the Sump Syndicate into the countryside and faced the Royal Paw's leash."
+        }
+      ]
+    },
+    {
+      "id": "sump_act3_dirty_work",
+      "title": "Act III: Dirty Work for Clean Paws",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Survive the Royal Paw's darkest orders\u2014including trafficking a Quickened pup\u2014then flip the board with a three-stage blackmail heist against him.",
+      "objectives": [
+        {
+          "id": "s3_1_watch",
+          "label": "3.1 The Gaps in the Wall: Pressure Sergeant Bramwell into leaving deliberate gaps in night patrols.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_platoon_sgt_bramwell"
+          }
+        },
+        {
+          "id": "s3_1_guild",
+          "label": "3.1 The Gaps in the Wall: Intimidate Harbourmaster Dagny Rustcot into hiking rival House tariffs.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_dagny_rustcot"
+          },
+          "after": [
+            "s3_1_watch"
+          ]
+        },
+        {
+          "id": "s3_2_cargo",
+          "label": "3.2 The Unspeakable Cargo: Search The Ditch-Buried Bell Clapper to skim a copy of the Royal Paw's signed Quickened-pup orders.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sunfields_clapper_cache"
+          },
+          "after": [
+            "s3_1_guild"
+          ]
+        },
+        {
+          "id": "s3_3_records",
+          "label": "3.3 Flipping the Board I: Search The Concord Stone-Rubbing Table at Records Office for the Paw's corrupt priest letters.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_hq_old_stones"
+          },
+          "after": [
+            "s3_2_cargo"
+          ]
+        },
+        {
+          "id": "s3_3_courier",
+          "label": "3.3 Flipping the Board II: Intercept the Paw's personal courier along The Drowned Peat Boardwalk.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_peat_boardwalk"
+          },
+          "after": [
+            "s3_2_cargo"
+          ]
+        },
+        {
+          "id": "s3_3_vault",
+          "label": "3.3 Flipping the Board III: Break into The Palace Undercroft Grate to copy the Paw's secret embezzlement ledgers.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_palace_undercroft_grate"
+          },
+          "after": [
+            "s3_2_cargo"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "sump_syndicate",
+          "points": 10,
+          "reason": "Assembled an airtight treason and blackmail dossier on the Royal Paw.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "sump_act4_velvet_noose",
+      "title": "Act IV: The Velvet Noose",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Hold The Sump against the Royal Paw's Night of Knives, corner him with his treason dossier, and force through the Free Passage Act.",
+      "objectives": [
+        {
+          "id": "s4_1_alert",
+          "label": "4.1 The Night of Knives: Rally your crew at The Sump Cellar Pits as the Royal Paw's enforcers strike.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_sump_fighting_pits"
+          }
+        },
+        {
+          "id": "s4_1_defend",
+          "label": "4.1 The Night of Knives: Crush the Royal Paw's off-the-books arsonists and enforcers.",
+          "on": "foe defeated",
+          "match": {
+            "target": "paw_night_knives"
+          },
+          "after": [
+            "s4_1_alert"
+          ]
+        },
+        {
+          "id": "s4_2_corner",
+          "label": "4.2 The Cornered Rat: Corner Royal Paw Cedric Rook in the Administrative Wing with his complete treason dossier.",
+          "on": "conversation",
+          "match": {
+            "target": "rmx_cedric_rook"
+          },
+          "after": [
+            "s4_1_defend"
+          ]
+        },
+        {
+          "id": "s4_3_act",
+          "label": "4.3 The Free Passage Act: Return to Verrick Coalwhisker to celebrate the Municipal Commerce & Transit Reform Act.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_sump_broker_verrick"
+          },
+          "after": [
+            "s4_2_corner"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "sump_syndicate",
+          "points": 10,
+          "reason": "Forced through the Free Passage Act, breaking the Royal Paw's leash forever.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Architect of the Free Passage",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "silver_tail_ring",
+          "quantity": 1,
+          "tag": "syndicate_velvet_signet",
+          "name": "Velvet Noose Ring of the Sump Syndicate",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Defeated the Night of Knives and blackmailed the Royal Paw into passing the Free Passage Act."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "syndicate_free_passage",
+          "value": "enacted",
+          "days": 180,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "sump_side_fence_wishlist",
+      "title": "Underworld Job: The Fence's Wishlist",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Burgle a noble estate lockbox along the Grayrock cliffs and hand the haul quietly to Quartermaster Karin Ashgate.",
+      "objectives": [
+        {
+          "id": "fw_cache",
+          "label": "Search The Hedgerow Signal-Cache for the noble estate lockbox.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_grayrock_watch_cache"
+          }
+        },
+        {
+          "id": "fw_fence",
+          "label": "Fence the stolen lockbox to Karin Ashgate at The Knucklebones.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_karin_ashgate"
+          },
+          "after": [
+            "fw_cache"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "sump_syndicate",
+          "points": 5,
+          "reason": "Completed a clean noble-estate burglary for the Sump fence.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "sump_side_debt_collection",
+      "title": "Underworld Job: Debt Collection",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A merchant owes the Syndicate heavy coin. Press Orla Rainworth directly or recruit her into Syndicate books via Kestrel.",
+      "objectives": [
+        {
+          "id": "dc_debtor",
+          "label": "Confront Commons merchant Orla Rainworth over her overdue Syndicate slate.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_orla_rainworth"
+          }
+        },
+        {
+          "id": "dc_settle",
+          "label": "Report the collected coin or newly recruited debtor back to Kestrel Cinderpaw.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_sump_lieutenant_kestrel"
+          },
+          "after": [
+            "dc_debtor"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "sump_syndicate",
+          "points": 5,
+          "reason": "Settled an overdue Sump Syndicate slate.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "sump_side_fighting_pits",
+      "title": "Underworld Job: The Sump Fighting Pits",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Step into the chalk-ringed Sump Cellar Pits to win a bout or rig the odds and boost Syndicate street cred.",
+      "objectives": [
+        {
+          "id": "fp_enter",
+          "label": "Search The Sump Cellar Pits to challenge the reigning bare-paw pit brawler.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sump_fighting_pits"
+          }
+        },
+        {
+          "id": "fp_win",
+          "label": "Defeat the Sump Pit Brawler inside the chalk ring.",
+          "on": "foe defeated",
+          "match": {
+            "target": "sump_pit_brawler"
+          },
+          "after": [
+            "fp_enter"
+          ]
+        },
+        {
+          "id": "fp_payout",
+          "label": "Collect your street-cred payout from Karin Ashgate at The Knucklebones.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_karin_ashgate"
+          },
+          "after": [
+            "fp_win"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "sump_syndicate",
+          "points": 6,
+          "reason": "Won the Sump Cellar Pits bout and boosted Syndicate street cred.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Pit-King of the Sump",
+          "known": "realm",
+          "days": 0
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "ts_start_act1",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_sump_broker_verrick"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act1"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "sump_act1_dirt",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Verrick Coalwhisker slides a tarnish-black coin across the table. \"Start small: lift a Heights signet ring, collect from Orla Rainworth, and buy us a Watch sergeant's badge.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act1",
+        "is": false
+      }
+    },
+    {
+      "id": "ts_start_act2",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "sump_act1_dirt"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act2"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "sump_act2_territory",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "You're promoted to Syndicate Lieutenant! Pick our expansion turf outside Ridgemere\u2014Sunfields Apiary, Ochre Canyon Camp, or Fenshore Skiff\u2014and crush the local smugglers.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act2",
+        "is": false
+      }
+    },
+    {
+      "id": "ts_turf_foes",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": {
+          "in": [
+            "poi_sunfields_apiary",
+            "poi_ochre_canyon_camp",
+            "poi_fenshore_skiff"
+          ]
+        }
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "turf_foes"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "rival_turf_crew",
+            "name": "Independent Turf Smugglers",
+            "cell": "w_ridgemere_7_14",
+            "x": 122,
+            "y": 122,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Local freelance smugglers defending their back-road stash from the Sump Syndicate."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The local freelance smugglers step out with clubs drawn\u2014drive them off to claim this territory for the Sump Syndicate!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act2",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "turf_foes",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ts_start_act3",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "sump_act2_territory"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act3"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "sump_act3_dirty_work",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Royal Paw Cedric Rook just called in his protection debt with brutal interest\u2014Watch gaps, tariff muscle, and trafficking a Quickened pup. Play along, skim his signed orders, and then flip the board!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act3",
+        "is": false
+      }
+    },
+    {
+      "id": "ts_start_act4",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "sump_act3_dirty_work"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act4"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "sump_act4_velvet_noose",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "You have enough dirt to hang the Royal Paw twice over\u2014and he knows it! His off-the-books enforcers are marching on The Sump Cellar Pits right now!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act4",
+        "is": false
+      }
+    },
+    {
+      "id": "ts_knives",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_sump_fighting_pits"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "knives_sprung"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "paw_night_knives",
+            "name": "Royal Paw's Night-Knives",
+            "cell": "w_ridgemere_0_1",
+            "x": 120,
+            "y": 128,
+            "strength": "champion",
+            "band": 3,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Unbadged palace assassins carrying oil flasks to burn down the Sump Syndicate HQ."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "NIGHT OF KNIVES! Oil-lit torches flare in the Sump alleys\u2014hold the line with your crew and crush the Royal Paw's assassins!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "knives_sprung",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ts_side_fence",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_karin_ashgate"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_fence"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "sump_side_fence_wishlist",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Karin Ashgate taps a clean ledger. \"Got a buyer paying silver for a Grayrock cliff lockbox. Lift it from the Hedgerow Signal-Cache and drop it behind my bar.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_fence",
+        "is": false
+      }
+    },
+    {
+      "id": "ts_side_debt",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_sump_lieutenant_kestrel"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_debt"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "sump_side_debt_collection",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Kestrel Cinderpaw grins. \"Orla Rainworth is three weeks late on her slate. Lean on her\u2014or turn her into one of our earners\u2014then report back.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_debt",
+        "is": false
+      }
+    },
+    {
+      "id": "ts_side_pits",
+      "audience": "participant",
+      "on": "poi discovered",
+      "match": {
+        "target": "poi_sump_fighting_pits"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_pits"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "sump_side_fighting_pits",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Chalk rings and lantern-smoke beckon at The Sump Cellar Pits\u2014search the pit ring to step in against the reigning brawler!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_pits",
+        "is": false
+      }
+    },
+    {
+      "id": "ts_pit_brawler",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_sump_fighting_pits"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "pit_brawler_sprung"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "sump_pit_brawler",
+            "name": "Sump Pit Brawler",
+            "cell": "w_ridgemere_0_1",
+            "x": 122,
+            "y": 128,
+            "strength": "tough",
+            "band": 0,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "A scar-knuckled bare-paw champion of the Sump underground pits."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The crowd roars as the Sump Pit Brawler steps into the chalk circle!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "side_pits",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "pit_brawler_sprung",
+            "is": false
+          }
+        ]
+      }
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Speak with Verrick Coalwhisker at The Knucklebones to begin the Sump Syndicate campaign.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Full Sump Syndicate Acts I-IV (Free Passage Act) + all 3 underworld sidequests",
+      "cohort": [
+        "player-sump1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-sump1",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-sump1",
+          "target": "poi_heights_bell_step",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e3",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-sump1",
+          "target": "rm_orla_rainworth",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-sump1",
+          "target": "rm_dagny_ropeley",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e5",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-sump1",
+          "target": "poi_hq_wharf_guild",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e6",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-sump1",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e7",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-sump1",
+          "target": "poi_sunfields_apiary",
+          "cell": "w_ridgemere_7_14"
+        },
+        {
+          "id": "e8",
+          "kind": "foe defeated",
+          "day": 2,
+          "actor": "player-sump1",
+          "target": "rival_turf_crew",
+          "cell": "w_ridgemere_7_14"
+        },
+        {
+          "id": "e9",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-sump1",
+          "target": "rm_factor_maren_sunfield",
+          "cell": "w_ridgemere_7_12"
+        },
+        {
+          "id": "e10",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-sump1",
+          "target": "rmx_cedric_rook",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e11",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-sump1",
+          "target": "rm_platoon_sgt_bramwell",
+          "cell": "w_ridgemere_2_6"
+        },
+        {
+          "id": "e12",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-sump1",
+          "target": "rm_dagny_rustcot",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e13",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-sump1",
+          "target": "poi_sunfields_clapper_cache",
+          "cell": "w_ridgemere_7_12"
+        },
+        {
+          "id": "e14",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-sump1",
+          "target": "poi_hq_old_stones",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e15",
+          "kind": "poi examined",
+          "day": 3,
+          "actor": "player-sump1",
+          "target": "poi_peat_boardwalk",
+          "cell": "w_ridgemere_3_11"
+        },
+        {
+          "id": "e16",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-sump1",
+          "target": "poi_palace_undercroft_grate",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e17",
+          "kind": "poi examined",
+          "day": 4,
+          "actor": "player-sump1",
+          "target": "poi_sump_fighting_pits",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e18",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-sump1",
+          "target": "paw_night_knives",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e19",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-sump1",
+          "target": "rmx_cedric_rook",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e20",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-sump1",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e21",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-sump1",
+          "target": "rm_karin_ashgate",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e22",
+          "kind": "poi searched",
+          "day": 5,
+          "actor": "player-sump1",
+          "target": "poi_grayrock_watch_cache",
+          "cell": "w_ridgemere_0_2"
+        },
+        {
+          "id": "e23",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-sump1",
+          "target": "rm_karin_ashgate",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e24",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-sump1",
+          "target": "rm_sump_lieutenant_kestrel",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e25",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-sump1",
+          "target": "rm_orla_rainworth",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e26",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-sump1",
+          "target": "rm_sump_lieutenant_kestrel",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e27",
+          "kind": "poi discovered",
+          "day": 5,
+          "actor": "player-sump1",
+          "target": "poi_sump_fighting_pits",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e28",
+          "kind": "poi searched",
+          "day": 5,
+          "actor": "player-sump1",
+          "target": "poi_sump_fighting_pits",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e29",
+          "kind": "foe defeated",
+          "day": 5,
+          "actor": "player-sump1",
+          "target": "sump_pit_brawler",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e30",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-sump1",
+          "target": "rm_karin_ashgate",
+          "cell": "r2_the_knucklebones"
+        }
+      ],
+      "expectQuests": {
+        "sump_act1_dirt": {
+          "player-sump1": "done"
+        },
+        "sump_act2_territory": {
+          "player-sump1": "done"
+        },
+        "sump_act3_dirty_work": {
+          "player-sump1": "done"
+        },
+        "sump_act4_velvet_noose": {
+          "player-sump1": "done"
+        },
+        "sump_side_fence_wishlist": {
+          "player-sump1": "done"
+        },
+        "sump_side_debt_collection": {
+          "player-sump1": "done"
+        },
+        "sump_side_fighting_pits": {
+          "player-sump1": "done"
+        }
+      }
+    }
+  ]
+}

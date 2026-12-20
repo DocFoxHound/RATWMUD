@@ -87,16 +87,29 @@ export function deadSettings(value: unknown): string[];
 export interface Faction { id: string; name: string; color: string }
 export interface Chapter { id: string; name: string }
 
+export type LandmarkKind =
+    | 'landmark' | 'ruin' | 'camp' | 'cairn' | 'shrine' | 'trailhead' | 'den' | 'wreck' | 'clue' | 'spring' | 'outlook'
+    | 'barrow' | 'grotto' | 'mine' | 'oasis' | 'orchard' | 'boneyard' | 'boardwalk' | 'beacon' | 'arch';
+export interface Landmark {
+    id: string; name: string; kind: LandmarkKind; cell: string; x: number; y: number; glyph: string; radius: number;
+    scentSummary: string; scentText: string; scentRange: number; scentStrength: number;
+    lookText: string; listenText: string; searchText: string; storyHint: string; discoverable: boolean; concealed?: boolean;
+}
+export const LANDMARK_KINDS: readonly LandmarkKind[];
+export const LANDMARK_GLYPHS: Record<LandmarkKind, string>;
+
 export interface Project {
     /** Atlas v3: no shared canvas; the world is the ground its cells hold, anywhere within WORLD_REACH of 0,0. */
     format: 'ratw-atlas'; version: 3; id: string; name: string;
     factions: Faction[]; chapters: Chapter[];
     cells: WorldCell[]; rooms: Room[]; links: Link[]; spawn: Place | null;
     people: Person[]; slots: Slot[]; routes: Route[]; economy: Economy; herbPatch: Place | null;
+    landmarks?: Landmark[];
 }
 
 export type PlaceRef =
     | {kind: 'spawn'} | {kind: 'herbPatch'}
+    | {kind: 'landmark'; id: string}
     | {kind: 'person'; id: string; slot: 'home' | 'work' | 'evening'}
     | {kind: 'slot'; id: string; slot: 'home' | 'work' | 'evening'}
     | {kind: 'post'; id: string; index: number};
@@ -180,6 +193,9 @@ export function upsertRoute(project: Project, route: Partial<Route>): Route;
 export function removeRoute(project: Project, id: string): Project;
 export function setEconomy(project: Project, economy: Partial<Economy>): Economy;
 export function setHerbPatch(project: Project, place: Place | null): Project;
+export function addLandmark(project: Project, place: Place, spec?: Partial<Landmark>): Landmark;
+export function updateLandmark(project: Project, id: string, patch: Partial<Landmark>): Project;
+export function removeLandmark(project: Project, id: string): Project;
 /** `place` null clears a person's or slot's home, work or evening place (doc 66, 2). */
 export function movePlace(project: Project, ref: PlaceRef, place: Place | null): Project;
 /** Where an NPC stands (doc 66, 2): no home, unplaced; a home and no work, jobless; else placed. */

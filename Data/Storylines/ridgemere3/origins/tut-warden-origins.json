@@ -1,0 +1,144 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "tut-warden-origins",
+  "title": "Opening Mandates of the Warden Order",
+  "prefix": "two",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Three distinct opening tutorial questlines for sworn Quickened Wardens across the Whitefang Outpost, Ridgemere's Sump, and the Frostwatch mountain pass.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {"id": "st_outpost", "type": "switch", "scope": "player", "note": "Started Whitefang Outpost Initiate tutorial."},
+    {"id": "st_envoy", "type": "switch", "scope": "player", "note": "Started Coastal Eye's Field Envoy tutorial."},
+    {"id": "st_sentinel", "type": "switch", "scope": "player", "note": "Started Northern Pass Border Sentinel tutorial."}
+  ],
+  "quests": [
+    {
+      "id": "q_warden_whitefang_outpost",
+      "title": "Initiate of Whitefang Outpost",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Upper Accord lies leagues beyond these passes. Learn how the snowbound Whitefang Outpost runs: speak with Marshal Aldric, inspect the Black-Wax Dispatch Board, and channel your Quickened Gift with composure.",
+      "objectives": [
+        {"id": "o_wo_marshal", "label": "Speak with Marshal Aldric Frosthem inside the Whitefang Warden Outpost.", "on": "conversation", "match": {"target": "rm_warden_marshal"}},
+        {"id": "o_wo_board", "label": "Examine the Black-Wax Dispatch Board and claim an open Maverick dossier from the prompt below your map.", "on": "poi examined", "match": {"target": "poi_warden_dispatch_board"}, "after": ["o_wo_marshal"]},
+        {"id": "o_wo_gift", "label": "Channel your Quickened Gift once in measured control.", "on": "gift used", "after": ["o_wo_board"]}
+      ],
+      "rewards": [
+        {"kind": "standing.adjust", "player": "$actor", "faction": "warden_order", "points": 5, "reason": "Completed Whitefang Outpost initiate tutorial.", "ifRefused": "skip"},
+        {"kind": "deed.award", "player": "$actor", "detail": "Mastered Quickened discipline and Outpost dispatch procedures under Marshal Aldric Frosthem."}
+      ]
+    },
+    {
+      "id": "q_warden_coastal_envoy",
+      "title": "The Coastal Eye's Envoy",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Assigned straight to Ridgemere's rain-soaked lower quarters. Report to Gorm Plankgate, channel your Quickened Gift with restraint, and practice gathering urban rumors with right-click -> Ask about Maverick rumors.",
+      "objectives": [
+        {"id": "o_we_gorm", "label": "Report to Gorm Plankgate, the Order's coastal Eye, at Ridgemere's Sump Infirmary.", "on": "conversation", "match": {"target": "rm_gorm_plankgate"}},
+        {"id": "o_we_gift", "label": "Demonstrate measured Quickened control once without endangering townsfolk.", "on": "gift used", "after": ["o_we_gorm"]},
+        {"id": "o_we_wharf", "label": "Speak with Wharf resident Theodora Ropemarsh (right-click residents -> Ask about Maverick rumors when holding a dossier).", "on": "conversation", "match": {"target": "rm_theodora_ropemarsh"}, "after": ["o_we_gift"]}
+      ],
+      "rewards": [
+        {"kind": "standing.adjust", "player": "$actor", "faction": "warden_order", "points": 5, "reason": "Completed Coastal Envoy field tutorial.", "ifRefused": "skip"},
+        {"kind": "deed.award", "player": "$actor", "detail": "Took up urban Warden duty beside Gorm Plankgate in Ridgemere's Sump and Wharf."}
+      ]
+    },
+    {
+      "id": "q_warden_border_sentinel",
+      "title": "Watch of the Frostwatch Pass",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Start along the frozen ridge at Frostwatch Signal Tower east of the Outpost. Sweep the pass by nose, test your Quickened power in mountain wind, and report west to Marshal Aldric.",
+      "objectives": [
+        {"id": "o_ws_smell", "label": "Click Smell at the Frostwatch Signal Tower to practice reading cold-weather scent trails.", "on": "poi smelled", "match": {"target": "poi_north_signal_beacon"}},
+        {"id": "o_ws_gift", "label": "Channel your Quickened Gift once across the snowy ridge.", "on": "gift used", "after": ["o_ws_smell"]},
+        {"id": "o_ws_marshal", "label": "Walk west along the Whitefang peaks and report to Marshal Aldric inside the Outpost.", "on": "conversation", "match": {"target": "rm_warden_marshal"}, "after": ["o_ws_gift"]}
+      ],
+      "rewards": [
+        {"kind": "standing.adjust", "player": "$actor", "faction": "warden_order", "points": 5, "reason": "Completed Northern Pass sentinel tutorial.", "ifRefused": "skip"},
+        {"kind": "deed.award", "player": "$actor", "detail": "Walked the Frostwatch mountain pass beneath the silver hem before reporting in to Whitefang Outpost."}
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_two_outpost",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "warden_whitefang_outpost"},
+      "if": {"test": "switch", "var": "st_outpost", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_outpost"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_warden_whitefang_outpost", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Your Whitefang Outpost initiation has begun! Speak with Marshal Aldric, examine the Black-Wax Dispatch Board, and channel your Quickened Gift cleanly."}}
+      ]
+    },
+    {
+      "id": "t_two_envoy",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "warden_coastal_envoy"},
+      "if": {"test": "switch", "var": "st_envoy", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_envoy"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_warden_coastal_envoy", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Assigned straight to Ridgemere's Sump as an Envoy! Meet Gorm Plankgate at the Infirmary, test your Quickened control, and right-click Mavericks to offer Candidateship or voluntary Outpost custody."}}
+      ]
+    },
+    {
+      "id": "t_two_sentinel",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "warden_border_sentinel"},
+      "if": {"test": "switch", "var": "st_sentinel", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_sentinel"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_warden_border_sentinel", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Snow howls past Frostwatch Signal Tower! Sweep the ridge by clicking Smell, test your Quickened Gift, and walk west to report to Marshal Aldric at the Whitefang Warden Outpost."}}
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "All three Warden opening tutorial origins trigger and complete cleanly",
+      "cohort": ["w1", "w2", "w3"],
+      "expect": ["open"],
+      "events": [
+        {"id": "e1", "kind": "welcome", "day": 1, "actor": "w1", "target": "warden_whitefang_outpost", "cell": "warden_outpost_hall"},
+        {"id": "e2", "kind": "conversation", "day": 1, "actor": "w1", "target": "rm_warden_marshal", "cell": "warden_outpost_hall"},
+        {"id": "e3", "kind": "poi examined", "day": 1, "actor": "w1", "target": "poi_warden_dispatch_board", "cell": "warden_outpost_hall"},
+        {"id": "e4", "kind": "gift used", "day": 1, "actor": "w1", "target": "read_intent", "cell": "warden_outpost_hall"},
+
+        {"id": "e5", "kind": "welcome", "day": 1, "actor": "w2", "target": "warden_coastal_envoy", "cell": "w_ridgemere_0_1"},
+        {"id": "e6", "kind": "conversation", "day": 1, "actor": "w2", "target": "rm_gorm_plankgate", "cell": "rm_the_sump_infirmary"},
+        {"id": "e7", "kind": "gift used", "day": 1, "actor": "w2", "target": "flame_lance", "cell": "w_ridgemere_0_1"},
+        {"id": "e8", "kind": "conversation", "day": 1, "actor": "w2", "target": "rm_theodora_ropemarsh", "cell": "w_ridgemere_0_1"},
+
+        {"id": "e9", "kind": "welcome", "day": 1, "actor": "w3", "target": "warden_border_sentinel", "cell": "w_ridgemere_8_0"},
+        {"id": "e10", "kind": "poi smelled", "day": 1, "actor": "w3", "target": "poi_north_signal_beacon", "cell": "w_ridgemere_8_0"},
+        {"id": "e11", "kind": "gift used", "day": 1, "actor": "w3", "target": "wind_shear", "cell": "w_ridgemere_8_0"},
+        {"id": "e12", "kind": "conversation", "day": 1, "actor": "w3", "target": "rm_warden_marshal", "cell": "warden_outpost_hall"}
+      ],
+      "expectTriggers": ["t_two_outpost", "t_two_envoy", "t_two_sentinel"],
+      "expectQuests": {
+        "q_warden_whitefang_outpost": {"w1": "done"},
+        "q_warden_coastal_envoy": {"w2": "done"},
+        "q_warden_border_sentinel": {"w3": "done"}
+      }
+    }
+  ]
+}

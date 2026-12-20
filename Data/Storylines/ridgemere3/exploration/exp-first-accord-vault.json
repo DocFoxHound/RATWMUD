@@ -1,0 +1,588 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-first-accord-vault",
+  "title": "The Vault of the First Accord",
+  "prefix": "fa",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "seal_headland",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf found the First Howl Stone seal inside North Headland Sea-Grotto."
+    },
+    {
+      "id": "seal_ice",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf found the Northern Fang Seal inside the Frost-Crevasse Ice Cave."
+    },
+    {
+      "id": "seal_stones",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf found the bronze sun-disc in the Ring of Seven Stones."
+    },
+    {
+      "id": "seal_bell",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf unearthed the Sunken Bell-Tower's ancient bronze clapper."
+    },
+    {
+      "id": "seal_copper",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf uncovered the Bronze Ridge Seal deep in the Ochre Hills Copper Adit."
+    },
+    {
+      "id": "seal_salt",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf scented the ancient frieze inside the Saltwell Cistern Vault."
+    },
+    {
+      "id": "seals_found",
+      "type": "number",
+      "scope": "player",
+      "initial": 0,
+      "note": "How many First Accord relics this wolf has uncovered across the realm."
+    },
+    {
+      "id": "vault_unlocked",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf awakened the Shepherd's Barrow keystone with three Accord seals."
+    }
+  ],
+  "quests": [
+    {
+      "id": "first_accord_vault",
+      "title": "The Vault of the First Accord",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Three ancient relics uncovered across distant valleys resonate together, unsealing the Shepherd's Barrow on the Larkdowns.",
+      "objectives": [
+        {
+          "id": "enter_and_read_fresco",
+          "label": "Enter the unsealed Shepherd's Barrow on the Larkdowns, click Smell or sit still to reveal the Fresco of the Seven Packs, and search the altar beneath it.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_accord_fresco"
+          }
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "United three ancient seals across the valleys, unsealed the Shepherd's Barrow, and read the founding roll of the First Accord."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Keeper of the First Accord",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "charm",
+          "quantity": 1,
+          "tag": "accord_seal",
+          "name": "Bronze Seal of the First Accord",
+          "keep": true
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "exp_accord_barrow",
+          "value": "unsealed",
+          "days": 180,
+          "keep": true,
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_rosamund_tarridge",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Word flew in from the Larkdowns\u2014they say you unsealed the Shepherd's Barrow itself. Sit by the hearth; your mug is on the house."
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_soren_kelpcot",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "The Keeper of the First Accord in my own Records Office! Every clerk in Ridgemere is copying down the news of that fresco."
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_barrow_lintel_hint",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_accord_waystone_out"
+      },
+      "if": {
+        "test": "switch",
+        "var": "vault_unlocked",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Six ancient scent-grooves cross the lintel: North Headland grotto, Whitefangs Frost-Crevasse, the Ring of Seven Stones, the Sallow Fens bell clapper, the Ochre Copper Adit, and the Saltwell Cistern vault. Uncover any three ({seals_found.of} found) to unseal the Barrow."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_seal_headland",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_headland_grotto_stone"
+      },
+      "if": {
+        "test": "switch",
+        "var": "seal_headland",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "seal_headland"
+        },
+        {
+          "do": "add",
+          "var": "seals_found",
+          "value": 1
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Accord Seal uncovered ({seals_found.of}/3): The First Howl Stone in the North Headland Sea-Grotto."
+          }
+        },
+        {
+          "do": "emit",
+          "signal": "accord_seal_check"
+        }
+      ]
+    },
+    {
+      "id": "t_seal_ice",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_ice_cave_altar"
+      },
+      "if": {
+        "test": "switch",
+        "var": "seal_ice",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "seal_ice"
+        },
+        {
+          "do": "add",
+          "var": "seals_found",
+          "value": 1
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Accord Seal uncovered ({seals_found.of}/3): The Northern Fang Seal in the Frost-Crevasse Ice Cave."
+          }
+        },
+        {
+          "do": "emit",
+          "signal": "accord_seal_check"
+        }
+      ]
+    },
+    {
+      "id": "t_seal_stones",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_seven_stones_hearth"
+      },
+      "if": {
+        "test": "switch",
+        "var": "seal_stones",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "seal_stones"
+        },
+        {
+          "do": "add",
+          "var": "seals_found",
+          "value": 1
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Accord Seal uncovered ({seals_found.of}/3): The bronze sun-disc in the Ring of Seven Stones."
+          }
+        },
+        {
+          "do": "emit",
+          "signal": "accord_seal_check"
+        }
+      ]
+    },
+    {
+      "id": "t_seal_bell",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_sunfields_clapper_cache"
+      },
+      "if": {
+        "test": "switch",
+        "var": "seal_bell",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "seal_bell"
+        },
+        {
+          "do": "add",
+          "var": "seals_found",
+          "value": 1
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Accord Seal uncovered ({seals_found.of}/3): The Sunken Bell-Tower's ancient bronze clapper."
+          }
+        },
+        {
+          "do": "emit",
+          "signal": "accord_seal_check"
+        }
+      ]
+    },
+    {
+      "id": "t_seal_copper",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_copper_shaft_shrine"
+      },
+      "if": {
+        "test": "switch",
+        "var": "seal_copper",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "seal_copper"
+        },
+        {
+          "do": "add",
+          "var": "seals_found",
+          "value": 1
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Accord Seal uncovered ({seals_found.of}/3): The Bronze Ridge Seal inside the Ochre Hills Copper Adit."
+          }
+        },
+        {
+          "do": "emit",
+          "signal": "accord_seal_check"
+        }
+      ]
+    },
+    {
+      "id": "t_seal_salt",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_salt_vault_frieze"
+      },
+      "if": {
+        "test": "switch",
+        "var": "seal_salt",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "seal_salt"
+        },
+        {
+          "do": "add",
+          "var": "seals_found",
+          "value": 1
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Accord Seal uncovered ({seals_found.of}/3): The Scented Sandstone Frieze inside the Saltwell Cistern Vault."
+          }
+        },
+        {
+          "do": "emit",
+          "signal": "accord_seal_check"
+        }
+      ]
+    },
+    {
+      "id": "t_unlock_barrow",
+      "audience": "participant",
+      "on": "story signal",
+      "signal": "accord_seal_check",
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "compare",
+            "left": {
+              "var": "seals_found"
+            },
+            "op": ">=",
+            "right": 3
+          },
+          {
+            "test": "switch",
+            "var": "vault_unlocked",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "vault_unlocked"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "first_accord_vault",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "door.unlock",
+            "door": "link_exp_door_accord_barrow_a"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_9_10",
+            "x": 139,
+            "y": 133,
+            "player": "$actor",
+            "label": "Shepherd's Barrow (Unsealed)",
+            "minutes": 240
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Three ancient seals of the First Accord click together in your mind\u2014on the Larkdowns, the marble keystone of the Shepherd's Barrow yields open!"
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Six ancient cedar-scented relics across the valleys share the emblem of the Shepherd's Barrow on the Larkdowns.",
+      "effects": [
+        {
+          "kind": "door.lock",
+          "door": "link_exp_door_accord_barrow_a"
+        }
+      ],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Lintel hint plus first three regional seals unseal the Barrow and reading the fresco finishes quest",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e0",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_accord_waystone_out",
+          "cell": "w_ridgemere_9_10"
+        },
+        {
+          "id": "e1",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_headland_grotto_stone",
+          "cell": "exp_int_sea_grotto"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_ice_cave_altar",
+          "cell": "exp_int_ice_cave"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_seven_stones_hearth",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_accord_fresco",
+          "cell": "exp_int_accord_barrow"
+        }
+      ],
+      "expectTriggers": [
+        "t_barrow_lintel_hint",
+        "t_seal_headland",
+        "t_seal_ice",
+        "t_seal_stones",
+        "t_unlock_barrow"
+      ],
+      "expectQuests": {
+        "first_accord_vault": {
+          "player-ash": "done"
+        }
+      },
+      "expectVariables": {
+        "player": {
+          "player-ash": {
+            "seals_found": 3,
+            "vault_unlocked": true
+          }
+        }
+      }
+    },
+    {
+      "name": "Alternate three seals (bell clapper, copper mine, saltwell frieze) also unseal the Barrow",
+      "cohort": [
+        "player-birch"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_sunfields_clapper_cache",
+          "cell": "w_ridgemere_7_12"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_copper_shaft_shrine",
+          "cell": "exp_int_copper_mine"
+        },
+        {
+          "id": "e3",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_salt_vault_frieze",
+          "cell": "exp_int_salt_vault"
+        },
+        {
+          "id": "e4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_accord_fresco",
+          "cell": "exp_int_accord_barrow"
+        }
+      ],
+      "expectTriggers": [
+        "t_seal_bell",
+        "t_seal_copper",
+        "t_seal_salt",
+        "t_unlock_barrow"
+      ],
+      "expectQuests": {
+        "first_accord_vault": {
+          "player-birch": "done"
+        }
+      },
+      "expectVariables": {
+        "player": {
+          "player-birch": {
+            "seals_found": 3,
+            "vault_unlocked": true
+          }
+        }
+      }
+    }
+  ]
+}

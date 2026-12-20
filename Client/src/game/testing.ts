@@ -7,11 +7,27 @@ import type {Sheets} from './weatherArt.ts';
 import type {Json} from './json.ts';
 
 export class FakeComposer implements Composer {
-    text = '';
+    private _text = '';
+    private _caret: number | null = null;
     focused = false;
+    get text() { return this._text; }
+    set text(v: string) {
+        this._text = v;
+        this._caret = v.length;
+    }
+    get caret() { return this._caret ?? this._text.length; }
+    set caret(pos: number) { this._caret = pos; }
     focus() { this.focused = true; }
     blur() { this.focused = false; }
-    insertNewline() { this.text += '\n'; }
+    insertNewline() {
+        const p = this.caret;
+        this._text = this._text.slice(0, p) + '\n' + this._text.slice(p);
+        this._caret = p + 1;
+    }
+    replaceRange(start: number, end: number, insert: string) {
+        this._text = this._text.slice(0, start) + insert + this._text.slice(end);
+        this._caret = start + insert.length;
+    }
 }
 
 export function fakeContext(): CanvasRenderingContext2D {

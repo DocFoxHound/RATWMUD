@@ -90,6 +90,9 @@ TABLES = {
     'world.links': (('world_id', 'id'), ('world_id', 'id', 'position', 'name', 'kind', 'open',
                                          'a_area', 'a_x', 'a_y', 'b_area', 'b_x', 'b_y')),
     'world.resources': (('world_id', 'id'), ('world_id', 'id', 'kind', 'area', 'x', 'y')),
+    'world.landmarks': (('world_id', 'id'), ('world_id', 'id', 'position', 'name', 'kind', 'cell_id', 'x', 'y', 'glyph',
+                                             'radius', 'scent_summary', 'scent_text', 'scent_range', 'scent_strength',
+                                             'look_text', 'listen_text', 'search_text', 'story_hint', 'discoverable', 'concealed')),
     # Factions are live data (Dungeon Master); the editor owns their name and color, the Dungeon Master the rest.
     'live.factions': (('world_id', 'id'), ('world_id', 'id', 'position', 'name', 'color')),
     'world.chapters': (('world_id', 'id'), ('world_id', 'id', 'position', 'name')),
@@ -115,7 +118,7 @@ LOOP_TABLES = {**TABLES, 'live.economy': (('world_id',), TABLES['live.economy'][
 LEGACY_TABLES = {**TABLES, 'live.economy': (('world_id',), TABLES['live.economy'][1][:4])}
 # Children are deleted before parents and written after them; deferred foreign keys settle the rest at commit.
 WRITE_ORDER = ['world.areas', 'world.terrain_chunks', 'world.cells', 'world.interiors', 'world.links', 'world.resources',
-               'live.factions', 'world.chapters', 'live.patrol_routes', 'live.patrol_posts', 'live.npcs',
+               'world.landmarks', 'live.factions', 'world.chapters', 'live.patrol_routes', 'live.patrol_posts', 'live.npcs',
                'live.profession_slots', 'live.economy']
 
 
@@ -154,16 +157,35 @@ def rules_supported(conn) -> bool:
     return _has_columns(conn, 'economy', ('rules', 'services'))
 
 
+def landmarks_supported(conn) -> bool:
+    """Whether this world has migration 0082 (world.landmarks)."""
+    return bool(conn.execute("SELECT to_regclass('world.landmarks')").fetchone()[0])
+
+
+def landmarks_concealed_supported(conn) -> bool:
+    """Whether world.landmarks has migration 0083 (concealed column)."""
+    return bool(conn.execute(
+        "SELECT 1 FROM information_schema.columns WHERE table_schema='world' AND table_name='landmarks' AND column_name='concealed'"
+    ).fetchone())
+
+
 def tables_for(conn) -> dict:
     """The tables (and columns) this world's database has: SLIM_TABLES at 0061, TABLES at 0058-0060, SEASON_TABLES at
-    0057, LOOP_TABLES at 0056, LEGACY_TABLES before."""
+    0057, LOOP_TABLES at 0056, LEGACY_TABLES before. Drops world.landmarks on databases before migration 0082."""
     if slim_supported(conn):
-        return SLIM_TABLES
-    if rules_supported(conn):
-        return TABLES
-    if seasons_supported(conn):
-        return SEASON_TABLES
-    return LOOP_TABLES if loop_supported(conn) else LEGACY_TABLES
+        base = SLIM_TABLES
+    elif rules_supported(conn):
+        base = TABLES
+    elif seasons_supported(conn):
+        base = SEASON_TABLES
+    else:
+        base = LOOP_TABLES if loop_supported(conn) else LEGACY_TABLES
+    if not landmarks_supported(conn):
+        return {k: v for k, v in base.items() if k != 'world.landmarks'}
+    if not landmarks_concealed_supported(conn):
+        keys, cols = base['world.landmarks']
+        return {**base, 'world.landmarks': (keys, tuple(c for c in cols if c != 'concealed'))}
+    return base
 
 
 def economy_refused(tables, economy) -> str | None:
@@ -178,7 +200,7 @@ def economy_refused(tables, economy) -> str | None:
         return NO_SEASONS
     if (e.get('rules') or e.get('services') or overrides.get('prosperityCause')) and 'rules' not in columns:
         return NO_RULES
-    if tables is not SLIM_TABLES and any(said(k, overrides.get(k)) for k in OVERRIDE_KEYS if k != 'prosperityCause'):
+    if 'band_override' not in tables['live.npcs'][1] and any(said(k, overrides.get(k)) for k in OVERRIDE_KEYS if k != 'prosperityCause'):
         return NO_SLIM
     return None
 
@@ -192,7 +214,7 @@ def said(key, value) -> bool:
 def bands_refused(tables, people) -> str | None:
     """Why these NPCs' authored bands can't be stored in a world with these tables (before 0061: no band_override), or
     None. Refused, never dropped unsaid."""
-    if tables is SLIM_TABLES:
+    if 'band_override' in tables['live.npcs'][1]:
         return None
     banded = [n['id'] for n in people or [] if isinstance(n, dict) and n.get('band') is not None]
     return f'{NO_BAND} ({", ".join(banded[:6])}{"..." if len(banded) > 6 else ""})' if banded else None
@@ -287,6 +309,16 @@ def room_row(w, r, position):
 
 def link_row(w, link, position):
     return (w, link['id'], position, link['name'], link['kind'], link['open'], *place(link['a']), *place(link['b']))
+
+
+def landmark_row(w, lm, position, concealed=True):
+    row = (
+        w, lm['id'], position, lm['name'], lm.get('kind', 'landmark'), lm['cell'], float(lm['x']), float(lm['y']),
+        lm.get('glyph', '◈'), float(lm.get('radius', 8.0)), lm.get('scentSummary', ''), lm.get('scentText', ''),
+        float(lm.get('scentRange', 36.0)), int(lm.get('scentStrength', 2)), lm.get('lookText', ''),
+        lm.get('listenText', ''), lm.get('searchText', ''), lm.get('storyHint', ''), bool(lm.get('discoverable', True)),
+    )
+    return row + (bool(lm.get('concealed', False)),) if concealed else row
 
 
 def post_rows(w, route):
@@ -392,6 +424,18 @@ def room_entity(r):
 
 def link_entity(r):
     return {'id': r['id'], 'name': r['name'], 'kind': r['kind'], 'open': r['open'], 'a': _anchor(r, 'a'), 'b': _anchor(r, 'b')}
+
+
+def landmark_entity(r):
+    return {
+        'id': r['id'], 'name': r['name'], 'kind': r['kind'], 'cell': r['cell_id'],
+        'x': num(r['x']), 'y': num(r['y']), 'glyph': r['glyph'], 'radius': num(r['radius']),
+        'scentSummary': r['scent_summary'], 'scentText': r['scent_text'],
+        'scentRange': num(r['scent_range']), 'scentStrength': int(r['scent_strength']),
+        'lookText': r['look_text'], 'listenText': r['listen_text'], 'searchText': r['search_text'],
+        'storyHint': r['story_hint'], 'discoverable': bool(r['discoverable']),
+        'concealed': bool(r.get('concealed', False)),
+    }
 
 
 def _resident(r):
@@ -522,6 +566,10 @@ def project_rows(p: dict, chunk_size: int, tables=None, other_rules=None) -> dic
         rows['world.links'].append(link_row(w, link, i))
     if p.get('herbPatch'):
         rows['world.resources'].append((w, HERB_PATCH, 'herb', *place(p['herbPatch'])))
+    if 'world.landmarks' in rows:
+        has_concealed = 'concealed' in tables['world.landmarks'][1]
+        for i, lm in enumerate(p.get('landmarks', [])):
+            rows['world.landmarks'].append(landmark_row(w, lm, i, concealed=has_concealed))
     for i, f in enumerate(p.get('factions', [])):
         rows['live.factions'].append((w, f['id'], i, f['name'], f['color']))
     for i, c in enumerate(p.get('chapters', [])):
@@ -530,7 +578,7 @@ def project_rows(p: dict, chunk_size: int, tables=None, other_rules=None) -> dic
         rows['live.patrol_routes'].append((w, r['id'], i, r['name']))
         rows['live.patrol_posts'] += post_rows(w, r)
     for i, n in enumerate(p.get('people', [])):
-        rows['live.npcs'].append(npc_row(w, n, i, band=tables is SLIM_TABLES))
+        rows['live.npcs'].append(npc_row(w, n, i, band='band_override' in tables['live.npcs'][1]))
     for i, slot in enumerate(p.get('slots', [])):
         rows['live.profession_slots'].append(slot_row(w, slot, i))
     # (A world without a live.economy row gets one at DEFAULT_ECONOMY's values, never the table's column defaults.)
@@ -735,7 +783,7 @@ def keep_the_games_truth(conn, p, desired: dict, current: dict, tables=None, rev
         want = {r[1]: i for i, r in enumerate(desired[table])}
         listed = p.get('people' if kind == 'person' else 'slots', [])
         at = {e['id']: i for i, e in enumerate(listed)}
-        build = (lambda w, n, position: npc_row(w, n, position, band=tables is SLIM_TABLES)) if kind == 'person' else slot_row
+        build = (lambda w, n, position: npc_row(w, n, position, band='band_override' in tables['live.npcs'][1])) if kind == 'person' else slot_row
         for rid, change in changed.items():
             cid = f'{table}/{rid}'
             if rid not in want or rid not in at:
@@ -1016,6 +1064,8 @@ def load_world(conn, world_id: str, ground: bool = True, with_seen: bool = False
     rooms = [room_entity(r) for r in places('SELECT * FROM world.interiors WHERE world_id = %s ORDER BY position')]
     links = [link_entity(r) for r in dicts('SELECT * FROM world.links WHERE world_id = %s ORDER BY position')]
     herb = q("SELECT area, x, y FROM world.resources WHERE world_id = %s AND kind = 'herb' ORDER BY id")
+    has_landmarks = bool(conn.execute("SELECT to_regclass('world.landmarks')").fetchone()[0])
+    landmarks = [landmark_entity(r) for r in dicts('SELECT * FROM world.landmarks WHERE world_id = %s ORDER BY position, id')] if has_landmarks else []
     posts = {}
     for route_id, area, x, y in q('SELECT route_id, area, x, y FROM live.patrol_posts WHERE world_id = %s ORDER BY route_id, seq'):
         posts.setdefault(route_id, []).append({'cell': area, 'x': x, 'y': y})
@@ -1034,6 +1084,7 @@ def load_world(conn, world_id: str, ground: bool = True, with_seen: bool = False
                    for r in q('SELECT id, name FROM live.patrol_routes WHERE world_id = %s ORDER BY position')],
         'economy': economy if economy is not None else default_economy(),
         'herbPatch': {'cell': herb[0][0], 'x': herb[0][1], 'y': herb[0][2]} if herb else None,
+        'landmarks': landmarks,
         'slots': slots,
         # Families (doc 62, decision 8): `npc` is `other`'s spouse, or `npc` is `other`'s parent.
         'relations': [{'npc': r[0], 'other': r[1], 'kind': r[2]}
@@ -1079,6 +1130,7 @@ def project_from_rows(world_row: dict, tables: dict) -> dict:
                    for r in ordered('live.patrol_routes')],
         'economy': economy_entity(economy[0]) if economy else default_economy(),
         'herbPatch': {'cell': herb[0]['area'], 'x': herb[0]['x'], 'y': herb[0]['y']} if herb else None,
+        'landmarks': [landmark_entity(r) for r in ordered('world.landmarks')],
         'slots': [slot_entity(r) for r in ordered('live.profession_slots')],
         'relations': [{'npc': r['npc_id'], 'other': r['other_id'], 'kind': r['kind']}
                       for r in sorted(rows('live.npc_relations'), key=lambda r: (r['npc_id'], r['other_id'], r['kind']))],

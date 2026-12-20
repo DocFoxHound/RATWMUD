@@ -262,7 +262,14 @@ void Game::tendPeople(double dt)
         const bool active = (acted != operatorActivity_.end() && now() - acted->second < r.activeWithin) ||
                             (e && e->lastPoseAt >= 0 && world_.time() - e->lastPoseAt < r.activeWithin);
         if (active)
-            personOf(accountKey(c)).playedSeconds += minute;
+        {
+            const auto acc = accountKey(c);
+            auto& p = personOf(acc);
+            const int prevHours = int(std::floor(std::max(0.0, p.playedSeconds) / 3600.0));
+            p.playedSeconds += minute;
+            if (int(std::floor(std::max(0.0, p.playedSeconds) / 3600.0)) > prevHours)
+                checkUnlocks(acc);
+        }
     }
 }
 

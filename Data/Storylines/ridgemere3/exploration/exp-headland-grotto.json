@@ -1,0 +1,248 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-headland-grotto",
+  "title": "Lanterns on the North Headland",
+  "prefix": "hg",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf uncovered the coastal smuggling link to North Headland Sea-Grotto."
+    }
+  ],
+  "quests": [
+    {
+      "id": "headland_grotto",
+      "title": "Lanterns on the North Headland",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A hidden coastal dead-drop near Grayrock points to Brine-Paw's tidal cave beneath the North Headland\u2014and an ancient carved stone hidden behind the smugglers' casks.",
+      "objectives": [
+        {
+          "id": "search_howl_stone",
+          "label": "Enter the North Headland Sea-Grotto, click Smell or sit still behind the casks to reveal the First Howl Stone, and search its base.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_headland_grotto_stone"
+          }
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Followed coastal signal-lanterns into the North Headland Sea-Grotto and uncovered the ancient First Howl Stone behind Brine-Paw's casks."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Headland Scout",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "harness_lantern",
+          "quantity": 1,
+          "tag": "headland_brass",
+          "name": "Headland Smuggler Brass Lantern",
+          "keep": true
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "town",
+          "town": "ridgemere",
+          "key": "exp_headland_grotto",
+          "value": "explored",
+          "days": 90,
+          "keep": true,
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_mab_carlisle",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "You still smell of wet headland basalt and tarred casks. Careful who sees that brass lantern near the Wharf."
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_cache_start",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_grayrock_watch_cache"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "headland_grotto",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_0_0",
+            "x": 156,
+            "y": 146,
+            "player": "$actor",
+            "label": "North Headland Sea-Grotto",
+            "minutes": 150
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The salt-stained note names a tidal grotto on the North Headland, where smugglers hid casks behind an ancient carved stone."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_grotto_mouth_start",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_headland_grotto"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "headland_grotto",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Tarred smuggler-oak and ancient mineral cedar drift out of the tidal cavern\u2014step inside and let your nose find what lies behind the barrels."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Signal-mirrors along the western cliffs mark a hidden tidal cave beneath the North Headland.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Finding the Grayrock dead-drop and searching the First Howl Stone inside the grotto completes quest",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_grayrock_watch_cache",
+          "cell": "w_ridgemere_0_2"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_headland_grotto_stone",
+          "cell": "exp_int_sea_grotto"
+        }
+      ],
+      "expectTriggers": [
+        "t_cache_start"
+      ],
+      "expectQuests": {
+        "headland_grotto": {
+          "player-ash": "done"
+        }
+      }
+    },
+    {
+      "name": "Entering directly from the North Headland Sea-Grotto scent also starts and completes quest",
+      "cohort": [
+        "player-birch"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_headland_grotto",
+          "cell": "w_ridgemere_0_0"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_headland_grotto_stone",
+          "cell": "exp_int_sea_grotto"
+        }
+      ],
+      "expectTriggers": [
+        "t_grotto_mouth_start"
+      ],
+      "expectQuests": {
+        "headland_grotto": {
+          "player-birch": "done"
+        }
+      }
+    }
+  ]
+}

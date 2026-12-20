@@ -164,6 +164,8 @@ struct Battle
     std::vector<BattleDrop> drops;
     std::string truceBy;                // Who offered a truce now on the table ("" for none).
     bool truced = false;                // It ended in a truce: no one stays hostile after it.
+    bool rpPace = false;                // Optional roleplay pace: slower bars and 90s turns for players writing IC beats.
+    double rpBeatUntil = -1;            // Speaking IC mid-fight briefly pauses Haste so others can read the line.
     // Its terms (doc 37): "blood" (the first wound ends it), "yield" (who would go down yields instead: no one bleeds
     // out), "spar" (as yield, and nothing bleeds or burns, a blade strikes blunted, bruises at worst: doc 53, 5), or
     // "death" (doc 33's rules: the Downed bleed and may die). A challenge names them; other fights are to the death.
@@ -245,9 +247,11 @@ namespace battle
 // Placeholder numbers, to be tuned with play (doc 33).
 constexpr int ArenaWidth = 64, ArenaHeight = 48;     // Twice a 32×24 map view at the default zoom.
 constexpr int GrowthFrom = 2;                        // Each fighter past these two adds a tile each way.
-constexpr double TurnSeconds = 20, TypingExtra = 15, NpcPause = 1.5;
-// The initiative bar fills in real time: at DEX 50 (a gain of 11) in twenty-five seconds.
-constexpr double MeterPerSecond = 100.0 / (11 * 25);
+constexpr double TurnSeconds = 20, TypingExtra = 15, NpcPause = 0.9;
+// Optional roleplay pace in a fight: slower bars, 90s turns, and a brief beat when anyone speaks IC.
+constexpr double RpPaceFactor = 0.35, RpTurnSeconds = 90.0, RpBeatSeconds = 12.0, RpSpeakPause = 4.0;
+// The initiative bar fills in real time: at DEX 50 (a gain of 11) in twelve seconds (~4.8s with Haste 2.5).
+constexpr double MeterPerSecond = 100.0 / (11 * 12);
 // Resting a turn (no move): the stamina back at the next turn, this many times over.
 constexpr double RestFactor = 2;
 // Combat injuries (doc 38): a bite or sword blow this hard bleeds (damage a turn, for turns); any blow this hard

@@ -1,0 +1,1521 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "camp-old-stones",
+  "title": "Keepers of the Old Stones Campaign: The Gospel of Fire or Silence",
+  "prefix": "cos",
+  "audience": {
+    "kind": "everyone",
+    "days": 60
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "act1",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Old Stones Act I: Dust and Ribbons."
+    },
+    {
+      "id": "act2",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Old Stones Act II: The Mundane Puzzle."
+    },
+    {
+      "id": "act3",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Old Stones Act III: The Forbidden Vault."
+    },
+    {
+      "id": "vault_path",
+      "type": "switch",
+      "scope": "player",
+      "note": "Chose Honorable (Warden) vs. Shadow (Syndicate) path into the Warden Vault."
+    },
+    {
+      "id": "act4",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Old Stones Act IV: The Gospel of Fire or Silence."
+    },
+    {
+      "id": "gospel_chosen",
+      "type": "switch",
+      "scope": "player",
+      "note": "Chose Devout, Heretic, or Shadow Prelate ending."
+    },
+    {
+      "id": "heretic_hunters",
+      "type": "switch",
+      "scope": "story",
+      "note": "Warden Hunt interceptors dispatched against the Heretic."
+    },
+    {
+      "id": "side_confess",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started The Whispering Confessional sidequest."
+    },
+    {
+      "id": "side_relics",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Relic Recovery sidequest."
+    },
+    {
+      "id": "barrow_foes",
+      "type": "switch",
+      "scope": "story",
+      "note": "Barrow scavengers confronted."
+    },
+    {
+      "id": "side_library",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started The Heretic's Library sidequest."
+    }
+  ],
+  "quests": [
+    {
+      "id": "stones_act1_ribbons",
+      "title": "Act I: Dust and Ribbons",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Assist the Canonization Project by cataloging red-ribboned scrolls, decoding a hymn of captivity, and uncovering a bricked-over mosaic in the Cathedral crypt.",
+      "objectives": [
+        {
+          "id": "o1_1_table",
+          "label": "1.1 The Clerk's Errand: Examine The Concord Stone-Rubbing Table at The Records Office to catalog antique scrolls.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_hq_old_stones"
+          }
+        },
+        {
+          "id": "o1_1_annex",
+          "label": "1.1 The Clerk's Errand: Search The Highmere Hermitage annex to recover two missing parish scrolls.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_highmere_hermitage"
+          },
+          "after": [
+            "o1_1_table"
+          ]
+        },
+        {
+          "id": "o1_2_hymn",
+          "label": "1.2 The Drinking Song: Translate the tattered captivity hymn with Head Keeper Elara Chalkwell.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_archivist_elara"
+          },
+          "after": [
+            "o1_1_annex"
+          ]
+        },
+        {
+          "id": "o1_3_crypt",
+          "label": "1.3 Beneath the Nave: Search The Bricked-Over Catacomb Mosaic inside the Cathedral crypt to uncover the falling black wolf.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_cathedral_catacombs_mosaic"
+          },
+          "after": [
+            "o1_2_hymn"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "old_stones_circle",
+          "points": 8,
+          "reason": "Decoded the dead liturgical script and uncovered the hidden crypt mosaic.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "printed_book",
+          "quantity": 1,
+          "tag": "old_stones_lexicon",
+          "name": "Red-Ribboned Lexicon of the Dead Script",
+          "keep": true
+        }
+      ]
+    },
+    {
+      "id": "stones_act2_puzzle",
+      "title": "Act II: The Mundane Puzzle",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Piece together the cipher from drowned abbey scrolls and a desert monolith\u2014unmasking the Bright One and the Dark One\u2014then face the Concord Inquisitor.",
+      "objectives": [
+        {
+          "id": "o2_1_abbey",
+          "label": "2.1 The Sunken Annex: Search The Drowned Abbey Reliquary to read the matched property deed and burial rite.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_swamp_abbey_scrolls"
+          }
+        },
+        {
+          "id": "o2_2_monolith",
+          "label": "2.2 The Desert Monolith: Search The Shrine of the Falling Star in the Red Waste to read the unedited pre-Concord chronicle.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_desert_dark_one_shrine"
+          },
+          "after": [
+            "o2_1_abbey"
+          ]
+        },
+        {
+          "id": "o2_3_inquisitor",
+          "label": "2.3 The Fork in the Robe: Meet Concord Inquisitor Thorne Ashveil at Ridgemere Cathedral.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_concord_inquisitor_thorne"
+          },
+          "after": [
+            "o2_2_monolith"
+          ]
+        },
+        {
+          "id": "o2_3_broker",
+          "label": "2.3 The Fork in the Robe: Hear Verrick Coalwhisker's quiet offer at The Knucklebones for dirt on Church leadership.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_sump_broker_verrick"
+          },
+          "after": [
+            "o2_3_inquisitor"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "old_stones_circle",
+          "points": 10,
+          "reason": "Decoded the hidden pre-Concord history of the Bright One and Dark One.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Decoded the pre-Concord cipher naming the Bright One a Blood Wolf tyrant and the Dark One founder of the Wardens."
+        }
+      ]
+    },
+    {
+      "id": "stones_act3_vault",
+      "title": "Act III: The Forbidden Vault",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Choose the Honorable Path (Warden permission) or Shadow Path (Syndicate burglary) to breach Whitefang's Archive Vault and read the unredacted Founding Accord.",
+      "objectives": [
+        {
+          "id": "o3_2_way_in",
+          "label": "3.2 Two Ways In: Earn scholarly access from Marshal Aldric Frosthem (Honorable Path) OR hire Kestrel Cinderpaw (Shadow Path).",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_warden_marshal",
+                "rm_sump_lieutenant_kestrel"
+              ]
+            }
+          }
+        },
+        {
+          "id": "o3_3_accord",
+          "label": "3.3 The Concord's Lie: Search The Black-and-Silver Archive Vault at Whitefang Outpost to read the original Founding Accord.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_warden_order_vault"
+          },
+          "after": [
+            "o3_2_way_in"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "old_stones_circle",
+          "points": 10,
+          "reason": "Recovered the unredacted Founding Accord from the Warden Order Vault.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "stones_act4_gospel",
+      "title": "Act IV: The Gospel of Fire or Silence",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Decide the fate of the world-shattering Codex: seal it with Abbot Lionel (Devout), preach it at Northgate Square (Heretic), or blackmail the Church via Verrick (Shadow Prelate).",
+      "objectives": [
+        {
+          "id": "o4_1_decide",
+          "label": "4.1 The Confrontation: Hand the Codex to Abbot Lionel (Devout), hand copies to Verrick (Shadow Prelate), OR examine Northgate Bridge to preach the raw truth (Heretic)!",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_lionel_ropestack",
+                "rm_sump_broker_verrick"
+              ]
+            }
+          }
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "printed_book",
+          "quantity": 1,
+          "tag": "unredacted_codex",
+          "name": "Codex of the Unredacted Founding Accord",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Uncovered the Founding Accord and decided whether Ridgemere lives in Silence, Fire, or Shadow."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "founding_accord_truth",
+          "value": "decided",
+          "days": 180,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "stones_side_confessional",
+      "title": "Clerical Mystery: The Whispering Confessional",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Priest Agnes Wetley suffers nightmares after hearing a murderer's confession. Decide whether to uphold the sacred seal or tip off the Watch.",
+      "objectives": [
+        {
+          "id": "wc_choose",
+          "label": "Uphold the sacred seal with Abbot Lionel Ropestack OR quietly tip off Commander Corra Slagmore.",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_lionel_ropestack",
+                "rm_corra_slagmore"
+              ]
+            }
+          }
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "old_stones_circle",
+          "points": 5,
+          "reason": "Resolved the crisis of the Whispering Confessional.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "stones_side_relics",
+      "title": "Clerical Duty: Relic Recovery",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Clear scavengers out of the ancient Shepherd's Barrow to recover stolen silver chalices and pre-Concord carvings.",
+      "objectives": [
+        {
+          "id": "rr_barrow",
+          "label": "Examine The Shepherd's Barrow in the Larkdowns to confront the relic scavengers.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_shepherds_barrow"
+          }
+        },
+        {
+          "id": "rr_clear",
+          "label": "Drive off the barrow scavengers.",
+          "on": "foe defeated",
+          "match": {
+            "target": "barrow_scavengers"
+          },
+          "after": [
+            "rr_barrow"
+          ]
+        },
+        {
+          "id": "rr_return",
+          "label": "Return the recovered silver chalices to Elara Chalkwell at The Records Office.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_archivist_elara"
+          },
+          "after": [
+            "rr_clear"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "old_stones_circle",
+          "points": 6,
+          "reason": "Recovered stolen pre-Concord relics from the Shepherd's Barrow.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "stones_side_library",
+      "title": "Clerical Mystery: The Heretic's Library",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Locate a banned pre-Concord treatise hidden in the Whitefangs\u2014turn it over to the Inquisitor to burn, or save it for Elara's archive.",
+      "objectives": [
+        {
+          "id": "hl_find",
+          "label": "Search The Snow-Buried Courier Pack in the Whitefangs to recover the banned pre-Concord book.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_whitefangs_buried_pack"
+          }
+        },
+        {
+          "id": "hl_decide",
+          "label": "Hand the banned book to Inquisitor Thorne (burn it) OR Archivist Elara Chalkwell (preserve and study it).",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_concord_inquisitor_thorne",
+                "rm_archivist_elara"
+              ]
+            }
+          },
+          "after": [
+            "hl_find"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "old_stones_circle",
+          "points": 5,
+          "reason": "Decided the fate of the banned pre-Concord treatise.",
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "to_start_act1",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_lionel_ropestack"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act1"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "stones_act1_ribbons",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Abbot Lionel Ropestack hands you a red-ribboned ledger. \"Assist the Concord's Canonization Project: catalog the scrolls at The Records Office and fetch two more from Highmere Hermitage.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act1",
+        "is": false
+      }
+    },
+    {
+      "id": "to_start_act2",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "stones_act1_ribbons"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act2"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "stones_act2_puzzle",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Behind the crypt altar gleamed a bricked-over mosaic of a falling silver-eyed black wolf! Travel to the Sallow Fens abbey ruins and the Desert Shrine to trace the rest of the cipher.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act2",
+        "is": false
+      }
+    },
+    {
+      "id": "to_start_act3",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "stones_act2_puzzle"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act3"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "stones_act3_vault",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The scrolls reveal the unthinkable: the Bright One was a mortal Blood Wolf tyrant, and the Dark One was his Blinker lover who founded the Warden Order! Reach Whitefang's Archive Vault for the final proof.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act3",
+        "is": false
+      }
+    },
+    {
+      "id": "to_vault_honor",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_warden_marshal"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "vault_path"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "warden_order",
+            "points": 5,
+            "reason": "Earned rare scholarly permission to view Whitefang's outer archives.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Honorable Path: Marshal Aldric Frosthem granted you escorted access to the Black-and-Silver Archive Vault."
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act3",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "vault_path",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "to_vault_shadow",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_sump_lieutenant_kestrel"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "vault_path"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "sump_syndicate",
+            "points": 5,
+            "reason": "Hired Sump burglars to slip into Whitefang's Archive Vault.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Shadow Path: Kestrel Cinderpaw slipped you duplicate lock-picks for Whitefang's Archive Vault."
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act3",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "vault_path",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "to_start_act4",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "stones_act3_vault"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act4"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "stones_act4_gospel",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The unredacted Founding Accord proves the Canonization Project exists to DESTROY every scroll that remembers! Choose: Abbot Lionel (Devout), Examine Northgate Bridge (Heretic), or Verrick (Shadow Prelate).",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act4",
+        "is": false
+      }
+    },
+    {
+      "id": "to_end_devout",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_lionel_ropestack"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "gospel_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Keeper of the Sealed Canon",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "old_stones_circle",
+            "points": 10,
+            "reason": "Sealed the dangerous truth to preserve civic stability.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "council_of_houses",
+            "points": 8,
+            "reason": "Upheld Church and Concord stability in Ridgemere.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "old_stones_ending",
+            "value": "devout_silence",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Ending \u2014 The Devout Path: You seal the unredacted Accord behind stone and velvet. The world keeps its peace, and the Cathedral raises you to high rank over Ridgemere's politics.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "gospel_chosen",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "to_end_heretic",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_ridgemere_main_gates"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "gospel_chosen"
+        },
+        {
+          "do": "turn on",
+          "var": "heretic_hunters"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "objective.complete",
+            "quest": "stones_act4_gospel",
+            "objective": "o4_1_decide",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Heretic of the Unredacted Word",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "old_stones_circle",
+            "points": -10,
+            "reason": "Preached the forbidden truth of the Bright One in open square.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "warden_order",
+            "points": -10,
+            "reason": "Declared an Enemy of the Concord and Warden Order.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "warrant.issue",
+            "player": "$actor",
+            "town": "ridgemere",
+            "fine": 150,
+            "reason": "Heresy against the Concord Canon and unsealing the Founding Accord.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "warden_heretic_hunters",
+            "name": "Concord & Warden Hunt Squad",
+            "cell": "w_ridgemere_1_0",
+            "x": 122,
+            "y": 124,
+            "strength": "champion",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Inquisitorial enforcers and Warden trackers dispatched immediately to silence the Heretic."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "old_stones_ending",
+            "value": "heretic_fire",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "world",
+            "text": "HERESY AT NORTHGATE! Translated pamphlets scatter across Ridgemere proclaiming the Bright One a Blood Wolf tyrant and the Dark One founder of the Wardens! Concord Hunt Orders have been issued!"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "gospel_chosen",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "to_end_shadow",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_sump_broker_verrick"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "gospel_chosen"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Shadow Prelate of Ridgemere",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "sump_syndicate",
+            "points": 10,
+            "reason": "Turned the unredacted Founding Accord into permanent leverage over the Church.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "old_stones_ending",
+            "value": "shadow_prelate",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Ending \u2014 The Shadow Prelate: With Syndicate-backed copies hanging over Abbot Lionel and Inquisitor Thorne, you rule Ridgemere's altar politics from behind the curtain.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "gospel_chosen",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "to_side_confess",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_agnes_wetley"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_confess"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "stones_side_confessional",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Agnes Wetley trembles beside the nave pillar. \"A killer confessed to me last night. Do we guard the sacred seal with Abbot Lionel, or warn Commander Slagmore before he strikes again?\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_confess",
+        "is": false
+      }
+    },
+    {
+      "id": "to_side_relics",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_archivist_elara"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_relics"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "stones_side_relics",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Elara Chalkwell adjusts her ink-stained cuffs. \"Grave-scavengers broke into the Shepherd's Barrow and lifted pre-Concord silver chalices. Drive them off and bring the relics back!\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_relics",
+        "is": false
+      }
+    },
+    {
+      "id": "to_barrow_foes",
+      "audience": "participant",
+      "on": "poi examined",
+      "match": {
+        "target": "poi_shepherds_barrow"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "barrow_foes"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "barrow_scavengers",
+            "name": "Barrow Relic Scavengers",
+            "cell": "w_ridgemere_9_10",
+            "x": 120,
+            "y": 120,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Armed tomb-robbers prying silver chalices out of the ancient Shepherd's Barrow."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Scavengers scramble up from the barrow trench with stolen silver glinting in their packs!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "side_relics",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "barrow_foes",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "to_side_library",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_concord_inquisitor_thorne"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_library"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "stones_side_library",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Inquisitor Thorne narrows his eyes. \"A banned pre-Concord treatise was lost in a courier pack up in the Whitefangs. Recover it\u2014and see that it reaches the right fire.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_library",
+        "is": false
+      }
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Speak with Abbot Lionel Ropestack inside Ridgemere Cathedral to begin the Keepers of the Old Stones campaign.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Old Stones Path 1: Honorable Vault + Devout ending + all 3 clerical sidequests",
+      "cohort": [
+        "player-os1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-os1",
+          "target": "rm_lionel_ropestack",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-os1",
+          "target": "poi_hq_old_stones",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-os1",
+          "target": "poi_highmere_hermitage",
+          "cell": "w_ridgemere_6_1"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-os1",
+          "target": "rm_archivist_elara",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e5",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-os1",
+          "target": "poi_cathedral_catacombs_mosaic",
+          "cell": "r2_the_cathedral_of_ridgemere_crypt"
+        },
+        {
+          "id": "e6",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-os1",
+          "target": "poi_swamp_abbey_scrolls",
+          "cell": "w_ridgemere_4_13"
+        },
+        {
+          "id": "e7",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-os1",
+          "target": "poi_desert_dark_one_shrine",
+          "cell": "w_ridgemere_14_10"
+        },
+        {
+          "id": "e8",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-os1",
+          "target": "rm_concord_inquisitor_thorne",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e9",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-os1",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e10",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-os1",
+          "target": "rm_warden_marshal",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e11",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-os1",
+          "target": "poi_warden_order_vault",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e12",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-os1",
+          "target": "rm_lionel_ropestack",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e13",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-os1",
+          "target": "rm_agnes_wetley",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e14",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-os1",
+          "target": "rm_corra_slagmore",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e15",
+          "kind": "poi examined",
+          "day": 5,
+          "actor": "player-os1",
+          "target": "poi_shepherds_barrow",
+          "cell": "w_ridgemere_9_10"
+        },
+        {
+          "id": "e16",
+          "kind": "foe defeated",
+          "day": 5,
+          "actor": "player-os1",
+          "target": "barrow_scavengers",
+          "cell": "w_ridgemere_9_10"
+        },
+        {
+          "id": "e17",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-os1",
+          "target": "rm_archivist_elara",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e18",
+          "kind": "poi searched",
+          "day": 5,
+          "actor": "player-os1",
+          "target": "poi_whitefangs_buried_pack",
+          "cell": "w_ridgemere_12_2"
+        },
+        {
+          "id": "e19",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-os1",
+          "target": "rm_archivist_elara",
+          "cell": "r2_the_records_office"
+        }
+      ],
+      "expectQuests": {
+        "stones_act4_gospel": {
+          "player-os1": "done"
+        },
+        "stones_side_confessional": {
+          "player-os1": "done"
+        },
+        "stones_side_relics": {
+          "player-os1": "done"
+        },
+        "stones_side_library": {
+          "player-os1": "done"
+        }
+      }
+    },
+    {
+      "name": "Old Stones Path 2: Shadow Vault + Heretic Path (World Announcement + Warrant + Warden Hunters)",
+      "cohort": [
+        "player-os2"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-os2",
+          "target": "rm_lionel_ropestack",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-os2",
+          "target": "poi_hq_old_stones",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-os2",
+          "target": "poi_highmere_hermitage",
+          "cell": "w_ridgemere_6_1"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-os2",
+          "target": "rm_archivist_elara",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e5",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-os2",
+          "target": "poi_cathedral_catacombs_mosaic",
+          "cell": "r2_the_cathedral_of_ridgemere_crypt"
+        },
+        {
+          "id": "e6",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-os2",
+          "target": "poi_swamp_abbey_scrolls",
+          "cell": "w_ridgemere_4_13"
+        },
+        {
+          "id": "e7",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-os2",
+          "target": "poi_desert_dark_one_shrine",
+          "cell": "w_ridgemere_14_10"
+        },
+        {
+          "id": "e8",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-os2",
+          "target": "rm_concord_inquisitor_thorne",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e9",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-os2",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e10",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-os2",
+          "target": "rm_sump_lieutenant_kestrel",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e11",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-os2",
+          "target": "poi_warden_order_vault",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e12",
+          "kind": "poi examined",
+          "day": 4,
+          "actor": "player-os2",
+          "target": "poi_ridgemere_main_gates",
+          "cell": "w_ridgemere_1_0"
+        }
+      ],
+      "expectQuests": {
+        "stones_act4_gospel": {
+          "player-os2": "done"
+        }
+      }
+    },
+    {
+      "name": "Old Stones Path 3: Shadow Prelate (Syndicate Blackmail)",
+      "cohort": [
+        "player-os3"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-os3",
+          "target": "rm_lionel_ropestack",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-os3",
+          "target": "poi_hq_old_stones",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-os3",
+          "target": "poi_highmere_hermitage",
+          "cell": "w_ridgemere_6_1"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-os3",
+          "target": "rm_archivist_elara",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e5",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-os3",
+          "target": "poi_cathedral_catacombs_mosaic",
+          "cell": "r2_the_cathedral_of_ridgemere_crypt"
+        },
+        {
+          "id": "e6",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-os3",
+          "target": "poi_swamp_abbey_scrolls",
+          "cell": "w_ridgemere_4_13"
+        },
+        {
+          "id": "e7",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-os3",
+          "target": "poi_desert_dark_one_shrine",
+          "cell": "w_ridgemere_14_10"
+        },
+        {
+          "id": "e8",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-os3",
+          "target": "rm_concord_inquisitor_thorne",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e9",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-os3",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e10",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-os3",
+          "target": "rm_sump_lieutenant_kestrel",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e11",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-os3",
+          "target": "poi_warden_order_vault",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e12",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-os3",
+          "target": "rm_sump_broker_verrick",
+          "cell": "r2_the_knucklebones"
+        }
+      ],
+      "expectQuests": {
+        "stones_act4_gospel": {
+          "player-os3": "done"
+        }
+      }
+    }
+  ]
+}

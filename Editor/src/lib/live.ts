@@ -150,7 +150,8 @@ export function diff(a: Project, b: Project): Op[] {
 
     const lists: [string, (p: Project) => {id: string}[], (p: Project, v: never) => unknown][] = [
         ['cell', p => p.cells, (_, c) => meta(c as M.WorldCell)],
-        ['link', p => p.links, (_, v) => v], ['faction', p => p.factions, (_, v) => v], ['chapter', p => p.chapters, (_, v) => v],
+        ['link', p => p.links, (_, v) => v], ['landmark', p => p.landmarks ?? [], (_, v) => v],
+        ['faction', p => p.factions, (_, v) => v], ['chapter', p => p.chapters, (_, v) => v],
         ['person', p => p.people, (_, v) => v], ['slot', p => p.slots, (_, v) => v], ['route', p => p.routes, (_, v) => v],
     ];
     for (const [kind, list, value] of lists) {
@@ -251,6 +252,7 @@ export function applyChanges(p: Project, changes: {key: string; after: unknown}[
             case 'herb': p.herbPatch = after as Place | null; break;
             case 'economy': if (after) p.economy = after as M.Economy; break;
             case 'link': p.links = upsert(p.links, rest, after as M.Link | null); break;
+            case 'landmark': p.landmarks = upsert(p.landmarks ?? [], rest, after as M.Landmark | null); break;
             case 'faction': p.factions = upsert(p.factions, rest, after as M.Faction | null); break;
             case 'chapter': p.chapters = upsert(p.chapters, rest, after as M.Chapter | null); break;
             case 'person': p.people = upsert(p.people, rest, after as M.Person | null); break;

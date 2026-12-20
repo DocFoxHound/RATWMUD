@@ -8,7 +8,7 @@ import {Amber, Blue, Sage} from '../theme.ts';
 import {drawPortrait, type Portraits} from '../portrait.ts';
 import {arr, bool, boundedNum, clamp, envNumber, num, obj, str} from '../../game/json.ts';
 import {dayLabel, lawLabel, paceLabel, postureLabel, restLabel, scentLabel, readLoad, loadCost} from '../../game/labels.ts';
-import {GroundTarget, type EntityView, type GameState} from '../../game/state.ts';
+import {entityExpression, GroundTarget, type EntityView, type GameState} from '../../game/state.ts';
 import {inSight} from '../../game/inSight.ts';
 import {Commands} from '../../game/commands.ts';
 import {wheelEntries, wheelInGroup, WheelGroups} from '../../game/wheel.ts';
@@ -18,6 +18,7 @@ import {describeWolf, lookAt, type Look} from '../../game/look.ts';
 import {Dialogs} from './dialogs.ts';
 import {CinematicPanel} from './cinematic.ts';
 import {DialogueWindow} from './dialogue.ts';
+import {SceneStage} from './stage.ts';
 import {MapRenderer, MapScales} from '../../game/minimap.ts';
 import {artCache} from '../artwork.ts';
 import {drawGear, gearDoll} from './gear.ts';
@@ -83,6 +84,7 @@ export class Hud {
     private dialogs: Dialogs;
     private dialogue: DialogueWindow;
     private cinematic: CinematicPanel;
+    private stage: SceneStage;
     // The surroundings bar: the place, the time of day, the weather, what kind of day, the senses.
     private mapPlace: HTMLElement;
     private timeIcon: HTMLElement;
@@ -129,6 +131,9 @@ export class Hud {
     private fanfareKicker: HTMLElement;
     private fanfareTitle: HTMLElement;
     private fanfareText: HTMLElement;
+    private discovery: HTMLElement;
+    private discoveryTitle: HTMLElement;
+    private discoverySub: HTMLElement;
     private minimap: HTMLCanvasElement;
     private mapRenderer = new MapRenderer(pageSurface);
     private tooltip: HTMLElement;
@@ -178,14 +183,24 @@ export class Hud {
         this.timeIcon = el('span', 'env-icon time-icon', env);
         this.weatherIcon = el('span', 'env-icon weather-icon', env);
         this.day = el('span', 'label gold day-kind', env);
-        // The senses here (sight, hearing, scent) as an eye, an ear and a nose, open or closed as they work.
+        // The senses here (sight, hearing, scent) as an eye, an ear and a nose—each clickable for Look, Listen, and Smell!
         const senses = el('div', 'env-icons senses-icons', head);
-        for (const sense of ['sight', 'hearing', 'scent'] as const) this.senseIcons.set(sense, el('span', `env-icon sense-icon ${sense}`, senses));
+        const senseAction: Record<'sight' | 'hearing' | 'scent', 'look' | 'listen' | 'smell'> = {
+            sight: 'look', hearing: 'listen', scent: 'smell',
+        };
+        for (const sense of ['sight', 'hearing', 'scent'] as const) {
+            const icon = el('span', `env-icon sense-icon ${sense}`, senses);
+            icon.style.cursor = 'pointer';
+            icon.addEventListener('click', () => state.sendAction(senseAction[sense]));
+            this.senseIcons.set(sense, icon);
+        }
         const views = el('div', 'tabs', head);
         button('−', 'tab zoom', views, () => act('zoom', 'out')).title = 'Zoom out (−)';
         button('+', 'tab zoom', views, () => act('zoom', 'in')).title = 'Zoom in (=)';
         this.localTab = button('LOCAL MAP', 'tab', views, () => act('local'));
         this.worldTab = button('WORLD MAP', 'tab', views, () => act('world'));
+        const smellTab = button('SMELL', 'tab', views, () => state.sendAction('smell'));
+        smellTab.title = 'Take in nearby scents, reveal hidden landmarks, and pick up investigation trails';
         this.trackTab = button('TRACK', 'tab', views, () => act('track'));
         this.trackTab.title = 'Track game: smell for trails, follow their marks, then hunt';
         // The keys, on the pointer (what the bottom bar used to say).
@@ -316,6 +331,11 @@ export class Hud {
         this.dialogs = new Dialogs(this.root, state, portraits);
         this.cinematic = new CinematicPanel(this.mapWrap,state,portraits);
         this.dialogue = new DialogueWindow(this.mapWrap, state, portraits);   // (Talk and Trade: doc 83.)
+        this.stage = new SceneStage(this.mapWrap, state, portraits);
+        this.discovery = el('div', 'discovery-banner', this.mapWrap);
+        this.discoveryTitle = el('div', 'discovery-title', this.discovery);
+        this.discoverySub = el('div', 'discovery-sub', this.discovery);
+        show(this.discovery, false);
         // The fight screen (doc 37): its parts sit in the map, the side, under the map and above the composer.
         this.combat = new CombatScreen(state, portraits, {map: this.mapWrap, side, center, before: this.looking, story: this.story.root,
             storyBefore: this.story.root.querySelector('.composer-bar') as HTMLElement});
@@ -382,6 +402,13 @@ export class Hud {
         this.dialogs.update();
         this.dialogue.update();
         this.cinematic.update();
+        this.stage.update();
+        const disc = s.discoveryBanner && s.clock < s.discoveryBanner.until ? s.discoveryBanner : null;
+        show(this.discovery, !!disc);
+        if (disc) {
+            setText(this.discoveryTitle, `${disc.glyph} DISCOVERED · ${disc.name.toUpperCase()}`);
+            setText(this.discoverySub, disc.scentSummary ? `On the air: ${disc.scentSummary}` : disc.kind);
+        }
     }
 
     private drawMinimap() {
@@ -436,7 +463,8 @@ export class Hud {
             return d < 1.5 ? 'here' : `${Arrows[((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8]} ${d.toFixed(0)}`;
         };
         const places = others.map(where);
-        const key = `${others.map((e, i) => `${e.id}:${places[i]}`).join('|')}#${s.highlight}#${s.hoveredEntity}#${s.talkTargets.join(',')}`;
+        const exprs = others.map(e => entityExpression(e, s.clock));
+        const key = `${others.map((e, i) => `${e.id}:${places[i]}:${exprs[i]}`).join('|')}#${s.highlight}#${s.hoveredEntity}#${s.talkTargets.join(',')}`;
         const fresh = s.snapshot !== this.sightSnapshot || this.portraits.version !== this.sightPortraits || s.clock - this.sightFilled >= 1;
         if (!fresh && key === this.sightKey) return;
         this.sightKey = key;
@@ -456,7 +484,7 @@ export class Hud {
             // Keep the list in order of distance without rebuilding it.
             if (r.row !== before) this.sightList.insertBefore(r.row, before);
             before = r.row.nextElementSibling;
-            if (fresh || r.drawn === '') this.fillRow(r, e);
+            if (fresh || r.drawn === '' || !r.drawn.endsWith(`"${exprs[i]}"]`)) this.fillRow(r, e);
             setClass(r.row, 'targeted', s.talkTargets.includes(e.id));
             setClass(r.row, 'highlight', s.highlight === e.id || s.hoveredEntity === e.id);
             setText(r.where, places[i]);
@@ -491,13 +519,15 @@ export class Hud {
         }
         // The wolf's painted face in its own fur (doc 81), or its uploaded picture: painted again only when the look
         // changes (each look at this size is kept by the painted wolves, so dozens in sight cost one paint each).
-        const look = JSON.stringify([e.appearance, e.artwork, !!artCache.get(e.artwork), this.portraits.version]);
+        const expr = entityExpression(e, this.s.clock);
+        const look = JSON.stringify([e.appearance, e.artwork, !!artCache.get(e.artwork), this.portraits.version, expr]);
         if (r.drawn !== look) {
             const c = r.portrait.getContext('2d');
             if (c) {
                 c.clearRect(0, 0, r.portrait.width, r.portrait.height);
                 // Nothing for a hunt's game (no appearance) or until the paintings have arrived (the version changes).
-                drawPortrait(c, this.portraits, e.appearance, 0, 0, r.portrait.width, r.portrait.height, e.artwork, {view: 'face', pad: 0.04});
+                drawPortrait(c, this.portraits, e.appearance, 0, 0, r.portrait.width, r.portrait.height,
+                    expr === 'normal' ? e.artwork : undefined, {view: 'face', expression: expr, pad: 0.03});
                 r.drawn = look;
             }
         }

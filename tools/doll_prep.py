@@ -49,10 +49,31 @@ DOLLS_DIR = ROOT / 'Data/Wolves/sources/dolls'
 ASSETS_DIR = ROOT / 'Data/Wolves/assets'
 FACES_DIR = ASSETS_DIR / 'faces'
 DEFAULT_FACE = FACES_DIR / 'mouth_closed.zip'
+DEFAULT_EXPRESSIONS = ROOT / 'Wolf_Face_Expressions.zip'
 PALETTE = ROOT / 'Data/Wolves/palette.json'
 ASSETS = ROOT / 'Client/src/assets/wolves'
+EXPRESSION_ASSETS = ROOT / 'Client/public/wolves/expressions'
 MARGIN = 6
+EXPRESSION_MAX_DIM = 512
 SHADOW_LUMA = 131.0 / 255.0
+
+# Fixed colour LUT entries appended after the 46 fur/eye layers (indices 47..49) for full-colour MOUTH layers.
+# Must match FixedMouthColours in Client/src/ui/fur.ts.
+MOUTH_PALETTE = (
+    (225, 225, 225),   # 47: teeth
+    (177, 126, 115),   # 48: tongue / light inner mouth
+    (141, 112, 106),   # 49: dark inner mouth / gums
+)
+MOUTH_BASE_IDX = 47
+
+EXPRESSION_FOLDERS = (
+    ('female-small', 'Female_Small_Face'),
+    ('female-medium', 'Female_Average_Face'),
+    ('female-large', 'Female_Tall_Face'),
+    ('male-small', 'Male_Small_Face'),
+    ('male-medium', 'Male_Average_Face'),
+    ('male-large', 'Male_Tall_Face'),
+)
 
 DOLL_ARCHIVES = (
     ('female-small', 'Female_Small.zip'),
@@ -299,6 +320,7 @@ FIXED_FACE_SUFFIXES = ('EYE_WHITES', 'NOSE', 'TEETH')
 _FUR_SUFFIX_MAP = {suf: idx + 1 for idx, suf in enumerate(EXPECTED_SUFFIXES)}
 _ALL_FACE_SUFFIXES = sorted(
     [(suf, 'fur', idx) for suf, idx in _FUR_SUFFIX_MAP.items()]
+    + [('MOUTH', 'mouth', 0)]
     + [(suf, 'fixed', 0) for suf in FIXED_FACE_SUFFIXES]
     + [('LINEART', 'lineart', 0), ('SHADOW', 'shadow', 0)],
     key=lambda item: -len(item[0]),
@@ -468,17 +490,311 @@ def pack_face_archive(path: Path) -> tuple[Image.Image, Image.Image, Image.Image
     )
 
 
+def _mouth_barycentric(rgb: np.ndarray) -> np.ndarray:
+    """Project (N, 3) float32 RGB onto the convex triangle of MOUTH_PALETTE -> (N, 3) weights summing to 1."""
+    c = np.array(MOUTH_PALETTE, dtype=np.float64)
+    v0, v1 = c[1] - c[0], c[2] - c[0]
+    d00, d01, d11 = float(np.dot(v0, v0)), float(np.dot(v0, v1)), float(np.dot(v1, v1))
+    denom = d00 * d11 - d01 * d01
+    pts = rgb.astype(np.float64)
+    vp = pts - c[0]
+    d20 = vp @ v0
+    d21 = vp @ v1
+    u1 = (d11 * d20 - d01 * d21) / denom
+    u2 = (d00 * d21 - d01 * d20) / denom
+    u0 = 1.0 - u1 - u2
+    w = np.stack([u0, u1, u2], axis=1)
+    bad = (w < 0.0).any(axis=1)
+    if bad.any():
+        bpts = pts[bad]
+        best_err = np.full(len(bpts), 1e18)
+        best_w = np.zeros((len(bpts), 3))
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            ab = c[b] - c[a]
+            t = np.clip(((bpts - c[a]) @ ab) / float(np.dot(ab, ab)), 0.0, 1.0)
+            proj = c[a] + t[:, None] * ab
+            err = ((bpts - proj) ** 2).sum(axis=1)
+            better = err < best_err
+            best_err = np.where(better, err, best_err)
+            tmp = np.zeros((len(bpts), 3))
+            tmp[:, a] = 1.0 - t
+            tmp[:, b] = t
+            best_w = np.where(better[:, None], tmp, best_w)
+        w[bad] = best_w
+    return w.astype(np.float32)
+
+
+def pack_face_layers_np(
+    layers: list[tuple[str, int, Image.Image]],
+    union_bbox: tuple[int, int, int, int],
+    max_dim: int = EXPRESSION_MAX_DIM,
+) -> tuple[Image.Image, Image.Image, Image.Image, tuple[int, int]]:
+    """Fast vectorized packer for a single face expression inside a shared per-model union bbox.
+
+    Supports all 46 fur/eye layers (indices 1..46), full-colour MOUTH layers (mapped via barycentric
+    weights onto fixed LUT indices 47..49), grayscale fixed layers (NOSE, EYE_WHITES, TEETH),
+    multiply SHADOW, and crisp top LINEART.
+    """
+    x0, y0, x1, y1 = union_bbox
+    crop_box = (x0, y0, x1 + 1, y1 + 1)
+    cw, ch = x1 - x0 + 1, y1 - y0 + 1
+    scale = min(1.0, (max_dim - 2 * MARGIN) / float(max(cw, ch)))
+    rw = max(1, round(cw * scale))
+    rh = max(1, round(ch * scale))
+    fw, fh = rw + 2 * MARGIN, rh + 2 * MARGIN
+
+    def prep(im: Image.Image) -> np.ndarray:
+        c = im.crop(crop_box)
+        if scale < 1.0:
+            c = c.resize((rw, rh), Image.LANCZOS)
+        out = np.zeros((fh, fw, 4), dtype=np.uint8)
+        out[MARGIN:MARGIN + rh, MARGIN:MARGIN + rw] = np.asarray(c)
+        return out
+
+    shadow_a = np.zeros((fh, fw), dtype=np.uint8)
+    lineart_arrs: list[np.ndarray] = []
+    stack: list[tuple[str, int, np.ndarray]] = []
+    for kind, idx, im in layers:
+        arr = prep(im)
+        if kind == 'shadow':
+            shadow_a = arr[..., 3]
+        elif kind == 'lineart':
+            lineart_arrs.append(arr)
+        else:
+            stack.append((kind, idx, arr))
+
+    rem = np.ones((fh, fw), dtype=np.float32)
+    w_fur = np.zeros((fh, fw), dtype=np.float32)
+    w_fixed = np.zeros((fh, fw), dtype=np.float32)
+    fixed_luma_num = np.zeros((fh, fw), dtype=np.float32)
+    w0 = np.zeros((fh, fw), dtype=np.float32)
+    w1 = np.zeros((fh, fw), dtype=np.float32)
+    w2 = np.zeros((fh, fw), dtype=np.float32)
+    i0 = np.zeros((fh, fw), dtype=np.uint8)
+    i1 = np.zeros((fh, fw), dtype=np.uint8)
+    i2 = np.zeros((fh, fw), dtype=np.uint8)
+
+    def push_slot(w_add: np.ndarray, idx_val: int) -> None:
+        nonlocal w0, w1, w2, i0, i1, i2
+        # Merge if idx_val is already in slot 0/1/2, else insert into top-3
+        m0 = (i0 == idx_val) & (w_add > 0)
+        m1 = (~m0) & (i1 == idx_val) & (w_add > 0)
+        m2 = (~m0) & (~m1) & (i2 == idx_val) & (w_add > 0)
+        w0 = np.where(m0, w0 + w_add, w0)
+        w1 = np.where(m1, w1 + w_add, w1)
+        w2 = np.where(m2, w2 + w_add, w2)
+        fresh = (~m0) & (~m1) & (~m2) & (w_add > 0)
+        if not fresh.any():
+            return
+        b0 = fresh & (w_add > w0)
+        b1 = fresh & (~b0) & (w_add > w1)
+        b2 = fresh & (~b0) & (~b1) & (w_add > w2)
+        nw2 = np.where(b0, w1, np.where(b1, w1, np.where(b2, w_add, w2)))
+        ni2 = np.where(b0, i1, np.where(b1, i1, np.where(b2, idx_val, i2)))
+        nw1 = np.where(b0, w0, np.where(b1, w_add, w1))
+        ni1 = np.where(b0, i0, np.where(b1, idx_val, i1))
+        nw0 = np.where(b0, w_add, w0)
+        ni0 = np.where(b0, idx_val, i0)
+        w0, w1, w2, i0, i1, i2 = nw0, nw1, nw2, ni0, ni1, ni2
+
+    shadow_scale = (1.0 - SHADOW_LUMA) / 255.0
+    ordered = [('lineart', 0, a) for a in reversed(lineart_arrs)] + list(reversed(stack))
+
+    for kind, lidx, arr in ordered:
+        a = arr[..., 3].astype(np.float32) / 255.0
+        w = a * rem
+        if not (w > 1e-6).any():
+            continue
+        rem *= (1.0 - a)
+        if kind == 'fur':
+            w_fur += w
+            push_slot(w, lidx)
+        elif kind == 'mouth':
+            w_fur += w
+            active = w > 1e-6
+            bary = _mouth_barycentric(arr[..., :3][active])
+            for m_i in range(3):
+                wm = np.zeros((fh, fw), dtype=np.float32)
+                wm[active] = w[active] * bary[:, m_i]
+                push_slot(wm, MOUTH_BASE_IDX + m_i)
+        else:
+            luma = arr[..., 0] * 0.299 + arr[..., 1] * 0.587 + arr[..., 2] * 0.114
+            if kind == 'fixed':
+                luma = luma * (1.0 - shadow_a.astype(np.float32) * shadow_scale)
+            w_fixed += w
+            fixed_luma_num += w * luma
+
+    la = np.round(w_fixed * 255.0).clip(0, 255).astype(np.uint8)
+    safe_wf = np.where(w_fixed > 1e-6, w_fixed, 1.0)
+    ll = np.where((la > 0) & (w_fixed > 1e-6), np.round(fixed_luma_num / safe_wf).clip(0, 255), 0).astype(np.uint8)
+    la_q = la.astype(np.float32) / 255.0
+    denom = np.where((1.0 - la_q) > 1e-6, 1.0 - la_q, 1.0)
+    ba = np.where((w_fur > 1e-6) & ((1.0 - la_q) > 1e-6), np.round((w_fur / denom).clip(0.0, 1.0) * 255.0), 0).clip(0, 255).astype(np.uint8)
+
+    wsum = w0 + w1 + w2
+    valid = (ba > 0) & (wsum > 1e-6)
+    safe_sum = np.where(valid, wsum, 1.0)
+    q0 = np.where(valid, np.round(w0 / safe_sum * 255.0), 0).clip(0, 255).astype(np.uint8)
+    q1 = np.where(valid, np.round(w1 / safe_sum * 255.0), 0).clip(0, 255).astype(np.uint8)
+    over = (q0.astype(np.int32) + q1.astype(np.int32)) > 255
+    q1 = np.where(over, 255 - q0, q1).astype(np.uint8)
+    q2 = np.where(valid, 255 - q0.astype(np.int32) - q1.astype(np.int32), 0)
+
+    o_i0 = np.where(valid, i0, 0).astype(np.uint8)
+    o_i1 = np.where(valid & (q1 > 0), i1, 0).astype(np.uint8)
+    o_i2 = np.where(valid & (q2 > 0), i2, 0).astype(np.uint8)
+    o_sa = np.where(valid, shadow_a, 0).astype(np.uint8)
+
+    idx_rgb = np.dstack([o_i0, o_i1, o_i2])
+    wt_rgb = np.dstack([q0, q1, ba])
+    ink_rgb = np.dstack([o_sa, la, ll])
+    return (
+        Image.fromarray(idx_rgb, 'RGB'),
+        Image.fromarray(wt_rgb, 'RGB'),
+        Image.fromarray(ink_rgb, 'RGB'),
+        (fw, fh),
+    )
+
+
+def pack_expressions_zip(
+    zip_path: Path,
+    base_out: Path,
+    expr_out: Path,
+    max_dim: int = EXPRESSION_MAX_DIM,
+    sheet_path: Path | None = None,
+) -> None:
+    """Pack all 6 models x 21 expressions from Wolf_Face_Expressions.zip.
+
+    Each model's 21 expressions share one union bounding box so crossfading between expressions keeps the
+    head, eyes and muzzle locked in place. 'normal' is written to base_out/<doll>-face-{idx,wt,ink}.png
+    (preloaded at startup); all other expressions are written to expr_out/<doll>-face-<expr>-{idx,wt,ink}.png
+    (lazy-loaded on demand).
+    """
+    if np is None:
+        raise SystemExit('numpy is required to pack expressions')
+    base_out.mkdir(parents=True, exist_ok=True)
+    expr_out.mkdir(parents=True, exist_ok=True)
+
+    folder_to_key = {folder: key for key, folder in EXPRESSION_FOLDERS}
+    # Group archive entries by (model_key, expr_slug)
+    grouped: dict[str, dict[str, list[str]]] = {key: {} for key, _ in EXPRESSION_FOLDERS}
+    with zipfile.ZipFile(zip_path) as z:
+        for name in sorted(z.namelist()):
+            if not name.lower().endswith('.png') or Path(name).name.startswith('.'):
+                continue
+            parts = name.split('/')
+            if len(parts) < 3 or parts[0] not in folder_to_key:
+                continue
+            model_key = folder_to_key[parts[0]]
+            expr_slug = parts[-2].strip().lower()
+            grouped[model_key].setdefault(expr_slug, []).append(name)
+
+        total_bytes = 0
+        sample_sheet_items: list[tuple[str, np.ndarray, np.ndarray, np.ndarray]] = []
+        for model_key, _ in EXPRESSION_FOLDERS:
+            exprs = grouped[model_key]
+            if not exprs:
+                raise SystemExit(f'{zip_path}: no expressions found for {model_key}')
+            # Load all images for this model once to compute exact union bbox across all 21 expressions
+            loaded: dict[str, list[tuple[str, int, Image.Image]]] = {}
+            x0, y0, x1, y1 = 10**9, 10**9, -1, -1
+            for expr_slug in sorted(exprs):
+                items: list[tuple[str, int, Image.Image]] = []
+                for entry in sorted(exprs[expr_slug]):
+                    kind, lidx, _ = _classify_face_layer(entry)
+                    im = Image.open(io.BytesIO(z.read(entry))).convert('RGBA')
+                    bb = im.getchannel('A').point(lambda v: 255 if v > 12 else 0).getbbox()
+                    if bb:
+                        x0 = min(x0, bb[0])
+                        y0 = min(y0, bb[1])
+                        x1 = max(x1, bb[2] - 1)
+                        y1 = max(y1, bb[3] - 1)
+                    items.append((kind, lidx, im))
+                loaded[expr_slug] = items
+
+            model_bytes = 0
+            for expr_slug in sorted(loaded):
+                idx_im, wt_im, ink_im, (fw, fh) = pack_face_layers_np(loaded[expr_slug], (x0, y0, x1, y1), max_dim=max_dim)
+                if expr_slug == 'normal':
+                    stem = base_out / f'{model_key}-face'
+                else:
+                    stem = expr_out / f'{model_key}-face-{expr_slug}'
+                p_idx = Path(f'{stem}-idx.png')
+                p_wt = Path(f'{stem}-wt.png')
+                p_ink = Path(f'{stem}-ink.png')
+                idx_im.save(p_idx, optimize=True)
+                wt_im.save(p_wt, optimize=True)
+                ink_im.save(p_ink, optimize=True)
+                sz = p_idx.stat().st_size + p_wt.stat().st_size + p_ink.stat().st_size
+                model_bytes += sz
+                total_bytes += sz
+                if sheet_path and model_key == 'male-medium':
+                    sample_sheet_items.append((expr_slug, np.asarray(idx_im), np.asarray(wt_im), np.asarray(ink_im)))
+            print(f'  {model_key:14s}: {len(loaded)} expressions @ {fw}x{fh} ({model_bytes // 1024} KB)')
+
+        print(f'Total packed expression assets: {total_bytes // 1024} KB ({total_bytes / (1024 * 1024):.2f} MB)')
+
+        if sheet_path and sample_sheet_items:
+            palette = json.loads(PALETTE.read_text(encoding='utf-8'))
+            fur_hex = {c['id']: hex_rgb(c['hex']) for c in palette['fur']}
+            eye_hex = {c['id']: hex_rgb(c['hex']) for c in palette['eyes']}
+            coat = palette['coats'][0]
+            lut = np.zeros((50, 3), np.float32)
+            shades = coat['coat']
+            claw_col = fur_hex[coat.get('claws', 'straw')]
+            overrides = coat.get('layers', {})
+            for idx, ldef in enumerate(palette['layers'], start=1):
+                lid = ldef['id']
+                if lid == 'eyes':
+                    lut[idx] = eye_hex[coat['eyes']]
+                elif lid in overrides:
+                    lut[idx] = fur_hex[overrides[lid]]
+                elif ldef['shade'] == 'claws':
+                    lut[idx] = claw_col
+                else:
+                    lut[idx] = fur_hex[shades[ldef['shade']]]
+            for m_i, rgb in enumerate(MOUTH_PALETTE):
+                lut[MOUTH_BASE_IDX + m_i] = np.array(rgb, np.float32)
+
+            cols, cell = 7, 200
+            rows = (len(sample_sheet_items) + cols - 1) // cols
+            sheet = Image.new('RGBA', (cols * cell + 24, rows * (cell + 26) + 24), (24, 33, 34, 255))
+            draw = ImageDraw.Draw(sheet)
+            for idx_i, (slug, idx_a, wt_a, ink_a) in enumerate(sample_sheet_items):
+                rgba = render_packed(idx_a, wt_a, ink_a, lut)
+                im = Image.fromarray(rgba)
+                im.thumbnail((cell - 16, cell - 16), Image.LANCZOS)
+                cx = 12 + (idx_i % cols) * cell
+                cy = 12 + (idx_i // cols) * (cell + 26)
+                sheet.alpha_composite(im, (cx + (cell - im.width) // 2, cy + (cell - im.height) // 2))
+                draw.text((cx + 8, cy + cell), slug, fill=(222, 213, 195, 255))
+            sheet_path.parent.mkdir(parents=True, exist_ok=True)
+            sheet.convert('RGB').save(sheet_path)
+            print(f'Expression contact sheet written to {sheet_path}')
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('--sources', type=Path, default=DOLLS_DIR)
     p.add_argument('--face', type=Path, default=DEFAULT_FACE, help='shared face .zip archive')
     p.add_argument('--face-only', action='store_true', help='pack only face-{idx,wt,ink}.png')
+    p.add_argument('--expressions', type=Path, help='pack all 6x21 expressions from Wolf_Face_Expressions.zip')
+    p.add_argument('--expressions-only', action='store_true', help='pack expressions and exit')
+    p.add_argument('--expressions-out', type=Path, default=EXPRESSION_ASSETS)
+    p.add_argument('--expressions-sheet', type=Path, help='render a contact sheet of all 21 expressions here')
     p.add_argument('--out', type=Path, default=ASSETS)
     p.add_argument('--spots', action='store_true', help='print FurSpotsAt coordinates for each doll')
     p.add_argument('--sheet', type=Path, help='render a contact sheet of all ready coats here')
     args = p.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.expressions or args.expressions_only:
+        ezip = args.expressions or DEFAULT_EXPRESSIONS
+        if not ezip.exists():
+            raise SystemExit(f'Missing expressions archive: {ezip}')
+        pack_expressions_zip(ezip, args.out, args.expressions_out, sheet_path=args.expressions_sheet)
+        if args.expressions_only:
+            return 0
     face_total = 0
     for key, _ in DOLL_ARCHIVES:
         face_zip = ASSETS_DIR / key / 'faces' / 'mouth_closed.zip'

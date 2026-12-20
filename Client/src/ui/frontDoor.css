@@ -111,7 +111,15 @@
 .door .portrait.painted { image-rendering: auto; background: none; }
 .door-preview { width: 560px; }
 .wolf-id { align-items: flex-end; gap: 20px; }
-.wolf-id .wolf-face { width: 220px; height: 262px; flex: none; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .4)); }
+.wolf-id .wolf-face { width: 210px; height: 220px; flex: none; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .4)); }
+.creator-expr-wrap { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: rgba(16, 24, 25, .6);
+    border: 1px solid #2e3f3a; border-radius: 5px; }
+.creator-expr-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; letter-spacing: .08em; }
+.creator-expr-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+.door .expr-chip { margin: 0; padding: 3px 8px; font-size: 12px; font-weight: 400; border-radius: 3px;
+    background: rgba(41, 55, 47, .55); color: var(--paper); border: 1px solid #34443e; }
+.door .expr-chip:hover { background: rgba(54, 72, 62, .85); border-color: var(--sage); }
+.door .expr-chip.active { background: var(--gold); color: var(--ink); border-color: var(--gold); font-weight: 500; }
 .door .slot .slot-face { width: 62px; height: 62px; }
 .door .build-card { background: rgba(41, 55, 47, .6); }
 .door-detail .roster-choices { margin-top: 4px; }

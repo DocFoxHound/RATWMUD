@@ -1,0 +1,2000 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "camp-ridgemere-admin",
+  "title": "Ridgemere Administration Campaign: The Crown of Ridgemere",
+  "prefix": "ca",
+  "audience": {
+    "kind": "everyone",
+    "days": 60
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "act1",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Administration Act I: Paperwork and Rot."
+    },
+    {
+      "id": "priest_caught",
+      "type": "switch",
+      "scope": "player",
+      "note": "Confronted the confession-selling priest Aldric Fogwell."
+    },
+    {
+      "id": "priest_handled",
+      "type": "switch",
+      "scope": "player",
+      "note": "Decided fate of the confession-selling priest."
+    },
+    {
+      "id": "act2",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Administration Act II: The Iron Hand."
+    },
+    {
+      "id": "act3",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Administration Act III: The Concord's Scale."
+    },
+    {
+      "id": "act4",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Administration Act IV: The Crown of Ridgemere."
+    },
+    {
+      "id": "skirmish_spawned",
+      "type": "switch",
+      "scope": "story",
+      "note": "Succession riot enforcers spawned at the Palace approach."
+    },
+    {
+      "id": "crown_decided",
+      "type": "switch",
+      "scope": "player",
+      "note": "Decided who wears the Crown of Ridgemere."
+    },
+    {
+      "id": "side_census",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started The Phantom Census sidequest."
+    },
+    {
+      "id": "side_toll",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started The Unpaid Toll sidequest."
+    },
+    {
+      "id": "side_well",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started The Poisoned Well sidequest."
+    }
+  ],
+  "quests": [
+    {
+      "id": "admin_act1_rot",
+      "title": "Act I: Paperwork and Rot",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Audit suspiciously cheap property deeds, expose a Cathedral priest selling confessions to Sump blackmailers, and find a burned Royal Midwife letter.",
+      "objectives": [
+        {
+          "id": "a1_1_deeds",
+          "label": "1.1 The Quiet Deed: Examine The Heights Bell-Step and cross-check notarized transfers.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_heights_bell_step"
+          }
+        },
+        {
+          "id": "a1_1_records",
+          "label": "1.1 The Quiet Deed: Audit the clerk stamps with Soren Kelpcot at The Records Office.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_soren_kelpcot"
+          },
+          "after": [
+            "a1_1_deeds"
+          ]
+        },
+        {
+          "id": "a1_2_priest",
+          "label": "1.2 Whispers in the Nave: Confront priest Aldric Fogwell inside Ridgemere Cathedral about the confession leaks.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_aldric_fogwell"
+          },
+          "after": [
+            "a1_1_records"
+          ]
+        },
+        {
+          "id": "a1_2_choice",
+          "label": "1.2 Choice: Hand him to Abbot Lionel (Church favor), Commander Corra (public arrest), or Treasurer Karin (flip informant).",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_lionel_ropestack",
+                "rm_corra_slagmore",
+                "rm_karin_stanmore"
+              ]
+            }
+          },
+          "after": [
+            "a1_2_priest"
+          ]
+        },
+        {
+          "id": "a1_3_midwife",
+          "label": "1.3 The Bastard's Shadow: Search The Knucklebones Chalk-Ledger for the half-burned Royal Midwife confession.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_hq_sump_syndicate"
+          },
+          "after": [
+            "a1_2_choice"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "council_of_houses",
+          "points": 8,
+          "reason": "Exposed the Cathedral-Syndicate property blackmail ring.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "sealing_wax",
+          "quantity": 1,
+          "tag": "admin_auditor_seal",
+          "name": "Ridgemere Administration Field Seal",
+          "keep": true
+        }
+      ]
+    },
+    {
+      "id": "admin_act2_iron_hand",
+      "title": "Act II: The Iron Hand",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Investigate disproportionate Warden force at a tax riot, trace a Syndicate shell company to the Second-in-Line, and intercept brutal authorization writs.",
+      "objectives": [
+        {
+          "id": "a2_1_riot",
+          "label": "2.1 Scorched Jurisdiction: Smell the burned granary at The Burnt Windmill Ring for Warden fire-scent.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_sunfields_mill_ruin"
+          }
+        },
+        {
+          "id": "a2_2_coin",
+          "label": "2.2 Following the Coin: Confront Lord Cassian Harrowgate (Second-in-Line) in the Administrative Wing about the shell company.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_second_heir_cassian"
+          },
+          "after": [
+            "a2_1_riot"
+          ]
+        },
+        {
+          "id": "a2_2_ledger",
+          "label": "2.2 Following the Coin: Search The Wharf & Caravan Dispatch Ledger to trace the diverted military supply lines.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_hq_wharf_guild"
+          },
+          "after": [
+            "a2_2_coin"
+          ]
+        },
+        {
+          "id": "a2_3_mandate",
+          "label": "2.3 The Brutal Mandate: Search The Frostwatch Signal Tower near Whitefang to intercept signed Warden overreach writs.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_north_signal_beacon"
+          },
+          "after": [
+            "a2_2_ledger"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "council_of_houses",
+          "points": 10,
+          "reason": "Uncovered both heirs' secret Warden enforcement pacts.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Intercepted the Brutal Mandate writs implicating both royal claimants in Warden overreach."
+        }
+      ]
+    },
+    {
+      "id": "admin_act3_concord_scale",
+      "title": "Act III: The Concord's Scale",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "As the King falls ill and a Concord Arbiter threatens Regency, gather the three decisive dossiers and sway the Administrative Council.",
+      "objectives": [
+        {
+          "id": "a3_1_chair",
+          "label": "3.1 The Empty Chair: Meet Concord Arbiter Valen Greymantle in the Palace Antechamber over the succession crisis.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_concord_envoy_valen"
+          }
+        },
+        {
+          "id": "a3_2_nurse",
+          "label": "3.2 Dossier I: Track down retired royal nurse Edda Fenreed in Fenshore regarding Prince Alden's birthright.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_royal_nurse_edda"
+          },
+          "after": [
+            "a3_1_chair"
+          ]
+        },
+        {
+          "id": "a3_2_safehouse",
+          "label": "3.2 Dossier II: Search The Smugglers' Sea-Cave for Lord Cassian's Syndicate criminal contracts.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sea_cave_cove"
+          },
+          "after": [
+            "a3_1_chair"
+          ]
+        },
+        {
+          "id": "a3_2_warden",
+          "label": "3.2 Dossier III: Press Warden liaison Gorm Plankgate for the countersigned overreach writs.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_gorm_plankgate"
+          },
+          "after": [
+            "a3_1_chair"
+          ]
+        },
+        {
+          "id": "a3_3_judiciary",
+          "label": "3.3 The Council's Price: Sway Chancellor Gerrit Mudhand (Judiciary) in the Antechamber.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_gerrit_mudhand"
+          },
+          "after": [
+            "a3_2_nurse",
+            "a3_2_safehouse",
+            "a3_2_warden"
+          ]
+        },
+        {
+          "id": "a3_3_guilds",
+          "label": "3.3 The Council's Price: Sway Commons Civic Speaker Ivo Wainwright (Civic Guilds).",
+          "on": "conversation",
+          "match": {
+            "target": "rmx_ivo_wainwright"
+          },
+          "after": [
+            "a3_2_nurse",
+            "a3_2_safehouse",
+            "a3_2_warden"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "council_of_houses",
+          "points": 10,
+          "reason": "Assembled the complete Royal Succession legal brief.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "admin_act4_crown",
+      "title": "Act IV: The Crown of Ridgemere",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Present your brief at the Hearing of Claims to choose Ridgemere's next ruler, then crush the losing faction's coronation skirmish.",
+      "objectives": [
+        {
+          "id": "a4_1_hearing",
+          "label": "4.1 Hearing of Claims: Deliver your decisive brief to Prince Alden (Facade), Lord Cassian (Gilded Crook), Chancellor Gerrit (Clean Slate), OR Envoy Valen (Concord Regency).",
+          "on": "conversation",
+          "match": {
+            "target": {
+              "in": [
+                "rm_crown_heir_alden",
+                "rm_second_heir_cassian",
+                "rm_gerrit_mudhand",
+                "rm_concord_envoy_valen"
+              ]
+            }
+          }
+        },
+        {
+          "id": "a4_2_edict",
+          "label": "4.2 Enforcing the Edict: Defeat the losing faction's coronation enforcers at the Northgate Bridge.",
+          "on": "foe defeated",
+          "match": {
+            "target": "succession_enforcers"
+          },
+          "after": [
+            "a4_1_hearing"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "council_of_houses",
+          "points": 10,
+          "reason": "Secured the coronation and determined Ridgemere's royal succession.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "gold_tail_ring",
+          "quantity": 1,
+          "tag": "admin_kingmaker_signet",
+          "name": "Signet of the Ridgemere Administration",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Presided over the Hearing of Claims and decided the Crown of Ridgemere."
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "ridgemere_succession",
+          "value": "settled",
+          "days": 180,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "admin_side_phantom_census",
+      "title": "Field Audit: The Phantom Census",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A Sunfields village reports double its real population\u2014skimming grain subsidies or sheltering someone from the Concord census.",
+      "objectives": [
+        {
+          "id": "cen_well",
+          "label": "Search The Beekeeper's Hidden Well-Niche in Sunfields for the second tally book.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sunfields_orchard_well"
+          }
+        },
+        {
+          "id": "cen_report",
+          "label": "Settle the census discrepancy with Road-Factor Maren Sunfield.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_factor_maren_sunfield"
+          },
+          "after": [
+            "cen_well"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "council_of_houses",
+          "points": 5,
+          "reason": "Resolved the Sunfields Phantom Census audit.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "admin_side_unpaid_toll",
+      "title": "Field Audit: The Unpaid Toll",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A minor noble seized a road crossing charging illegal tariffs. Inspect the marker and enforce an Administrative writ.",
+      "objectives": [
+        {
+          "id": "toll_stone",
+          "label": "Examine The Split Milestone to document the unlawful tariff notices.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_split_milestone"
+          }
+        },
+        {
+          "id": "toll_writ",
+          "label": "File the repeal writ with Commons Civic Factor Oda Marrowby.",
+          "on": "conversation",
+          "match": {
+            "target": "rmx_oda_marrowby"
+          },
+          "after": [
+            "toll_stone"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "council_of_houses",
+          "points": 5,
+          "reason": "Dismantled an unlawful road tariff by Administrative writ.",
+          "ifRefused": "skip"
+        }
+      ]
+    },
+    {
+      "id": "admin_side_poisoned_well",
+      "title": "Field Audit: The Poisoned Well",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Tannery runoff is fouling Sump drinking wells. Conduct a scent audit and file zoning enforcement.",
+      "objectives": [
+        {
+          "id": "well_smell",
+          "label": "Use Smell on The Iron Sump Drain to verify the tannery lime runoff.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_sump_alley_drain"
+          }
+        },
+        {
+          "id": "well_file",
+          "label": "File the zoning enforcement order with Soren Kelpcot at The Records Office.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_soren_kelpcot"
+          },
+          "after": [
+            "well_smell"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "council_of_houses",
+          "points": 5,
+          "reason": "Enforced municipal water zoning in the Sump.",
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "ta_start_act1",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_karin_stanmore"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act1"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "admin_act1_rot",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Treasurer Karin Stanmore taps a stack of cheap property transfers. \"Voluntary sales at a third of value, every seller visiting the Cathedral the day before. Audit the Heights Bell-Step and Records Office.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act1",
+        "is": false
+      }
+    },
+    {
+      "id": "ta_priest_caught",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_aldric_fogwell"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "priest_caught"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Priest Aldric Fogwell confessed to selling church confessions to the Sump Syndicate! Decide his fate."
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act1",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "priest_caught",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ta_priest_prior",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_lionel_ropestack"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "priest_handled"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "old_stones_circle",
+            "points": 5,
+            "reason": "Quietly handed the corrupt priest over to Abbot Lionel.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "You handed Aldric Fogwell quietly to the Prior, earning Church favors before checking the Sump blackmail ledger."
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "priest_caught",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "priest_handled",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ta_priest_watch",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_corra_slagmore"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "priest_handled"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "ridgemere_watch",
+            "points": 5,
+            "reason": "Arrested the confession-selling priest publicly.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "You had Aldric Fogwell arrested in open daylight, shaking the Cathedral but bolstering Watch law."
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "priest_caught",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "priest_handled",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ta_priest_flip",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_karin_stanmore"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "priest_handled"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "council_of_houses",
+            "points": 5,
+            "reason": "Flipped the corrupt priest into an Administrative informant.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "You flipped Aldric Fogwell as a quiet Administrative informant\u2014his tips point straight to The Knucklebones."
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "priest_caught",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "priest_handled",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ta_start_act2",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "admin_act1_rot"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act2"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "admin_act2_iron_hand",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The half-burned midwife confession implies Prince Alden is illegitimate\u2014and word just arrived that Wardens torched a Sunfields granary over a tax riot!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act2",
+        "is": false
+      }
+    },
+    {
+      "id": "ta_start_act3",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "admin_act2_iron_hand"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act3"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "admin_act3_concord_scale",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Both claimants signed brutal Warden authorization writs\u2014and the King has just collapsed! Concord Arbiter Valen Greymantle demands a Hearing of Claims in the Antechamber.",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act3",
+        "is": false
+      }
+    },
+    {
+      "id": "ta_start_act4",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "admin_act3_concord_scale"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "act4"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "admin_act4_crown",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Your three dossiers are complete and the Council listens. Enter the Palace Antechamber and choose who receives your decisive brief for the Crown of Ridgemere!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "act4",
+        "is": false
+      }
+    },
+    {
+      "id": "ta_crown_facade",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_crown_heir_alden"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "crown_decided"
+        },
+        {
+          "do": "turn on",
+          "var": "skirmish_spawned"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "succession_enforcers",
+            "name": "Succession Riot Enforcers",
+            "cell": "w_ridgemere_1_0",
+            "x": 122,
+            "y": 124,
+            "strength": "fierce",
+            "band": 3,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Armed factional holdouts and paid enforcers trying to break the coronation at Northgate."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Keeper of the Crown's Secret",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "ridgemere_monarch",
+            "value": "alden_facade",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Ending \u2014 The Legitimate Facade: You bury the midwife's confession and crown Prince Alden. He is quietly indebted to the Administration forever\u2014now crush Cassian's enforcers at Northgate!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "crown_decided",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ta_crown_crook",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_second_heir_cassian"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "crown_decided"
+        },
+        {
+          "do": "turn on",
+          "var": "skirmish_spawned"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "succession_enforcers",
+            "name": "Succession Riot Enforcers",
+            "cell": "w_ridgemere_1_0",
+            "x": 122,
+            "y": 124,
+            "strength": "fierce",
+            "band": 3,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Armed factional holdouts and paid enforcers trying to break the coronation at Northgate."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Architect of the Gilded Crown",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "standing.adjust",
+            "player": "$actor",
+            "faction": "sump_syndicate",
+            "points": 8,
+            "reason": "Crowned the Syndicate-backed Second-in-Line.",
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "ridgemere_monarch",
+            "value": "cassian_gilded",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Ending \u2014 The Gilded Crook: You expose Alden's birth and cut a deal with Cassian and the Syndicate. Ridgemere stays fiercely rich and independent\u2014defeat the loyalist holdouts at Northgate!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "crown_decided",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ta_crown_clean",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_gerrit_mudhand"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "crown_decided"
+        },
+        {
+          "do": "turn on",
+          "var": "skirmish_spawned"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "succession_enforcers",
+            "name": "Succession Riot Enforcers",
+            "cell": "w_ridgemere_1_0",
+            "x": 122,
+            "y": 124,
+            "strength": "fierce",
+            "band": 3,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Armed factional holdouts and paid enforcers trying to break the coronation at Northgate."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Kingmaker of the Clean Slate",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "ridgemere_monarch",
+            "value": "reform_compromise",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Ending \u2014 The Clean Slate: You expose BOTH heirs' Warden writs, disqualifying them both and seating a reformist compromise monarch! Defeat the bitter holdouts at Northgate!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "crown_decided",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ta_crown_concord",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_concord_envoy_valen"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "crown_decided"
+        },
+        {
+          "do": "turn on",
+          "var": "skirmish_spawned"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "succession_enforcers",
+            "name": "Succession Riot Enforcers",
+            "cell": "w_ridgemere_1_0",
+            "x": 122,
+            "y": 124,
+            "strength": "fierce",
+            "band": 3,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Armed factional holdouts and paid enforcers trying to break the coronation at Northgate."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "title.give",
+            "player": "$actor",
+            "title": "Arbiter of the Concord Scale",
+            "known": "realm",
+            "days": 0
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "realm",
+            "key": "ridgemere_monarch",
+            "value": "concord_regency",
+            "days": 180,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Ending \u2014 The Concord's Leash: You yield the broken succession to Arbiter Valen, placing Ridgemere under direct Concord Regency. Break the civic rioters at Northgate!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act4",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "crown_decided",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ta_side_census",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_soren_kelpstack"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_census"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "admin_side_phantom_census",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Soren Kelpstack pushes a grain roll across the desk. \"Sunfields claims twice the mouths we counted last spring. Check the Beekeeper's Well-Niche and ask Maren Sunfield why.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_census",
+        "is": false
+      }
+    },
+    {
+      "id": "ta_side_toll",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rmx_oda_marrowby"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_toll"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "admin_side_unpaid_toll",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Oda Marrowby frowns. \"A minor lord has posted illegal tariffs out by the Split Milestone. Inspect the milestone and bring me proof for a repeal writ.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_toll",
+        "is": false
+      }
+    },
+    {
+      "id": "ta_side_well",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_jasper_bilgeford"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "side_well"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "admin_side_poisoned_well",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "Jasper Bilgeford grimaces. \"Sump residents blame tannery lime for fouling their wells. Smell the Iron Sump Drain and file a zoning notice at the Records Office.\"",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "switch",
+        "var": "side_well",
+        "is": false
+      }
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Speak with Treasurer Karin Stanmore in the Administrative Wing to begin the Ridgemere Administration campaign.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Admin Path 1: Prior favor + Clean Slate ending + all 3 sidequests",
+      "cohort": [
+        "player-a1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a1",
+          "target": "rm_karin_stanmore",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-a1",
+          "target": "poi_heights_bell_step",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e3",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a1",
+          "target": "rm_soren_kelpcot",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a1",
+          "target": "rm_aldric_fogwell",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a1",
+          "target": "rm_lionel_ropestack",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e6",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-a1",
+          "target": "poi_hq_sump_syndicate",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e7",
+          "kind": "poi smelled",
+          "day": 2,
+          "actor": "player-a1",
+          "target": "poi_sunfields_mill_ruin",
+          "cell": "w_ridgemere_8_14"
+        },
+        {
+          "id": "e8",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-a1",
+          "target": "rm_second_heir_cassian",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e9",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-a1",
+          "target": "poi_hq_wharf_guild",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e10",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-a1",
+          "target": "poi_north_signal_beacon",
+          "cell": "w_ridgemere_8_0"
+        },
+        {
+          "id": "e11",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a1",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e12",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a1",
+          "target": "rm_royal_nurse_edda",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e13",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-a1",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "e14",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a1",
+          "target": "rm_gorm_plankgate",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e15",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a1",
+          "target": "rm_gerrit_mudhand",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e16",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a1",
+          "target": "rmx_ivo_wainwright",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e17",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-a1",
+          "target": "rm_gerrit_mudhand",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e18",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-a1",
+          "target": "succession_enforcers",
+          "cell": "w_ridgemere_1_0"
+        },
+        {
+          "id": "e19",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-a1",
+          "target": "rm_soren_kelpstack",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e20",
+          "kind": "poi searched",
+          "day": 5,
+          "actor": "player-a1",
+          "target": "poi_sunfields_orchard_well",
+          "cell": "w_ridgemere_9_12"
+        },
+        {
+          "id": "e21",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-a1",
+          "target": "rm_factor_maren_sunfield",
+          "cell": "w_ridgemere_7_12"
+        },
+        {
+          "id": "e22",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-a1",
+          "target": "rmx_oda_marrowby",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e23",
+          "kind": "poi examined",
+          "day": 5,
+          "actor": "player-a1",
+          "target": "poi_split_milestone",
+          "cell": "w_ridgemere_2_2"
+        },
+        {
+          "id": "e24",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-a1",
+          "target": "rmx_oda_marrowby",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e25",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-a1",
+          "target": "rm_jasper_bilgeford",
+          "cell": "r2_the_customs_house"
+        },
+        {
+          "id": "e26",
+          "kind": "poi smelled",
+          "day": 5,
+          "actor": "player-a1",
+          "target": "poi_sump_alley_drain",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "id": "e27",
+          "kind": "conversation",
+          "day": 5,
+          "actor": "player-a1",
+          "target": "rm_soren_kelpcot",
+          "cell": "r2_the_records_office"
+        }
+      ],
+      "expectQuests": {
+        "admin_act4_crown": {
+          "player-a1": "done"
+        },
+        "admin_side_phantom_census": {
+          "player-a1": "done"
+        },
+        "admin_side_unpaid_toll": {
+          "player-a1": "done"
+        },
+        "admin_side_poisoned_well": {
+          "player-a1": "done"
+        }
+      }
+    },
+    {
+      "name": "Admin Path 2: Public arrest + Legitimate Facade (Prince Alden)",
+      "cohort": [
+        "player-a2"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a2",
+          "target": "rm_karin_stanmore",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-a2",
+          "target": "poi_heights_bell_step",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e3",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a2",
+          "target": "rm_soren_kelpcot",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a2",
+          "target": "rm_aldric_fogwell",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a2",
+          "target": "rm_corra_slagmore",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e6",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-a2",
+          "target": "poi_hq_sump_syndicate",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e7",
+          "kind": "poi smelled",
+          "day": 2,
+          "actor": "player-a2",
+          "target": "poi_sunfields_mill_ruin",
+          "cell": "w_ridgemere_8_14"
+        },
+        {
+          "id": "e8",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-a2",
+          "target": "rm_second_heir_cassian",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e9",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-a2",
+          "target": "poi_hq_wharf_guild",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e10",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-a2",
+          "target": "poi_north_signal_beacon",
+          "cell": "w_ridgemere_8_0"
+        },
+        {
+          "id": "e11",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a2",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e12",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a2",
+          "target": "rm_royal_nurse_edda",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e13",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-a2",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "e14",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a2",
+          "target": "rm_gorm_plankgate",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e15",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a2",
+          "target": "rm_gerrit_mudhand",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e16",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a2",
+          "target": "rmx_ivo_wainwright",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e17",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-a2",
+          "target": "rm_crown_heir_alden",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e18",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-a2",
+          "target": "succession_enforcers",
+          "cell": "w_ridgemere_1_0"
+        }
+      ],
+      "expectQuests": {
+        "admin_act4_crown": {
+          "player-a2": "done"
+        }
+      }
+    },
+    {
+      "name": "Admin Path 3: Flip priest informant + Gilded Crook (Lord Cassian)",
+      "cohort": [
+        "player-a3"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a3",
+          "target": "rm_karin_stanmore",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-a3",
+          "target": "poi_heights_bell_step",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e3",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a3",
+          "target": "rm_soren_kelpcot",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a3",
+          "target": "rm_aldric_fogwell",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a3",
+          "target": "rm_karin_stanmore",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e6",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-a3",
+          "target": "poi_hq_sump_syndicate",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e7",
+          "kind": "poi smelled",
+          "day": 2,
+          "actor": "player-a3",
+          "target": "poi_sunfields_mill_ruin",
+          "cell": "w_ridgemere_8_14"
+        },
+        {
+          "id": "e8",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-a3",
+          "target": "rm_second_heir_cassian",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e9",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-a3",
+          "target": "poi_hq_wharf_guild",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e10",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-a3",
+          "target": "poi_north_signal_beacon",
+          "cell": "w_ridgemere_8_0"
+        },
+        {
+          "id": "e11",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a3",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e12",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a3",
+          "target": "rm_royal_nurse_edda",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e13",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-a3",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "e14",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a3",
+          "target": "rm_gorm_plankgate",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e15",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a3",
+          "target": "rm_gerrit_mudhand",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e16",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a3",
+          "target": "rmx_ivo_wainwright",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e17",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-a3",
+          "target": "rm_second_heir_cassian",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e18",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-a3",
+          "target": "succession_enforcers",
+          "cell": "w_ridgemere_1_0"
+        }
+      ],
+      "expectQuests": {
+        "admin_act4_crown": {
+          "player-a3": "done"
+        }
+      }
+    },
+    {
+      "name": "Admin Path 4: Concord Regency (Arbiter Valen)",
+      "cohort": [
+        "player-a4"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a4",
+          "target": "rm_karin_stanmore",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "player-a4",
+          "target": "poi_heights_bell_step",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e3",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a4",
+          "target": "rm_soren_kelpcot",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e4",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a4",
+          "target": "rm_aldric_fogwell",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-a4",
+          "target": "rm_lionel_ropestack",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e6",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-a4",
+          "target": "poi_hq_sump_syndicate",
+          "cell": "r2_the_knucklebones"
+        },
+        {
+          "id": "e7",
+          "kind": "poi smelled",
+          "day": 2,
+          "actor": "player-a4",
+          "target": "poi_sunfields_mill_ruin",
+          "cell": "w_ridgemere_8_14"
+        },
+        {
+          "id": "e8",
+          "kind": "conversation",
+          "day": 2,
+          "actor": "player-a4",
+          "target": "rm_second_heir_cassian",
+          "cell": "r2_the_administrative_wing"
+        },
+        {
+          "id": "e9",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-a4",
+          "target": "poi_hq_wharf_guild",
+          "cell": "rm_the_harbourmaster_s_office"
+        },
+        {
+          "id": "e10",
+          "kind": "poi searched",
+          "day": 2,
+          "actor": "player-a4",
+          "target": "poi_north_signal_beacon",
+          "cell": "w_ridgemere_8_0"
+        },
+        {
+          "id": "e11",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a4",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e12",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a4",
+          "target": "rm_royal_nurse_edda",
+          "cell": "w_ridgemere_3_13"
+        },
+        {
+          "id": "e13",
+          "kind": "poi searched",
+          "day": 3,
+          "actor": "player-a4",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "e14",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a4",
+          "target": "rm_gorm_plankgate",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e15",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a4",
+          "target": "rm_gerrit_mudhand",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e16",
+          "kind": "conversation",
+          "day": 3,
+          "actor": "player-a4",
+          "target": "rmx_ivo_wainwright",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e17",
+          "kind": "conversation",
+          "day": 4,
+          "actor": "player-a4",
+          "target": "rm_concord_envoy_valen",
+          "cell": "r2_the_antechamber"
+        },
+        {
+          "id": "e18",
+          "kind": "foe defeated",
+          "day": 4,
+          "actor": "player-a4",
+          "target": "succession_enforcers",
+          "cell": "w_ridgemere_1_0"
+        }
+      ],
+      "expectQuests": {
+        "admin_act4_crown": {
+          "player-a4": "done"
+        }
+      }
+    }
+  ]
+}

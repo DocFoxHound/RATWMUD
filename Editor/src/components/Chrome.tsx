@@ -143,6 +143,7 @@ export const TOOLS: {id: Tool; icon: string; label: string; key: string; group: 
     {id: 'post', icon: '⟲', label: 'Patrol post', key: 'O', group: 3},
     {id: 'spawn', icon: '★', label: 'Player spawn', key: 'N', group: 4},
     {id: 'herb', icon: '❦', label: 'Resource: herb patch', key: 'K', group: 4},
+    {id: 'landmark', icon: '◈', label: 'Landmark / Scent POI', key: 'Q', group: 4},
 ];
 
 export function ToolRail() {
@@ -232,6 +233,7 @@ const HELP: Record<Tool, string> = {
     post: 'Click to add posts to the selected patrol route, in walking order · with no route selected, a click starts a new route',
     spawn: 'Click where new characters appear',
     herb: 'Click to move the herb patch: the one spot where players Gather herbs (a shared stock that regrows daily)',
+    landmark: 'Click on a world cell to drop a scented landmark or point of interest · shows amber scent-reach and sage discovery rings',
 };
 
 /** The Road tool's options: which way to lay (the catalog's roads, streets, paths and bridges), how wide, bridging. */

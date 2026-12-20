@@ -58,6 +58,8 @@ export const Commands: SlashCommand[] = [
     {name: 'pose', args: '<what you do>', help: 'Write what your wolf does', story: true},
     {name: 'me', args: '<how you are>', help: 'Set what others see you doing', story: true},
     {name: 'sigh', help: 'Sigh softly', story: true},
+    {name: 'case', args: '[list|take|notes|ask|sniff|confront|parley|drop]', help: 'Track NPC cases through victims, rumors, and scent trails', story: true},
+    {name: 'warden', args: '[list|claim|dossier|ask|recruit|custody|status]', help: 'Warden Order Maverick hunts, dossiers, and status', story: true},
     {name: 'narrate', args: '<words>', help: 'Tell the scene as its storyteller', story: true, when: storyteller},
     {name: 'npc', args: '<name>: <words>', help: 'Speak as someone in your tale', story: true, when: storyteller},
     {name: 'roll', args: '<dice> [for <what>]', help: 'Roll dice for the tale', story: true, when: storyteller},

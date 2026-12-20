@@ -1,0 +1,251 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "tut-normal-origins",
+  "title": "Opening Paths of the Ungifted",
+  "prefix": "tno",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Six opening tutorial questlines for Normal (Ungifted) wolves across Ridgemere and the surrounding shires. Every wolf may freely edit their background anytime in their Profile description.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {"id": "st_street", "type": "switch", "scope": "player", "note": "Started Street Thief tutorial."},
+    {"id": "st_noble", "type": "switch", "scope": "player", "note": "Started Noble tutorial."},
+    {"id": "st_farmer", "type": "switch", "scope": "player", "note": "Started Distant Farmer tutorial."},
+    {"id": "st_wagon_guard", "type": "switch", "scope": "player", "note": "Started Wagon Escort Guard ambush survivor tutorial."},
+    {"id": "st_mariner", "type": "switch", "scope": "player", "note": "Started Fenshore Boat-Hand tutorial."},
+    {"id": "st_trapper", "type": "switch", "scope": "player", "note": "Started Northern Trapper tutorial."}
+  ],
+  "quests": [
+    {
+      "id": "q_normal_street_thief",
+      "title": "Alley Shadows of the Sump",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Learn the rain-slick backstreets of Ridgemere's Sump: test your nose by clicking Smell, talk with Wharf locals, and make your first introduction without drawing the Watch.",
+      "objectives": [
+        {"id": "o_st_smell", "label": "Smell the Iron Sump Drain right beside you in Ridgemere's Sump to read hidden dead-drops and patrol routes.", "on": "poi smelled", "match": {"target": "poi_sump_alley_drain"}},
+        {"id": "o_st_wharf", "label": "Speak with Theodora Ropemarsh on Ridgemere's Wharf to learn how street rumors move.", "on": "conversation", "match": {"target": "rm_theodora_ropemarsh"}, "after": ["o_st_smell"]},
+        {"id": "o_st_intro", "label": "Introduce yourself to another wolf in-character (or right-click -> Introduce yourself).", "on": "introduced", "after": ["o_st_wharf"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "key", "quantity": 1, "tag": "sump_lockpin", "name": "Bent Sump Alley Pin", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Learned the alleys, scents, and whispered rumors of Ridgemere's Sump as a young street thief."}
+      ]
+    },
+    {
+      "id": "q_normal_noble",
+      "title": "Steps of the Heights",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Navigate Ridgemere's terraced stone quarters: learn introductions, House politics, and how trust and vouching shape city standing.",
+      "objectives": [
+        {"id": "o_nb_intro", "label": "Introduce yourself to another wolf so your name carries through the Commons.", "on": "introduced"},
+        {"id": "o_nb_orla", "label": "Speak with merchant Orla Rainworth in Ridgemere's Commons about trade and local Houses.", "on": "conversation", "match": {"target": "rm_orla_rainworth"}, "after": ["o_nb_intro"]},
+        {"id": "o_nb_oda", "label": "Speak with Oda Marrowby to hear how standing and trust bind Ridgemere's quarters.", "on": "conversation", "match": {"target": "rmx_oda_marrowby"}, "after": ["o_nb_orla"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "sealing_wax", "quantity": 1, "tag": "heights_wax", "name": "Gilt Heights Signet Wax", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Took their first steps through Ridgemere's Heights and Commons, mastering introductions and city diplomacy."}
+      ]
+    },
+    {
+      "id": "q_normal_farmer",
+      "title": "Road from Sunfields",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Begin on a distant Sunfields farmstead: forage the hillsides, read the land with your nose, and carry your harvest north-west to Ridgemere's Commons.",
+      "objectives": [
+        {"id": "o_fm_forage", "label": "Forage the Sunfields hillside (right-click ground -> Forage) to gather wild herbs or produce.", "on": "forage"},
+        {"id": "o_fm_apiary", "label": "Smell the Abandoned Hillside Apiary to learn how wolf noses spot landmarks.", "on": "poi smelled", "match": {"target": "poi_sunfields_apiary"}, "after": ["o_fm_forage"]},
+        {"id": "o_fm_market", "label": "Bring your harvest down the lane to Factor Maren Sunfield to load onto the Ridgemere produce wain.", "on": "conversation", "match": {"target": "rm_factor_maren_sunfield"}, "after": ["o_fm_apiary"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "beeswax", "quantity": 1, "tag": "sunfields_comb", "name": "Sunfields Farmstead Honeycomb", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Left a distant Sunfields farmstead, foraged the countryside, and carried their first load down the road to Ridgemere."}
+      ]
+    },
+    {
+      "id": "q_normal_wagon_guard",
+      "title": "Ashes of the Escort Wagon",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "You were escorting a merchant wagon between towns when brigands ambushed your crew and killed everyone else. Scent the wreckage for the killers' trail, examine the wreck for the dead driver's waybill, forage rations for the road, and carry word back to Orla Rainworth in Ridgemere.",
+      "objectives": [
+        {"id": "o_wg_smell", "label": "Smell the shattered wagon wreck beside you to read the ambushers' scent and heading.", "on": "poi smelled"},
+        {"id": "o_wg_exam", "label": "Examine the wagon wreckage to recover the dead driver's torn waybill and see what cargo was taken.", "on": "poi examined", "after": ["o_wg_smell"]},
+        {"id": "o_wg_forage", "label": "Forage along the roadside (right-click ground -> Forage) to gather herbs or rations for the road.", "on": "forage", "after": ["o_wg_exam"]},
+        {"id": "o_wg_report", "label": "Carry the blood-stained waybill to Caravan-Master Darek Ochre (Ochre Pass) or Orla Rainworth (Ridgemere Commons) to report the massacre.", "on": "conversation", "match": {"target": {"in": ["rm_orla_rainworth", "rm_caravan_darek_ochre"]}}, "after": ["o_wg_forage"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "sealing_wax", "quantity": 1, "tag": "wagon_waybill", "name": "Blood-Stained Wagon Waybill", "keep": true},
+        {"kind": "title.give", "player": "$actor", "title": "Lone Escort", "known": "realm", "days": 0},
+        {"kind": "deed.award", "player": "$actor", "detail": "Sole surviving security guard of a slaughtered merchant wagon; read the killers' scent from the wreck, salvaged the waybill, and carried word of the massacre back to Ridgemere."},
+        {"kind": "npc.greet", "npc": "rm_orla_rainworth", "player": "$actor", "days": 28, "ifRefused": "skip", "text": "Orla bows her head solemnly over the torn waybill. 'The Bright One keep your fallen crew. You survived to bring their names home—every merchant on this road owes you a debt.'"}
+      ]
+    },
+    {
+      "id": "q_normal_fenshore_mariner",
+      "title": "Lanterns Over Fenshore",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Start along Fenshore's foggy channels: scent the half-sunk skiffs for salvage clues, then carry coastal word north to Ridgemere's Wharf.",
+      "objectives": [
+        {"id": "o_mr_skiff", "label": "Smell the Half-Sunk Lantern Skiff to read the marsh-scents and hidden clues.", "on": "poi smelled", "match": {"target": "poi_fenshore_skiff"}},
+        {"id": "o_mr_wharf", "label": "Report your coastal salvage findings to Bailiff Korin Fen right by the Fenshore skiff landing.", "on": "conversation", "match": {"target": "rm_bailiff_korin_fen"}, "after": ["o_mr_skiff"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "candle_wax", "quantity": 1, "tag": "fen_tallow", "name": "Fenshore Skiff-Lantern Tallow", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Poled out of Fenshore's lantern marshes and brought coastal news north to Ridgemere's Wharf."}
+      ]
+    },
+    {
+      "id": "q_normal_highmere_trapper",
+      "title": "Snowline Trails of Highmere",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Begin in the crisp northern hills beneath the Whitefangs: test your nose around the Highmere Hermitage and bring down your first quarry using Track and Hunt on the map.",
+      "objectives": [
+        {"id": "o_tr_scent", "label": "Click Smell around the Highmere Hermitage to sharpen your scenting range.", "on": "poi smelled", "match": {"target": "poi_highmere_hermitage"}},
+        {"id": "o_tr_hunt", "label": "Click Track and Hunt (solo or with a pack) to take down your first wild quarry.", "on": "hunted", "after": ["o_tr_scent"]}
+      ],
+      "rewards": [
+        {"kind": "item.give", "player": "$actor", "item": "nails", "quantity": 1, "tag": "snare_pin", "name": "Highmere Iron Snare-Pin", "keep": true},
+        {"kind": "deed.award", "player": "$actor", "detail": "Mastered tracking and hunting along Highmere's cold pine ridges beneath the Whitefang snowline."}
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_tno_street",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "normal_street_thief"},
+      "if": {"test": "switch", "var": "st_street", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_street"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_normal_street_thief", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Your street-thief opening quest has begun in Ridgemere's Sump! Smell the Iron Sump Drain right beside you, speak with Theodora Ropemarsh on the Wharf, and edit your character description anytime in your Profile."}}
+      ]
+    },
+    {
+      "id": "t_tno_noble",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "normal_noble"},
+      "if": {"test": "switch", "var": "st_noble", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_noble"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_normal_noble", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Your Heights Noble opening quest has begun! Introduce yourself around Ridgemere's Commons and speak with Orla Rainworth and Oda Marrowby—edit your character description anytime in your Profile."}}
+      ]
+    },
+    {
+      "id": "t_tno_farmer",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "normal_farmer"},
+      "if": {"test": "switch", "var": "st_farmer", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_farmer"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_normal_farmer", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "You begin on a distant Sunfields farmstead! Forage the slope, smell the Abandoned Hillside Apiary, and bring your harvest to Factor Maren Sunfield right down the lane."}}
+      ]
+    },
+    {
+      "id": "t_tno_wagon_guard",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "normal_wagon_guard"},
+      "if": {"test": "switch", "var": "st_wagon_guard", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_wagon_guard"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_normal_wagon_guard", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Your wagon escort crew lies dead beside the shattered boards—only you survived. Smell the wreck for the brigands' scent, examine it for the waybill, forage rations, and report to Caravan-Master Darek Ochre (Ochre Pass) or Orla Rainworth (Ridgemere)."}}
+      ]
+    },
+    {
+      "id": "t_tno_mariner",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "normal_fenshore_mariner"},
+      "if": {"test": "switch", "var": "st_mariner", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_mariner"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_normal_fenshore_mariner", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Mist hangs over Fenshore's channels. Smell the Half-Sunk Lantern Skiff for salvage clues, then report to Bailiff Korin Fen right by the landing."}}
+      ]
+    },
+    {
+      "id": "t_tno_trapper",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {"target": "normal_highmere_trapper"},
+      "if": {"test": "switch", "var": "st_trapper", "is": false},
+      "actions": [
+        {"do": "turn on", "var": "st_trapper"},
+        {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_normal_highmere_trapper", "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Pine wind rolls over Highmere. Click Smell near the Highmere Hermitage, then use Track and Hunt on the map (solo or in a pack) to bag your first quarry."}}
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "All six Normal opening tutorial origins trigger and complete cleanly",
+      "cohort": ["p1", "p2", "p3", "p4", "p5", "p6"],
+      "expect": ["open"],
+      "events": [
+        {"id": "e1", "kind": "welcome", "day": 1, "actor": "p1", "target": "normal_street_thief", "cell": "w_ridgemere_0_1"},
+        {"id": "e2", "kind": "poi smelled", "day": 1, "actor": "p1", "target": "poi_sump_alley_drain", "cell": "w_ridgemere_0_1"},
+        {"id": "e3", "kind": "conversation", "day": 1, "actor": "p1", "target": "rm_theodora_ropemarsh", "cell": "w_ridgemere_0_1"},
+        {"id": "e4", "kind": "introduced", "day": 1, "actor": "p1", "target": "p2", "cell": "w_ridgemere_0_1"},
+
+        {"id": "e5", "kind": "welcome", "day": 1, "actor": "p2", "target": "normal_noble", "cell": "w_ridgemere_1_1"},
+        {"id": "e6", "kind": "introduced", "day": 1, "actor": "p2", "target": "p1", "cell": "w_ridgemere_1_1"},
+        {"id": "e7", "kind": "conversation", "day": 1, "actor": "p2", "target": "rm_orla_rainworth", "cell": "w_ridgemere_1_1"},
+        {"id": "e8", "kind": "conversation", "day": 1, "actor": "p2", "target": "rmx_oda_marrowby", "cell": "w_ridgemere_1_1"},
+
+        {"id": "e9", "kind": "welcome", "day": 1, "actor": "p3", "target": "normal_farmer", "cell": "w_ridgemere_7_14"},
+        {"id": "e10", "kind": "forage", "day": 1, "actor": "p3", "target": "w_ridgemere_7_14", "cell": "w_ridgemere_7_14"},
+        {"id": "e11", "kind": "poi smelled", "day": 1, "actor": "p3", "target": "poi_sunfields_apiary", "cell": "w_ridgemere_7_14"},
+        {"id": "e12", "kind": "conversation", "day": 1, "actor": "p3", "target": "rm_factor_maren_sunfield", "cell": "w_ridgemere_7_14"},
+
+        {"id": "e13", "kind": "welcome", "day": 1, "actor": "p4", "target": "normal_wagon_guard", "cell": "w_ridgemere_3_2"},
+        {"id": "e14", "kind": "poi smelled", "day": 1, "actor": "p4", "target": "poi_lime_cart", "cell": "w_ridgemere_3_2"},
+        {"id": "e14b", "kind": "poi examined", "day": 1, "actor": "p4", "target": "poi_lime_cart", "cell": "w_ridgemere_3_2"},
+        {"id": "e14c", "kind": "forage", "day": 1, "actor": "p4", "target": "w_ridgemere_3_2", "cell": "w_ridgemere_3_2"},
+        {"id": "e15", "kind": "conversation", "day": 1, "actor": "p4", "target": "rm_orla_rainworth", "cell": "w_ridgemere_1_1"},
+
+        {"id": "e16", "kind": "welcome", "day": 1, "actor": "p5", "target": "normal_fenshore_mariner", "cell": "w_ridgemere_3_13"},
+        {"id": "e17", "kind": "poi smelled", "day": 1, "actor": "p5", "target": "poi_fenshore_skiff", "cell": "w_ridgemere_3_13"},
+        {"id": "e18", "kind": "conversation", "day": 1, "actor": "p5", "target": "rm_bailiff_korin_fen", "cell": "w_ridgemere_3_13"},
+
+        {"id": "e19", "kind": "welcome", "day": 1, "actor": "p6", "target": "normal_highmere_trapper", "cell": "w_ridgemere_6_1"},
+        {"id": "e20", "kind": "poi smelled", "day": 1, "actor": "p6", "target": "poi_highmere_hermitage", "cell": "w_ridgemere_6_1"},
+        {"id": "e21", "kind": "hunted", "day": 1, "actor": "p6", "target": "deer", "cell": "w_ridgemere_6_1"}
+      ],
+      "expectTriggers": [
+        "t_tno_street", "t_tno_noble", "t_tno_farmer", "t_tno_wagon_guard", "t_tno_mariner", "t_tno_trapper"
+      ],
+      "expectQuests": {
+        "q_normal_street_thief": {"p1": "done"},
+        "q_normal_noble": {"p2": "done"},
+        "q_normal_farmer": {"p3": "done"},
+        "q_normal_wagon_guard": {"p4": "done"},
+        "q_normal_fenshore_mariner": {"p5": "done"},
+        "q_normal_highmere_trapper": {"p6": "done"}
+      }
+    }
+  ]
+}

@@ -12,8 +12,9 @@
 // there). A host's account also has the Host page (3.2). In central mode its commands go to the client (client.ts),
 // which answers with lobby events of the same shape.
 import {lifeStage, Portraits, readAppearance, shoulderHeightCm, drawPortrait} from './portrait.ts';
-import {baseLayerColour, buildOf, BuildNames, Builds, BuildStature, clawColour, coatShades, dollOf, DollLayerGroups, DollLayers, EyeColours, eyeName, faceOf, FurColours, furHex, furName, furOf, layerName, olderLook, ReadyCoats, sexOf, ShadeNames,
+import {baseLayerColour, buildOf, BuildNames, Builds, BuildStature, clawColour, coatShades, dollOf, DollLayerGroups, DollLayers, EyeColours, eyeName, faceExpressionKey, faceOf, FurColours, furHex, furName, furOf, layerName, olderLook, ReadyCoats, sexOf, ShadeNames,
     type Build, type DollKey, type Fur, type FurCoat5, type ReadyCoat, type Sex} from './fur.ts';
+import {Expressions, type ExpressionId} from '../game/expressions.ts';
 import {artCache, sendPortrait, squarePixels} from './artwork.ts';
 import {ask, askText} from './dialog.ts';
 import {EditorDoor} from './editorDoor.ts';
@@ -206,6 +207,7 @@ export class FrontDoor {
     draftAppearance: Json | null = null;
     draftTier = 'normal';                    // The Gift (doc 43): normal, gifted or quickened, and a family.
     draftFamily = '';
+    draftWarden = false;                     // Sworn to the Concord's Warden Order at creation (Quickened wolves only).
     gifts: Json | null = null;               // The tiers and families, as the server describes them.
     creation: Json | null = null;            // Strengths and weaknesses (doc 49): grades, budget, presets.
     tiers: Json | null = null;               // Which Gift tiers the account has earned, and what the rest need (doc 49).
@@ -217,9 +219,12 @@ export class FrontDoor {
     starts: Json[] = [];                     // Where a new wolf may arrive (doc 52): each town, the busiest preselected.
     firstCharacter = false;                  // The account's first wolf: told why it arrives where it does.
     draftStart = '';
-    ties: Json[] = [];                       // Story starters for a tie (doc 52), and whether this wolf must take one.
+    ties: Json[] = [];                       // Legacy story starters for a tie (doc 52).
     tieRequired = false;
     draftTie = '';
+    origins: Json[] = [];                    // Opening tutorial questlines & distinct map spawns by tier/allegiance.
+    draftOrigin = '';
+    draftSkipTutorial = false;               // Recurring players may pass on the opening tutorial questline.
     draftGrades: Record<string, string> = {};   // An attribute to "weak" or "strong" (plain when absent).
     worlds: DoorWorld[] = [];                // Central mode: the server list.
     worldsWolf = '';                         // The wolf last taken to a world (Reconnect takes it again).
@@ -257,6 +262,7 @@ export class FrontDoor {
     private wolves = this.portraits.wolves;
     private portraitCanvas: HTMLCanvasElement | null = null;     // The wolf's profile (or a player's own picture).
     private faceCanvas: HTMLCanvasElement | null = null;         // The wolf's face, where a page shows it as its own portrait.
+    private previewExpression: ExpressionId = 'normal';          // Live expression tested on the face preview.
     private portraitWolf: Json | null = null;                    // Whose they are, when not the selected wolf or the draft.
     private pagePainters: Array<() => void> = [];        // The page's other painted wolves (the roster's faces, the title's art).
     private panelPainters: Array<() => void> = [];       // The creator panel's (the builds to choose from).
@@ -443,6 +449,7 @@ export class FrontDoor {
                 this.draftTier = this.draftFamily ? (this.tierChoices.includes('gifted') ? 'gifted' : this.tierChoices[0] ?? 'gifted') : 'normal';
                 const saved = obj(this.characters.find(c => str(c, 'id') === str(wolf, 'id')) ?? null, 'choices');
                 this.draftGrades = gradesOf(obj(saved, 'grades'));
+                this.draftWarden = this.draftTier === 'quickened' && saved?.warden !== false;
                 this.draftTie = this.ties.some(t => str(t, 'id') === str(saved, 'tie')) ? str(saved, 'tie') : '';
                 this.arriveTieChosen = false;
                 if (this.tieRequired && !this.draftTie) {
@@ -470,6 +477,7 @@ export class FrontDoor {
             if (typeof event.who === 'string') this.who = event.who;
             if (Array.isArray(event.starts)) this.starts = event.starts.filter(isObject);
             if (Array.isArray(event.ties)) this.ties = event.ties.filter(isObject);
+            if (Array.isArray(event.origins)) this.origins = event.origins.filter(isObject);
             this.canHost = this.mode === 'central' && event.host === true;
             if (this.mode === 'world' || event.tieRequired !== undefined) this.tieRequired = event.tieRequired === true;
             this.firstCharacter = event.firstCharacter === true;
@@ -1474,8 +1482,11 @@ export class FrontDoor {
             return this.setMessage(str(obj(this.tiers, this.draftTier), 'message', `${title(this.draftTier)} isn't open to your account here yet.`), true);
         }
         const command: Json = {type: 'character_arrive', tier: this.draftTier};
+        if (this.draftTier === 'quickened' && this.draftWarden) command.warden = true;
+        if (this.draftOrigin) command.origin = this.draftOrigin;
+        if (this.draftSkipTutorial) command.skipTutorial = true;
         if (this.draftStart && this.starts.some(t => str(t, 'id') === this.draftStart)) command.start = this.draftStart;
-        if (this.draftTie) command.tie = this.draftTie;
+        if (this.draftTie && !this.draftOrigin) command.tie = this.draftTie;
         if (Object.keys(this.draftGrades).length) command.build = {grades: {...this.draftGrades}};
         const fingerprint = JSON.stringify(command);
         if (!this.creationRequestId || this.creationFingerprint !== fingerprint) {
@@ -1494,9 +1505,13 @@ export class FrontDoor {
         this.draftAge = 18;
         this.draftTier = 'normal';
         this.draftFamily = '';
+        this.draftWarden = false;
         this.draftGrades = {};
         this.draftStart = str(this.starts.find(t => t.suggested === true) ?? this.starts[0], 'id');
-        this.draftTie = this.randomTie('');          // (A suggestion, different for every character: the user.)
+        this.draftTie = this.origins.length ? '' : this.randomTie('');
+        this.draftSkipTutorial = false;
+        this.draftOrigin = '';
+        this.syncDraftOrigin();
         this.creationRequestId = this.creationFingerprint = '';
         this.openZone = '';
         this.draftAppearance = {species: 'timber', sex: 'female', stature: 'average', pattern: 'solid', baseColor: 2, gradientColor: 0,
@@ -1530,22 +1545,60 @@ export class FrontDoor {
     /** A wolf's face as its own portrait, large, beside its name and a line or two (doc 81; the user, 2026-11-14: a
      *  bigger face): the head of a preview card. The profile is the card's other picture, below. */
     private wolfId(...text: HTMLElement[]): HTMLElement {
-        const face = el('canvas', {className: 'wolf-face', width: 440, height: 524});
+        const face = el('canvas', {className: 'wolf-face', width: 460, height: 480});
         this.faceCanvas = face;
         return el('div', {className: 'wolf-id'}, face, el('div', {className: 'wolf-id-text'}, ...text));
     }
 
+    /** Interactive strip of all 21 expressions for testing how a wolf's fur & eyes look in every mood. */
+    private expressionStrip(): HTMLElement {
+        const wrap = el('div', {className: 'creator-expr-wrap'});
+        const head = el('div', {className: 'creator-expr-head'},
+            el('span', {className: 'muted small'}, 'EXPRESSION PREVIEW'),
+            el('span', {className: 'gold small creator-expr-current'}, Expressions.find(e => e.id === this.previewExpression)?.label ?? 'Normal'));
+        const currentLabel = head.lastElementChild as HTMLElement;
+        const grid = el('div', {className: 'creator-expr-grid'});
+        const chips: HTMLButtonElement[] = [];
+        for (const spec of Expressions) {
+            const chip = el('button', {
+                type: 'button',
+                className: spec.id === this.previewExpression ? 'expr-chip active' : 'expr-chip',
+                textContent: spec.label,
+                title: `/${spec.id} — ${spec.hint}`,
+            });
+            chip.dataset.expression = spec.id;
+            chip.addEventListener('click', () => {
+                this.previewExpression = spec.id;
+                currentLabel.textContent = spec.label;
+                for (const c of chips) c.classList.toggle('active', c.dataset.expression === spec.id);
+                this.drawPortrait();
+            });
+            chips.push(chip);
+            grid.append(chip);
+        }
+        wrap.append(head, grid);
+        return wrap;
+    }
+
     private describe(): string {
+        const orig = this.origins.find(o => str(o, 'id') === this.draftOrigin);
         return `${stageName(this.draftAge)} · age ${this.draftAge}\n${sizeWords(this.draftAppearance, this.draftAge)}` +
             (this.mode === 'central' && this.page !== 'arrive' ? this.caption({family: this.draftFamily, quickened: this.draftTier === 'quickened'}, '\n')
-                : giftCaption({gift: this.draftFamily, quickened: this.draftTier === 'quickened'}, this.gifts, '\n'));
+                : giftCaption({gift: this.draftFamily, quickened: this.draftTier === 'quickened'}, this.gifts, '\n')) +
+            (this.draftTier === 'quickened'
+                ? (this.draftWarden
+                    ? '\nWarden Order · Title: Warden · Black cloak with silver hemming'
+                    : '\nQuickened Maverick · Unsworn (Hunted by the Warden Order if residents witness your powers)')
+                : '') +
+            (orig ? `\nOpening: ${str(orig, 'name')} · ${str(orig, 'region')}${this.draftSkipTutorial ? ' (tutorial skipped)' : ''}`
+                : (this.draftSkipTutorial ? '\nOpening: Free-roam (tutorial skipped)' : ''));
     }
 
     private creatorPage(reviewOnly: boolean): HTMLElement {
         const draft = this.draftAppearance ?? {};
         const nameHeading = el('h2', {className: 'name'}, this.draftName || 'Your wolf');
         const summary = el('p', {className: 'sage large pre'}, this.describe());
-        const canvas = el('canvas', {className: 'portrait painted', width: 960, height: 660});
+        const canvas = el('canvas', {className: 'portrait painted', width: 960, height: 760});
         this.portraitCanvas = canvas;
         const refresh = () => {
             summary.textContent = this.describe();
@@ -1586,14 +1639,18 @@ export class FrontDoor {
                 ...coatLines,
                 ...this.giftReview(),
                 ...this.buildReview(),
-                ...(this.draftStart ? [el('p', {className: 'muted'}, `Arrives in: ${this.startName(this.draftStart)}`)] : []),
-                ...(this.ties.length ? [el('p', {className: 'muted'}, `Tie: ${this.draftTie ? this.tieLine(this.draftTie) : 'none'}`)] : []),
+                ...(this.draftStart ? [el('p', {className: 'muted'}, `Fallback town: ${this.startName(this.draftStart)}`)] : []),
+                ...(this.origins.length
+                    ? [el('p', {className: 'gold'}, this.originReviewLine())]
+                    : (this.ties.length ? [el('p', {className: 'muted'}, `Tie: ${this.draftTie ? this.tieLine(this.draftTie) : 'none'}`)] : [])),
                 el('p', {className: 'muted large'}, 'Creation saves this character to your account. You will return to character selection before ' +
                     'entering the world. Appearance does not grant free skill or stat bonuses.'));
         }
         const preview = el('section', {className: 'door-card door-preview'},
             el('p', {className: 'gold small'}, reviewOnly ? 'CREATION REVIEW' : 'LIVE APPEARANCE PREVIEW'),
-            this.wolfId(nameHeading, summary), canvas,
+            this.wolfId(nameHeading, summary),
+            this.expressionStrip(),
+            canvas,
             el('p', {className: 'muted pre'}, 'Young 6–12 · Adolescent 13–17 · Adult 18–64 · Old 65+'));
         const back = reviewOnly ? this.backButton('Back to appearance', 'creator')
             : this.mode === 'central' ? this.backButton('Back to the main menu', 'menu', 'menu') : this.backButton('Back', 'roster');
@@ -1615,8 +1672,9 @@ export class FrontDoor {
             ? [['body', 'Body'], ['coat', 'Coat'], ['markings', 'Layers'], ['eyes', 'Eyes'], ['gift', 'Gift'], ['strengths', 'Strengths'],
                 ['tie', 'Tie'], ['name', 'Name & age']]
             : [['body', 'Body'], ['coat', 'Coat'], ['markings', 'Layers'], ['eyes', 'Eyes'], ['gift', 'Gift'],
-                ['strengths', 'Strengths'], ...(this.starts.length ? [['arrival', 'Arrival'] as [string, string]] : []),
-                ...(this.ties.length ? [['tie', 'Tie'] as [string, string]] : []), ['name', 'Name & age']];
+                ['strengths', 'Strengths'], ...(this.origins.length ? [['origin', 'Opening Quest'] as [string, string]] : []),
+                ...(this.starts.length && !this.origins.length ? [['arrival', 'Arrival'] as [string, string]] : []),
+                ...(!this.origins.length && this.ties.length ? [['tie', 'Tie'] as [string, string]] : []), ['name', 'Name & age']];
         if (!tabNames.some(([id]) => id === this.creatorTab)) this.creatorTab = 'body';
         const render = () => {
             tabs.replaceChildren(...tabNames.map(([id, label]) => {
@@ -1827,6 +1885,7 @@ export class FrontDoor {
         }
         if (tab === 'gift') return this.giftPanel(changed);
         if (tab === 'strengths') return this.strengthsPanel(changed);
+        if (tab === 'origin') return this.originPanel(changed);
         if (tab === 'arrival') return this.arrivalPanel(changed);
         if (tab === 'tie') return this.tiePanel(changed);
         if (tab === 'name') {
@@ -1872,6 +1931,7 @@ export class FrontDoor {
         if (cards.some(c => c.tier === this.draftTier && !c.open)) {
             this.draftTier = 'normal';
             this.draftFamily = '';
+            this.draftWarden = false;
         }
         const tierRow = el('div', {className: 'gift-tiers'});
         for (const card of cards) {
@@ -1886,13 +1946,42 @@ export class FrontDoor {
             if (!card.open) b.title = card.reason;
             b.addEventListener('click', () => {
                 if (!card.open) return;
+                const prevTier = this.draftTier;
                 this.draftTier = card.tier;
                 if (card.tier === 'normal') this.draftFamily = '';
+                if (card.tier === 'quickened' && prevTier !== 'quickened') this.draftWarden = true;
+                else if (card.tier !== 'quickened') this.draftWarden = false;
+                this.syncDraftOrigin();
                 changed();
             });
             tierRow.append(b);
         }
         const out: HTMLElement[] = [el('span', {className: 'gift-heading'}, 'CLASSIFICATION'), tierRow];
+        if (this.draftTier === 'quickened') {
+            const orderRow = el('div', {className: 'gift-tiers'});
+            for (const opt of [
+                {warden: true, name: 'The Warden Order (Default)', desc: 'Start sworn to the Order at the snowbound Whitefang Warden Outpost in the northern mountains, with a Black Cloak with Silver Hemming and the title "Warden". Upper Accord and the Compound lie far away; your missions begin at this outpost.'},
+                {warden: false, name: 'Maverick (Hunted)', desc: 'Refuse the Order and walk free as an unsworn Quickened Maverick. WARNING: If residents witness your Quickened powers, rumors of your appearance—and your name, if known—will reach the Warden Outpost and mark you as hunted.'},
+            ]) {
+                const ob = el('button', {type: 'button', className: `gift-card${this.draftWarden === opt.warden ? ' chosen' : ''}`},
+                    el('strong', {}, opt.name),
+                    el('span', {}, opt.desc));
+                ob.dataset.warden = opt.warden ? 'yes' : 'no';
+                ob.addEventListener('click', () => {
+                    this.draftWarden = opt.warden;
+                    this.syncDraftOrigin();
+                    changed();
+                });
+                orderRow.append(ob);
+            }
+            out.push(el('span', {className: 'gift-heading'}, 'WARDEN ORDER OR MAVERICK (QUICKENED ONLY)'), orderRow);
+            if (!this.draftWarden) {
+                const warn = el('p', {className: 'gift-reason'},
+                    '⚠ Hunted as a Maverick: Using Quickened powers in sight of NPCs spreads sightings and rumors to the Whitefang Warden Outpost. Sworn Wardens will investigate your trail to recruit you under the silver hem—or dispose of you if you refuse.');
+                warn.style.cssText = 'margin-top:6px;padding:8px 10px;border:1px solid #b5562f;border-radius:6px;color:#f5c2a8;background:rgba(181,86,47,0.14);';
+                out.push(warn);
+            }
+        }
         if (this.draftTier === 'normal') {
             out.push(el('p', {className: 'muted'}, this.mode === 'central'
                 ? `Most wolves have no Gift: they are Normal in every world. Choose Gifted${this.accountQuickened ? ' or Quickened' : ''} ` +
@@ -2081,6 +2170,84 @@ export class FrontDoor {
         return out;
     }
 
+    private matchingOrigins(): Json[] {
+        return this.origins.filter(o => {
+            if (str(o, 'tier', 'normal') !== this.draftTier) return false;
+            if (this.draftTier === 'quickened' && (o.warden === true) !== this.draftWarden) return false;
+            return true;
+        });
+    }
+
+    private syncDraftOrigin() {
+        const pool = this.matchingOrigins();
+        if (!pool.length) {
+            this.draftOrigin = '';
+            return;
+        }
+        if (!pool.some(o => str(o, 'id') === this.draftOrigin))
+            this.draftOrigin = str(pool[0], 'id');
+    }
+
+    private originReviewLine(): string {
+        const orig = this.origins.find(o => str(o, 'id') === this.draftOrigin);
+        if (!orig) return this.draftSkipTutorial ? 'Opening Questline: Skipped (veteran free-roam)' : 'Opening Questline: Standard arrival';
+        return `Opening Questline: ${str(orig, 'name')} (${str(orig, 'region')})${this.draftSkipTutorial ? ' — Tutorial skipped (spawn only)' : ''}`;
+    }
+
+    /** Opening Questline & Starting Region tab (replaces legacy tie hook): tier-specific tutorial origins for Normal (6),
+     *  Gifted (5), Quickened Warden (3), and Quickened Maverick (3), plus a veteran skip toggle and freely editable background. */
+    private originPanel(changed: () => void): HTMLElement[] {
+        this.syncDraftOrigin();
+        const pool = this.matchingOrigins();
+        const heading = this.draftTier === 'normal'
+            ? 'NORMAL WOLF OPENING QUESTLINES'
+            : this.draftTier === 'gifted'
+                ? 'GIFTED WOLF OPENING QUESTLINES'
+                : (this.draftWarden ? 'WARDEN ORDER OPENING QUESTLINES' : 'MAVERICK (HUNTED) OPENING QUESTLINES');
+        const out: HTMLElement[] = [
+            el('p', {className: 'sage'},
+                'Choose an opening tutorial questline and starting location on the map. Your wolf is never married to this background—edit your character description freely anytime in your Profile.'),
+        ];
+        const list = el('div', {className: 'tie-list'});
+        for (const o of pool) {
+            const id = str(o, 'id');
+            const teaches = arr(o, 'teaches').filter((x): x is string => typeof x === 'string');
+            const spawns = num(o, 'spawnCount', 1);
+            const facName = str(o, 'factionName');
+            const hq = str(o, 'hq');
+            const facLine = facName
+                ? (o.warden === true
+                    ? `Sworn Faction: ${facName} · HQ: ${hq}`
+                    : `Warm Standing (+${Math.round(num(o, 'startingStanding', 12))}): ${facName} (voluntary) · HQ: ${hq}`)
+                : '';
+            const b = el('button', {type: 'button', className: `gift-card${this.draftOrigin === id ? ' chosen' : ''}`},
+                el('strong', {}, str(o, 'name')),
+                el('small', {className: 'gold'}, `Starts in: ${str(o, 'region')}${spawns > 1 ? ` · ${spawns} random sites` : ''}`),
+                el('span', {}, str(o, 'summary')),
+                ...(facLine ? [el('small', {className: 'sage'}, facLine)] : []),
+                ...(teaches.length ? [el('small', {className: 'gift-progress'}, `Teaches: ${teaches.join(' · ')}`)] : []));
+            b.dataset.origin = id;
+            b.addEventListener('click', () => {
+                this.draftOrigin = id;
+                changed();
+            });
+            list.append(b);
+        }
+        out.push(el('span', {className: 'gift-heading'}, heading), list);
+
+        // Veteran / recurring player option to pass on the opening tutorial questline!
+        const skipBtn = el('button', {type: 'button', className: `gift-card${this.draftSkipTutorial ? ' chosen' : ''}`},
+            el('strong', {}, this.draftSkipTutorial ? '✓ Passing on Opening Tutorial (Free-Roam)' : 'Pass on Opening Tutorial Questline (Recurring / Veteran Players)'),
+            el('span', {}, 'Keep your chosen starting region and spawn spot, but skip the tutorial questline and dive straight into open roleplay.'));
+        skipBtn.dataset.skipTutorial = this.draftSkipTutorial ? 'yes' : 'no';
+        skipBtn.addEventListener('click', () => {
+            this.draftSkipTutorial = !this.draftSkipTutorial;
+            changed();
+        });
+        out.push(el('span', {className: 'gift-heading'}, 'RECURRING PLAYER OPTION'), skipBtn);
+        return out;
+    }
+
     /** The Tie step (doc 52): a story starter linking this wolf to a mentor or a resident: one suggested at random,
      *  Reroll, or any from the list; on a world a first wolf must take one (the user), later ones may take none. On
      *  central it is the wolf's own (a world whose first wolf this is picks one if it has none). */
@@ -2176,7 +2343,7 @@ export class FrontDoor {
             return this.sendBack('gift', `A ${title(this.draftTier)} wolf needs a Gift family: choose one of the eight.`);
         if (this.creation && !this.buildFits(this.draftGrades))
             return this.sendBack('strengths', 'That build costs more points than there are (a Gift tier may cost some too).');
-        if (this.mode === 'world' && this.tieRequired && !this.draftTie)
+        if (this.mode === 'world' && !this.origins.length && this.tieRequired && !this.draftTie)
             return this.sendBack('tie', 'Your first wolf takes a tie: pick a story starter, or keep the one suggested.');
         this.settleLook();
         this.setMessage(this.mode === 'central' ? 'Review your wolf. Creating saves them to your account; they enter no world yet.'
@@ -2189,7 +2356,7 @@ export class FrontDoor {
         this.settleLook();
         if (this.mode === 'central') {
             const wolf: Json = {type: 'wolf_create', name: this.draftName, age: this.draftAge, appearance: this.draftAppearance,
-                choices: {grades: {...this.draftGrades}, tie: this.draftTie}};
+                choices: {grades: {...this.draftGrades}, tie: this.draftTie, ...(this.draftTier === 'quickened' && this.draftWarden ? {warden: true} : {})}};
             if (this.draftFamily) wolf.family = this.draftFamily;
             if (this.draftFamily && this.draftTier === 'quickened') wolf.quickened = true;   // (For good: doc 49, 9.1.)
             this.setMessage('Creating your wolf…');
@@ -2198,8 +2365,11 @@ export class FrontDoor {
         }
         const command: Json = {type: 'character_create', name: this.draftName, age: this.draftAge, appearance: this.draftAppearance};
         if (this.draftTier !== 'normal') command.gift = {tier: this.draftTier, family: this.draftFamily};
+        if (this.draftTier === 'quickened' && this.draftWarden) command.warden = true;
+        if (this.draftOrigin) command.origin = this.draftOrigin;
+        if (this.draftSkipTutorial) command.skipTutorial = true;
         if (this.draftStart && this.starts.some(t => str(t, 'id') === this.draftStart)) command.start = this.draftStart;
-        if (this.draftTie) command.tie = this.draftTie;
+        if (this.draftTie && !this.draftOrigin) command.tie = this.draftTie;
         if (Object.keys(this.draftGrades).length) command.build = {grades: {...this.draftGrades}};    // (A plain wolf sends no build: doc 49.)
         // A timeout is an uncertain result, not a new creation: an unchanged draft keeps the same receipt key.
         const fingerprint = JSON.stringify(command);
@@ -2231,11 +2401,16 @@ export class FrontDoor {
             c.fillText('Portrait unavailable', 24, 48);
         } else this.wolves.draw(c, dollOf(look), furOf(look), 0, 0, canvas.width, canvas.height);
         canvas.dataset.stage = lifeStage(age);
-        // The face, where the page shows it as its own portrait.
+        // The face, where the page shows it as its own portrait (with the chosen preview expression in the creator).
         const face = this.faceCanvas, f = face?.getContext('2d');
         if (face && f) {
             f.clearRect(0, 0, face.width, face.height);
-            if (look) this.wolves.draw(f, faceOf(look), furOf(look), 0, 0, face.width, face.height);
+            if (look) {
+                const facePainting = creating
+                    ? faceExpressionKey(dollOf(look), this.previewExpression)
+                    : faceOf(look);
+                this.wolves.draw(f, facePainting, furOf(look), 0, 0, face.width, face.height);
+            }
         }
     }
 }

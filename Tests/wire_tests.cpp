@@ -163,9 +163,32 @@ void furTests()
     broken.fur = half;
     expect(!validAppearance(broken), "eyes with no coat are no painted look");
     expect(furColour("russet") && !furColour("amber") && eyeColour("amber") && !eyeColour("russet") && furZone("tail_tip") && !furZone("ears") &&
+               furLayer("fore_socks") && !furLayer("eyes") && !furLayer("wings") &&
                std::string(furColourName("slate")) == "Slate blue" && furColourRgb("black") == 0x1e1d1c && furColourRgb("nothing") == -1 &&
                std::string(furColourName("nothing")).empty(),
            "the palette answers by id");
+    // 5-shade layered doll look: coat (5), claws, and per-layer overrides round-trip and refuse bad values.
+    {
+        Appearance doll = unusualAppearance();
+        doll.build = "large";
+        doll.fur.shades = {"black", "charcoal", "iron", "pewter", "silver"};
+        doll.fur.coat = {"black", "iron", "silver"};
+        doll.fur.eyes = "blue";
+        doll.fur.claws = "ivory";
+        doll.fur.layers["fore_socks"] = "snow";
+        doll.fur.layers["eyebrow"] = "mist";
+        const auto dj = wire::appearance(doll);
+        Appearance dback;
+        expect(wire::readAppearance(dj, dback) && dback.fur.shades.size() == 5 && dback.fur.shades[4] == "silver" &&
+                   dback.fur.claws == "ivory" && dback.fur.layers.size() == 2 && dback.fur.layers.at("fore_socks") == "snow",
+               "a 5-shade layered doll look round-trips");
+    }
+    refused(R"({"coat":["soot","flint","ash","dove","cream"],"eyes":"amber","claws":"amber"})", "an eye colour as claws");
+    refused(R"({"coat":["soot","flint","ash","dove","cream"],"eyes":"amber","layers":{}})", "empty layers");
+    refused(R"({"coat":["soot","flint","ash","dove","cream"],"eyes":"amber","layers":{"eyes":"snow"}})", "eyes in layers");
+    refused(R"({"coat":["soot","flint","ash","dove","cream"],"eyes":"amber","layers":{"wings":"snow"}})", "unknown layer");
+    refused(R"({"coat":["soot","flint","ash","dove","cream"],"eyes":"amber","layers":{"eyebrow":"neon"}})", "off-palette layer colour");
+    refused(R"({"coat":["soot","flint","ash","dove","cream","snow"],"eyes":"amber"})", "six fur colours");
 }
 
 void appearanceTests()

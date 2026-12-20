@@ -18,7 +18,7 @@ from .cities import GREATLY_WORKS, HOUSES, MARKETS
 
 SEED = 5151
 FACTIONS = [
-    {'id': 'council_of_houses', 'name': 'The Council of Houses', 'color': '#7d8a96'},
+    {'id': 'council_of_houses', 'name': 'The Ridgemere Administration', 'color': '#7d8a96'},
     {'id': 'ridgemere_watch', 'name': 'The Ridgemere Watch', 'color': '#5d6b4f'},
     {'id': 'house_greatly', 'name': 'House Greatly', 'color': '#2f4f6f'},
     {'id': 'house_fell', 'name': 'House Fell', 'color': '#4f7a4a'},

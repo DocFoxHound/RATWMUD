@@ -4,7 +4,8 @@
 // for a hunt's game (its glyph).
 import {isObject, type Json} from '../game/json.ts';
 import {artCache} from './artwork.ts';
-import {AllDolls, AllFaces, buildOf, dollOf, faceKey, furOf, readFur, sexOf, type Build, type DollKey, type Fur, type Sex} from './fur.ts';
+import {AllDolls, AllFaces, buildOf, dollOf, faceExpressionKey, faceKey, furOf, readFur, sexOf, type Build, type DollKey, type Fur, type Sex} from './fur.ts';
+import type {ExpressionId} from '../game/expressions.ts';
 import {PaintedWolves, WolfPaper, type Painting} from './wolfPaint.ts';
 
 export interface Appearance {
@@ -92,6 +93,7 @@ export type PortraitView = 'face' | 'profile';
 
 export interface PortraitOptions {
     view?: PortraitView;        // The profile unless said.
+    expression?: ExpressionId;  // Painted expression when view === 'face' (defaults to 'normal').
     paper?: boolean;            // On the paintings' paper (rounded), else on nothing: what is behind shows.
     radius?: number;            // The paper's corners, in pixels.
     pad?: number;               // The margin round the painting, as a share of the box's shorter side (0.07).
@@ -147,7 +149,9 @@ export function drawPortrait(ctx: CanvasRenderingContext2D, portraits: Portraits
     const look = paintedLook(appearanceJson);
     if (!look) return false;
     const isFace = options.view === 'face';
-    const painting: Painting = isFace ? faceKey(look.doll) : look.doll;
+    const painting: Painting = isFace
+        ? (options.expression && options.expression !== 'normal' ? faceExpressionKey(look.doll, options.expression) : faceKey(look.doll))
+        : look.doll;
     const wolves = portraits.wolves;
     if (!wolves.aspect(painting)) return false;
     const short = Math.min(w, h), pad = short * (options.pad ?? 0.07);

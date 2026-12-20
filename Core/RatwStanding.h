@@ -11,6 +11,7 @@ namespace ratw::standing
 // What an account has done, counted from the ledger (RatwGameSocial.cpp: Game::measuresOf).
 struct Measures
 {
+    int playedHours = 0;        // Active hours played on this account.
     int socialLevel = 1;
     int normalScenes = 0;       // Scenes paid for on its Normal wolves.
     int stars = 0;              // Gold and Story Stars its wolves received from other accounts' wolves.
@@ -18,11 +19,11 @@ struct Measures
     int closedStories = 0;      // Stories its wolves saw closed.
     int upheldReports = 0;      // Reports upheld against it lately (doc 50; none until reports exist).
 };
-// The thresholds (standing.json's "unlocks").
+// The thresholds (standing.json's "unlocks"). Any measure set to 0 is not required.
 struct Thresholds
 {
-    int giftedLevel = 3, giftedScenes = 10;
-    int quickenedLevel = 8, quickenedStars = 100, quickenedGivers = 30, quickenedStories = 2, reportDays = 30;
+    int giftedHours = 3, giftedLevel = 0, giftedScenes = 0;
+    int quickenedHours = 10, quickenedLevel = 0, quickenedStars = 0, quickenedGivers = 0, quickenedStories = 0, reportDays = 30;
     int givers = 64;            // How many different givers are counted at most.
 };
 const Thresholds& thresholds();

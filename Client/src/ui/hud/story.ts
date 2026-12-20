@@ -2,18 +2,19 @@
 // real text, so wrapping, selecting and scrolling are the browser's.
 import {css} from '../color.ts';
 import {Muted, speakingColor} from '../theme.ts';
-import {keptByMyScene, type GameState, type Post} from '../../game/state.ts';
+import {keptByMyScene, postExpression, type GameState, type Post} from '../../game/state.ts';
 import {drawPortrait, type Portraits} from '../portrait.ts';
 import {inParty, withPlayers} from '../../game/party.ts';
 import {button, el, setClass, setText, show} from './dom.ts';
 import {arr, bool, isObject, num, obj, str} from '../../game/json.ts';
 import {sceneNeedsLabel, sceneQuietLabel} from '../../game/labels.ts';
 import {ask} from '../dialog.ts';
-import {slashSuggestions} from '../../game/commands.ts';
+import {Expressions, expressionAtCaret, expressionSpec, parseExpressionTags, type ExpressionId} from '../../game/expressions.ts';
 
 const MaxShown = 300;
 const PlaceOpenFor = 8;                 // Seconds the place's description stays open on arriving, before it folds to one line.
-const FaceSize = 60;                    // A face beside a line, drawn at twice its 30 px for a sharp picture.
+const FaceSize = 128;                   // Emotive IC face beside a post (60px CSS @ 2x Retina for sharp expression detail).
+const CompactFaceSize = 72;             // Compact OOC/private face (34px CSS @ 2x).
 
 export class StoryPanel {
     readonly root: HTMLElement;
@@ -30,6 +31,15 @@ export class StoryPanel {
     private placePinned = false;
     private slashList: HTMLElement;
     private slashKey = '';
+    private exprGrid: HTMLElement;
+    private exprGridOpen = false;
+    private exprGridKey = '';
+    private composerBackdrop: HTMLElement;
+    private backdropRendered = '';
+    private previewBtn: HTMLButtonElement;
+    private previewCanvas: HTMLCanvasElement;
+    private previewLabel: HTMLElement;
+    private previewKey = '';
     private feedLabel: HTMLElement;
     private sceneBar: HTMLElement;
     private sceneKey = '';
@@ -51,8 +61,12 @@ export class StoryPanel {
     private volume: HTMLButtonElement;
     private hint: HTMLElement;
     private recover: HTMLButtonElement;
-    private shown = new Map<Post, {row: HTMLElement; text: HTMLElement; revealed: number; version?: number; lines?: HTMLElement;
-        face?: HTMLCanvasElement; faceDrawn?: number}>();
+    private shown = new Map<Post, {
+        row: HTMLElement; text: HTMLElement; revealed: number; version?: number; lines?: HTMLElement;
+        face?: HTMLCanvasElement; faceWrap?: HTMLElement; faceDrawn?: number;
+        emotion?: ExpressionId; beatDots?: HTMLElement[]; beatIdx?: number; hoverEmotion?: ExpressionId | null;
+        faceSize: number;
+    }>();
     private channel = '';
     private stick = true;                   // Following the newest post (until the reader scrolls up).
 
@@ -116,15 +130,41 @@ export class StoryPanel {
         });
         this.statusChip.title = 'Your status, shown to others in In Sight and on hover: in character, looking for a scene, or out of character.';
         this.targets = el('div', 'talk-targets', this.root);
-        // The commands, while one is being typed (game/commands.ts): Up and Down choose, Tab completes, a click too.
+        // The commands and inline /emotions popup above the box: Up/Down choose, Tab/Enter complete, click inserts.
         this.slashList = el('div', 'slash-list', this.root);
         show(this.slashList, false);
+        // Clickable visual Expression Grid of your own wolf's 21 faces (toggled by the preview face beside the box).
+        this.exprGrid = el('div', 'expr-grid-popup', this.root);
+        show(this.exprGrid, false);
         const row = el('div', 'composer-row', this.root);
-        this.volume = button('SPEAK', 'volume', row, () => state.activate({rect: noRect, action: 'volume', target: ''}));
-        this.textarea = el('textarea', 'composer', row);
-        this.textarea.placeholder = 'Press Enter to write your part in the story…';
+        const controls = el('div', 'composer-controls', row);
+        this.previewBtn = button('', 'composer-face-btn', controls, () => {
+            this.exprGridOpen = !this.exprGridOpen;
+            this.exprGridKey = '';
+            this.updateExprGrid();
+        });
+        this.previewBtn.title = 'Your expression at the cursor · click to pick an expression (or type /happy, /angry…)';
+        this.previewBtn.addEventListener('mousedown', e => e.preventDefault());
+        this.previewCanvas = el('canvas', 'composer-face-canvas', this.previewBtn);
+        this.previewCanvas.width = 112;
+        this.previewCanvas.height = 116;
+        this.previewLabel = el('span', 'composer-face-label', this.previewBtn, 'NORMAL');
+        this.volume = button('SPEAK', 'volume', controls, () => state.activate({rect: noRect, action: 'volume', target: ''}));
+        const stack = el('div', 'composer-stack', row);
+        this.composerBackdrop = el('div', 'composer-backdrop', stack);
+        this.composerBackdrop.setAttribute('aria-hidden', 'true');
+        this.textarea = el('textarea', 'composer', stack);
+        this.textarea.placeholder = 'Press Enter to write… (use /happy, /angry mid-line for expressions)';
         this.textarea.readOnly = true;
         this.textarea.spellcheck = true;
+        const syncBackdrop = () => {
+            this.renderBackdrop();
+            this.composerBackdrop.scrollTop = this.textarea.scrollTop;
+        };
+        this.textarea.addEventListener('input', syncBackdrop);
+        this.textarea.addEventListener('scroll', () => { this.composerBackdrop.scrollTop = this.textarea.scrollTop; });
+        this.textarea.addEventListener('keyup', () => this.updatePreviewFace());
+        this.textarea.addEventListener('click', () => this.updatePreviewFace());
         this.hint = el('div', 'label muted composer-hint', this.root);
     }
 
@@ -132,7 +172,10 @@ export class StoryPanel {
         const s = this.s;
         setText(this.place, s.cellName);
         this.updatePlace();
+        this.renderBackdrop();
+        this.updatePreviewFace();
         this.updateSlash();
+        this.updateExprGrid();
         const status = str(s.profileOwn, 'status', 'ic');
         setText(this.statusChip, status === 'lfs' ? 'LOOKING FOR A SCENE' : status === 'ooc' ? 'OUT OF CHARACTER' : status === 'storyteller' ? 'STORYTELLER' : 'IN CHARACTER');
         setClass(this.statusChip, 'lfs', status === 'lfs');
@@ -163,10 +206,10 @@ export class StoryPanel {
         setClass(this.mode, 'sage', s.chat);
         setClass(this.mode, 'muted', !s.chat);
         setText(this.volume, s.volume.toUpperCase());
-        setText(this.hint, s.channel === 'ic' ? 'SHIFT + ENTER newline · ESC keep draft · / for commands'
-            : s.channel === 'party' ? 'SHIFT + ENTER newline · ESC keep draft · heard by your party in earshot, and by anyone close'
+        setText(this.hint, s.channel === 'ic' ? 'SHIFT + ENTER newline · /happy /angry mid-line for expressions · click your portrait for all 21'
+            : s.channel === 'party' ? 'SHIFT + ENTER newline · /emotion mid-line · heard by your party in earshot, and by anyone close'
             : s.channel === 'partyooc' ? 'SHIFT + ENTER newline · ESC keep draft · out of character · your party, anywhere'
-            : s.channel === 'chapter' ? 'SHIFT + ENTER newline · ESC keep draft · heard by your Chapter in earshot, and by anyone close'
+            : s.channel === 'chapter' ? 'SHIFT + ENTER newline · /emotion mid-line · heard by your Chapter in earshot, and by anyone close'
             : s.channel === 'chapterooc' ? 'SHIFT + ENTER newline · ESC keep draft · out of character · your Chapter, anywhere'
             : s.channel === 'private' ? 'SHIFT + ENTER newline · ESC keep draft · out of character · to one friend, anywhere; kept 14 days if they\'re away'
             : circle ? 'SHIFT + ENTER newline · ESC keep draft · out of character · every member in the world'
@@ -189,32 +232,153 @@ export class StoryPanel {
         if (!this.placePinned) setClass(this.placeLine, 'open', s.clock < this.placeUntil && !s.battle);
     }
 
-    /** The commands that fit what is typed so far, the chosen one lit; hidden unless a command is being typed. */
+    /** Render the mirrored backdrop behind the textarea so recognized /emotion tags pop out as bold gold inline tokens. */
+    private renderBackdrop() {
+        const raw = this.textarea.value;
+        const icLike = this.s.channel === 'ic' || this.s.channel === 'party' || this.s.channel === 'chapter';
+        const cacheKey = `${icLike ? '1' : '0'}:${raw}`;
+        if (cacheKey === this.backdropRendered) return;
+        this.backdropRendered = cacheKey;
+        this.composerBackdrop.replaceChildren();
+        if (!raw) return;
+        const spans = icLike ? parseExpressionTags(raw).spans : [];
+        let cursor = 0;
+        for (const sp of spans) {
+            if (sp.start > cursor) this.composerBackdrop.append(document.createTextNode(raw.slice(cursor, sp.start)));
+            const mark = el('mark', 'emo-tag', this.composerBackdrop, sp.raw);
+            mark.dataset.emotion = sp.emotion;
+            cursor = sp.end;
+        }
+        if (cursor < raw.length) this.composerBackdrop.append(document.createTextNode(raw.slice(cursor)));
+        // Trailing space preserves scroll height when the draft ends with a newline.
+        if (raw.endsWith('\n')) this.composerBackdrop.append(document.createTextNode(' '));
+        this.composerBackdrop.scrollTop = this.textarea.scrollTop;
+    }
+
+    /** Live preview of the player's own wolf wearing whichever expression is active at the cursor. */
+    private updatePreviewFace() {
+        const s = this.s;
+        const icLike = s.channel === 'ic' || s.channel === 'party' || s.channel === 'chapter';
+        show(this.previewBtn, icLike);
+        if (!icLike) return;
+        const selfApp = obj(obj(s.snapshot, 'self'), 'appearance');
+        const selfArt = str(obj(s.snapshot, 'self'), 'artwork');
+        const raw = this.textarea.value;
+        const caret = this.textarea.selectionStart ?? raw.length;
+        const expr: ExpressionId = raw ? expressionAtCaret(raw, caret) : 'normal';
+        setClass(this.previewBtn, 'open', this.exprGridOpen);
+        setClass(this.previewBtn, 'expressive', expr !== 'normal');
+        const key = JSON.stringify([selfApp, selfArt, expr, this.portraits?.version ?? 0]);
+        if (key === this.previewKey) return;
+        this.previewKey = key;
+        setText(this.previewLabel, expressionSpec(expr).label.toUpperCase());
+        const c = this.previewCanvas.getContext('2d');
+        if (c && this.portraits) {
+            c.clearRect(0, 0, this.previewCanvas.width, this.previewCanvas.height);
+            drawPortrait(c, this.portraits, selfApp, 0, 0, this.previewCanvas.width, this.previewCanvas.height,
+                expr === 'normal' ? (selfArt || undefined) : undefined, {view: 'face', expression: expr, pad: 0.03});
+        }
+    }
+
+    /** Clickable 21-expression visual grid showing the player's own wolf in every mood. */
+    private updateExprGrid() {
+        const s = this.s;
+        const icLike = s.channel === 'ic' || s.channel === 'party' || s.channel === 'chapter';
+        const open = this.exprGridOpen && icLike;
+        show(this.exprGrid, open);
+        if (!open) return;
+        const selfApp = obj(obj(s.snapshot, 'self'), 'appearance');
+        const key = JSON.stringify([selfApp, this.portraits?.version ?? 0]);
+        if (key === this.exprGridKey) return;
+        this.exprGridKey = key;
+        this.exprGrid.replaceChildren();
+        const head = el('div', 'expr-grid-head', this.exprGrid);
+        el('span', 'label gold', head, 'EXPRESSIONS · CLICK TO INSERT AT CURSOR');
+        const close = button('×', 'small expr-grid-close', head, () => {
+            this.exprGridOpen = false;
+            this.updateExprGrid();
+        });
+        close.title = 'Close expression picker';
+        const grid = el('div', 'expr-grid-cells', this.exprGrid);
+        for (const spec of Expressions) {
+            const tile = button('', 'expr-tile', grid, e => {
+                s.insertExpression(spec.id);
+                if (!e.shiftKey) {
+                    this.exprGridOpen = false;
+                    this.updateExprGrid();
+                }
+            });
+            tile.title = `/${spec.id} — ${spec.hint} (Shift+click to insert several)`;
+            tile.dataset.expression = spec.id;
+            tile.addEventListener('mousedown', e => e.preventDefault());
+            const cv = el('canvas', 'expr-tile-face', tile);
+            cv.width = 96;
+            cv.height = 100;
+            const c = cv.getContext('2d');
+            if (c && this.portraits)
+                drawPortrait(c, this.portraits, selfApp, 0, 0, cv.width, cv.height, undefined, {view: 'face', expression: spec.id, pad: 0.03});
+            el('span', 'expr-tile-name', tile, spec.label);
+            el('span', 'expr-tile-cmd', tile, `/${spec.id}`);
+        }
+    }
+
+    /** Unified caret-aware autocomplete popup: game commands at line start + inline `/emotions` anywhere. */
     private updateSlash() {
         const s = this.s;
-        const list = s.chat ? slashSuggestions(s, s.composer.text) : [];
+        const list = s.composerSuggestions();
+        if (list.length && this.exprGridOpen) {
+            this.exprGridOpen = false;
+            show(this.exprGrid, false);
+        }
         const picked = list.length ? Math.min(s.slashPick, list.length - 1) : -1;
-        const key = JSON.stringify([list.map(c => c.name), picked]);
+        const selfApp = obj(obj(s.snapshot, 'self'), 'appearance');
+        const key = JSON.stringify([list.map(x => x.kind === 'command' ? `c:${x.command.name}` : `e:${x.spec.id}`), picked, this.portraits?.version ?? 0]);
         if (key === this.slashKey) return;
         this.slashKey = key;
         show(this.slashList, list.length > 0);
         this.slashList.replaceChildren();
-        list.forEach((c, i) => {
-            const row = el('div', `slash-row${i === picked ? ' picked' : ''}`, this.slashList);
-            const name = el('span', 'slash-name', row, `/${c.name}`);
-            if (c.args) el('span', 'args', name, ` ${c.args}`);
-            el('span', 'slash-help', row, c.help);
-            el('span', 'slash-key', row, c.key ?? '');
-            row.dataset.command = c.name;
-            row.addEventListener('mousedown', e => {
-                e.preventDefault();            // (The box keeps the keyboard.)
-                s.composer.text = `/${c.name}${c.args ? ' ' : ''}`;
-                s.slashPick = 0;
-                if (!c.args) s.submitPost();
-            });
-            if (i === picked) requestAnimationFrame(() => row.scrollIntoView({block: 'nearest'}));
+        let sawCommands = false;
+        let addedExprHeader = false;
+        list.forEach((item, i) => {
+            if (item.kind === 'command') {
+                sawCommands = true;
+                const c = item.command;
+                const row = el('div', `slash-row${i === picked ? ' picked' : ''}`, this.slashList);
+                const name = el('span', 'slash-name', row, `/${c.name}`);
+                if (c.args) el('span', 'args', name, ` ${c.args}`);
+                el('span', 'slash-help', row, c.help);
+                el('span', 'slash-key', row, c.key ?? '');
+                row.dataset.command = c.name;
+                row.addEventListener('mousedown', e => {
+                    e.preventDefault();
+                    s.applySuggestion(item, !c.args);
+                });
+                if (i === picked) requestAnimationFrame(() => row.scrollIntoView({block: 'nearest'}));
+            } else {
+                if (sawCommands && !addedExprHeader) {
+                    addedExprHeader = true;
+                    el('div', 'label muted slash-divider', this.slashList, 'EXPRESSIONS · USE ANYWHERE IN YOUR LINE');
+                }
+                const spec = item.spec;
+                const row = el('div', `slash-row slash-expr-row${i === picked ? ' picked' : ''}`, this.slashList);
+                const thumb = el('canvas', 'slash-expr-thumb', row);
+                thumb.width = 68;
+                thumb.height = 72;
+                const ctx = thumb.getContext('2d');
+                if (ctx && this.portraits)
+                    drawPortrait(ctx, this.portraits, selfApp, 0, 0, thumb.width, thumb.height, undefined, {view: 'face', expression: spec.id, pad: 0.03});
+                el('span', 'slash-name slash-expr-name', row, `/${spec.id}`);
+                el('span', 'slash-help', row, spec.hint);
+                el('span', 'slash-key slash-alias', row, spec.aliases.slice(0, 2).map(a => `/${a}`).join(' '));
+                row.dataset.expression = spec.id;
+                row.addEventListener('mousedown', e => {
+                    e.preventDefault();
+                    s.applySuggestion(item, false);
+                });
+                if (i === picked) requestAnimationFrame(() => row.scrollIntoView({block: 'nearest'}));
+            }
         });
-        if (list.length) el('div', 'label muted slash-foot', this.slashList, '↑ ↓ CHOOSE · TAB COMPLETE · ENTER USE · ESC CLOSE');
+        if (list.length) el('div', 'label muted slash-foot', this.slashList, '↑ ↓ CHOOSE · TAB / ENTER INSERT · ESC CLOSE');
     }
 
     /** The scene this wolf is in, and the one just ended: its pay, stars to give, a Story to begin (doc 32, 1.1–1.2). */
@@ -499,7 +663,9 @@ export class StoryPanel {
             keep.add(post);
             let shown = this.shown.get(post);
             if (!shown) {
+                const icCard = post.channel === 'ic' && !post.system && !post.faint;
                 const row = el('div', post.system ? 'post system' : post.faint ? 'post faint' : post.party ? 'post party' : 'post');
+                if (icCard) row.classList.add('rp-card');
                 const color = css(post.system ? Muted : speakingColor(post.color));
                 row.style.setProperty('--voice', color);
                 // Its scene (doc 51, §7): one's own scene's lines carry its colour as a bar; an open or knock scene
@@ -508,12 +674,43 @@ export class StoryPanel {
                     row.classList.add(post.scene.mine ? 'scene-mine' : 'scene-other');
                     row.style.setProperty('--scene', post.scene.colour);
                 }
-                // The speaker's painted face (or uploaded picture) on the left, as In Sight shows it; none for the world's lines.
+                // The speaker's painted face (or uploaded picture) on the left; larger emotive frame on IC speech cards.
                 let face: HTMLCanvasElement | undefined;
+                let faceWrap: HTMLElement | undefined;
+                let beatDots: HTMLElement[] | undefined;
+                const fSize = icCard ? FaceSize : CompactFaceSize;
                 if (post.face && this.portraits) {
                     row.classList.add('with-face');
-                    face = el('canvas', 'post-face', row);
-                    face.width = face.height = FaceSize;
+                    faceWrap = el('div', icCard ? 'post-face-wrap rp-face-wrap' : 'post-face-wrap', row);
+                    face = el('canvas', 'post-face', faceWrap);
+                    face.width = fSize;
+                    face.height = Math.round(fSize * 1.05);
+                    if (post.expressions?.length) {
+                        faceWrap.classList.add('has-expressions');
+                        const names = post.expressions.map(b => expressionSpec(b.emotion).label).join(' → ');
+                        faceWrap.title = post.expressions.length > 1
+                            ? `Expressions: ${names} · click portrait to replay`
+                            : `Expression: ${names}`;
+                        if (post.expressions.length > 1) {
+                            faceWrap.addEventListener('click', () => {
+                                post.replayAt = this.s.clock;
+                            });
+                            const dots = el('div', 'post-beats', faceWrap);
+                            beatDots = post.expressions.map(b => {
+                                const d = el('span', 'post-beat-dot', dots);
+                                d.title = expressionSpec(b.emotion).label;
+                                d.addEventListener('mouseenter', () => {
+                                    const entry = this.shown.get(post);
+                                    if (entry) entry.hoverEmotion = b.emotion;
+                                });
+                                d.addEventListener('mouseleave', () => {
+                                    const entry = this.shown.get(post);
+                                    if (entry) entry.hoverEmotion = null;
+                                });
+                                return d;
+                            });
+                        }
+                    }
                 }
                 const speaker = el('div', 'speaker', row, post.speaker.toUpperCase());
                 // Whom it was for: "→ you" stands out, so a reply meant for the player is never lost in a crowd.
@@ -531,7 +728,7 @@ export class StoryPanel {
                 }
                 const text = el('div', 'words', row);
                 this.feed.append(row);
-                this.shown.set(post, shown = {row, text, revealed: -1, face, faceDrawn: -1});
+                this.shown.set(post, shown = {row, text, revealed: -1, face, faceWrap, faceDrawn: -1, beatDots, beatIdx: -1, hoverEmotion: null, faceSize: fSize});
                 if (post.encounter) {
                     // One entry per fight (doc 18): the latest, and the whole of it on Expand.
                     const enc = post.encounter;
@@ -548,14 +745,32 @@ export class StoryPanel {
                 }
                 added = true;
             }
-            if (shown.face && post.face && this.portraits && shown.faceDrawn !== this.portraits.version) {
-                // Painted once its paintings have arrived (and again should more arrive: the version counts them).
-                const c = shown.face.getContext('2d');
-                if (c) {
-                    c.clearRect(0, 0, FaceSize, FaceSize);
-                    drawPortrait(c, this.portraits, post.face.appearance, 0, 0, FaceSize, FaceSize, post.face.artwork || undefined, {view: 'face', pad: 0.02});
+            if (shown.face && post.face && this.portraits) {
+                const state = postExpression(post, s.clock);
+                const emotion: ExpressionId = shown.hoverEmotion ?? state.emotion;
+                const exprChanged = shown.emotion !== undefined && shown.emotion !== emotion;
+                if (shown.faceDrawn !== this.portraits.version || shown.emotion !== emotion) {
+                    const c = shown.face.getContext('2d');
+                    if (c) {
+                        c.clearRect(0, 0, shown.face.width, shown.face.height);
+                        drawPortrait(c, this.portraits, post.face.appearance, 0, 0, shown.face.width, shown.face.height,
+                            emotion === 'normal' ? (post.face.artwork || undefined) : undefined, {view: 'face', expression: emotion, pad: 0.02});
+                    }
+                    shown.faceDrawn = this.portraits.version;
+                    shown.emotion = emotion;
+                    if (shown.faceWrap) {
+                        shown.faceWrap.dataset.emotion = emotion;
+                        if (exprChanged && !s.reducedMotion) {
+                            shown.faceWrap.classList.remove('emo-shift');
+                            void shown.faceWrap.offsetWidth;
+                            shown.faceWrap.classList.add('emo-shift');
+                        }
+                    }
                 }
-                shown.faceDrawn = this.portraits.version;
+                if (shown.beatDots && shown.beatIdx !== state.beatIndex) {
+                    shown.beatIdx = state.beatIndex;
+                    shown.beatDots.forEach((dot, idx) => setClass(dot, 'active', idx === state.beatIndex));
+                }
             }
             if (post.encounter && shown.lines && shown.version !== post.encounter.version) {
                 const lines = shown.lines, atEnd = lines.scrollTop + lines.clientHeight >= lines.scrollHeight - 4;

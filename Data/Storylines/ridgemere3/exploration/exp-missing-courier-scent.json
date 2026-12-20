@@ -1,0 +1,386 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-missing-courier-scent",
+  "title": "Lavender in the Rain",
+  "prefix": "mcs",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "A young herb-runner vanished along the eastern road. Wolves who listen to worried kin and follow the warm scent of crushed lavender and beeswax can bring him safely home.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf spoke with worried kin Oda Marrowby about missing herb-runner Bram Willowpaw."
+    },
+    {
+      "id": "mogens_asked",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf questioned eyewitness Mogens Dripley about seeing a limping russet wolf."
+    },
+    {
+      "id": "cart_scented",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf caught Bram's lavender-and-beeswax scent beside the Overturned Lime Cart."
+    },
+    {
+      "id": "kiln_scented",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf traced the cedar smoke and lavender to the Sunken Charcoal Kiln."
+    },
+    {
+      "id": "runner_found",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf located Bram Willowpaw and guided him safely home."
+    }
+  ],
+  "quests": [
+    {
+      "id": "missing_courier_scent",
+      "title": "Lavender in the Rain",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Young herb-runner Bram Willowpaw never returned from his delivery. Click Take Case beside Oda Marrowby (or right-click her), speak with locals who saw him pass, scent crushed lavender and warm beeswax to the Sunken Charcoal Kiln, and guide him home safely.",
+      "objectives": [
+        {
+          "id": "ask_mogens_sighting",
+          "label": "Question Mogens Dripley in Ridgemere's Commons about sightings along the east road.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_mogens_dripley"
+          }
+        },
+        {
+          "id": "scent_lime_cart",
+          "label": "Travel east to the Overturned Lime Cart and click Smell the road for crushed lavender and warm beeswax.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_lime_cart"
+          },
+          "after": [
+            "ask_mogens_sighting"
+          ]
+        },
+        {
+          "id": "scent_sunken_kiln",
+          "label": "Follow the limping trail south-east to the Sunken Charcoal Kiln and click Smell the shelter to find Bram.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_sunken_kiln"
+          },
+          "after": [
+            "scent_lime_cart"
+          ]
+        },
+        {
+          "id": "guide_bram_home",
+          "label": "Locate Bram Willowpaw by the kiln and right-click him to guide him safely home.",
+          "on": "trouble solved",
+          "after": [
+            "scent_sunken_kiln"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "beeswax",
+          "quantity": 1,
+          "tag": "lavender_wax_charm",
+          "name": "Lavender-Scented Apothecary Wax",
+          "keep": true
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Kindred Nose",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Followed worried testimony, roadside rumors, and a faint scent of crushed lavender and beeswax through the rain to rescue missing herb-runner Bram Willowpaw."
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rmx_oda_marrowby",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Oda clasps your forepaw warmly. 'The Bright One bless a steady nose—young Bram's paw is mended and he tells everyone how you found him by scent alone.'"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_mcs_oda_plea",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rmx_oda_marrowby"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "missing_courier_scent",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Oda Marrowby's ears droop with worry. 'Bram Willowpaw never came home from his herb run! His satchel smells of crushed lavender and warm beeswax. Click Take Case below your map, ask Mogens Dripley if he saw him, and sniff the east road!'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_mcs_mogens_sighting",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_mogens_dripley"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "started",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "mogens_asked",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "mogens_asked"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Mogens nods briskly. 'Saw a slight russet wolf favoring a twisted paw near the Overturned Lime Cart—smelled sharp of lavender! Check the cart by clicking Smell to pick up where he ducked out of the rain.'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_mcs_cart_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_lime_cart"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "mogens_asked",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "cart_scented",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "cart_scented"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Sweet crushed lavender and warm beeswax cling to the splintered wheel of the Overturned Lime Cart, mingling with damp cedar smoke drifting south-east toward the Sunken Charcoal Kiln."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_mcs_kiln_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_sunken_kiln"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "cart_scented",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "kiln_scented",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "kiln_scented"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Fresh cedar smoke and warm lavender spill from the lee of the Sunken Charcoal Kiln—young Bram Willowpaw is huddled safely out of the rain right here! Right-click him to guide him home."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_mcs_rescued",
+      "audience": "participant",
+      "on": "trouble solved",
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "kiln_scented",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "runner_found",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "runner_found"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "You help Bram Willowpaw lean on your shoulder back toward Ridgemere's lanterns—safe, whole, and his precious fever-herbs dry. Oda Marrowby's relief warms the whole square."
+          }
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Wolf finds missing apothecary runner via kin, witness, and lavender scent trail",
+      "cohort": [
+        "player-finder1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-finder1",
+          "target": "rmx_oda_marrowby",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-finder1",
+          "target": "rm_mogens_dripley",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e3",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-finder1",
+          "target": "poi_lime_cart",
+          "cell": "w_ridgemere_3_2"
+        },
+        {
+          "id": "e4",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-finder1",
+          "target": "poi_sunken_kiln",
+          "cell": "w_ridgemere_4_3"
+        },
+        {
+          "id": "e5",
+          "kind": "trouble solved",
+          "day": 1,
+          "actor": "player-finder1",
+          "target": "rmx_oda_marrowby",
+          "cell": "w_ridgemere_4_3"
+        }
+      ],
+      "expectTriggers": [
+        "t_mcs_oda_plea",
+        "t_mcs_mogens_sighting",
+        "t_mcs_cart_smell",
+        "t_mcs_kiln_smell",
+        "t_mcs_rescued"
+      ],
+      "expectQuests": {
+        "missing_courier_scent": {
+          "player-finder1": "done"
+        }
+      }
+    }
+  ]
+}

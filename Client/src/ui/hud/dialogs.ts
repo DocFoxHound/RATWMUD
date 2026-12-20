@@ -3,6 +3,7 @@
 import {css} from '../color.ts';
 import {speakingColor} from '../theme.ts';
 import {drawPortrait, paintedLook, type Portraits} from '../portrait.ts';
+import {Expressions, type ExpressionId} from '../../game/expressions.ts';
 import {BuildNames, type DollKey} from '../fur.ts';
 import {arr, bool, clamp, countText, envNumber, isObject, num, obj, str, wholeCount, type Json} from '../../game/json.ts';
 import {postureLabel, restLabel, readLoad, loadLabel, loadCost, weightLabel} from '../../game/labels.ts';
@@ -96,6 +97,7 @@ export class Dialogs {
     private overlay: HTMLElement;
     private panel: HTMLElement;
     private key = '';
+    private sheetExpression: ExpressionId = 'normal';
     private aliasInput: HTMLInputElement;
     private chosen = '';                        // The belonging picked out in the status screen,
     private spot = '';                          // and the fur spot.
@@ -209,12 +211,29 @@ export class Dialogs {
         }
         const id = el('div', 'wolf-id', parent);
         const face = el('canvas', 'wolf-face', id);
-        face.width = 232;
-        face.height = 276;
-        const f = face.getContext('2d');
-        if (f) drawPortrait(f, this.portraits, appearance, 0, 0, face.width, face.height, undefined, {view: 'face'});
+        face.width = 256;
+        face.height = 270;
+        const drawFace = () => {
+            const f = face.getContext('2d');
+            if (!f) return;
+            f.clearRect(0, 0, face.width, face.height);
+            drawPortrait(f, this.portraits, appearance, 0, 0, face.width, face.height, undefined, {view: 'face', expression: this.sheetExpression});
+        };
+        drawFace();
         const text = el('div', 'wolf-id-text', id);
         for (const line of lines) el('div', 'label muted', text, line);
+        const exprBar = el('div', 'sheet-expr-bar', text);
+        const exprChips: HTMLButtonElement[] = [];
+        for (const spec of Expressions) {
+            const b = button(spec.label, spec.id === this.sheetExpression ? 'small expr-chip active' : 'small expr-chip', exprBar, () => {
+                this.sheetExpression = spec.id;
+                for (const c of exprChips) setClass(c, 'active', c.dataset.expression === spec.id);
+                drawFace();
+            });
+            b.dataset.expression = spec.id;
+            b.title = `/${spec.id} — ${spec.hint}`;
+            exprChips.push(b);
+        }
         const canvas = el('canvas', 'portrait painted', parent);
         canvas.width = 720;
         canvas.height = 572;
@@ -625,25 +644,71 @@ export class Dialogs {
 
     private missions() {
         const board = this.s.missionBoard;
-        this.heading('MISSIONS', str(board, 'faction', 'A faction'));
+        this.heading('FACTION MISSIONS', str(board, 'faction', 'A faction'));
+        const standing = Math.round(num(board, 'personalStanding'));
+        const band = str(board, 'standingBand', 'Neutral');
+        const affiliated = bool(board, 'affiliated');
+        el('p', 'muted small', this.panel,
+            `Your standing: ${standing >= 0 ? `+${standing}` : standing} (${band})${affiliated ? ' · Affiliated' : ''}. ` +
+            'Recurring contracts refresh each game day across three standing tiers.');
         const list = arr(board, 'missions').filter(isObject);
-        if (!list.length) el('p', 'muted', this.panel, 'Nothing today.');
-        for (const m of list) {
-            const row = el('div', 'story-row', this.panel);
-            el('span', bool(m, 'allowed') ? '' : 'muted', row, str(m, 'text'));
-            if (str(m, 'state') === 'taken') el('span', 'label sage', row, 'TAKEN');
-            else if (bool(m, 'allowed')) button('ASK ABOUT IT', 'small', row, () => {
-                this.s.missionOffer = {...m, source: 'faction', giver: str(board, 'giver'), appearance: obj(board, 'appearance'),
-                    title: str(m, 'text'), explanation: str(m, 'kind') === 'guard'
-                        ? `Go to ${str(m, 'place')} and keep watch within twelve tiles of the official for one continuous stretch. Finish before this day ends.`
-                        : str(m, 'kind') === 'message'
-                            ? `Carry this message to the official at ${str(m, 'place')}. Speak to them before this day ends.`
-                            : 'Bring the requested goods back to the official before this day ends.'};
-                this.s.modal = 'mission_offer';
-            });
-            else el('span', 'muted small', row, num(m, 'tier') === 1 ? 'for a Lodge they know well' : 'for a Company they trust');
+        if (!list.length) {
+            el('p', 'muted', this.panel, 'Nothing posted today.');
+            return;
         }
-        el('p', 'muted small', this.panel, 'Deliveries and letters are handed over from the recipient\'s menu; a watch is kept by staying there.');
+        const tierMeta: Array<{tier: number; name: string; req: number}> = [
+            {tier: 1, name: 'Tier 1 — Known', req: 10},
+            {tier: 2, name: 'Tier 2 — Trusted', req: 40},
+            {tier: 3, name: 'Tier 3 — Sworn', req: 75},
+        ];
+        for (const tm of tierMeta) {
+            const items = list.filter(m => Math.trunc(num(m, 'tier', 1)) === tm.tier);
+            if (!items.length) continue;
+            const head = el('div', 'section-label', this.panel, `${tm.name} (+${tm.req} standing)`);
+            head.style.marginTop = '10px';
+            for (const m of items) {
+                const row = el('div', 'story-row', this.panel);
+                const left = el('div', '', row);
+                const cat = str(m, 'category');
+                const title = str(m, 'title', str(m, 'text'));
+                const coins = Math.trunc(num(m, 'coins', num(m, 'reward')));
+                const standGain = Math.trunc(num(m, 'standing'));
+                const headline = `${cat ? `[${cat}] ` : ''}${title}`;
+                el('div', bool(m, 'allowed') ? '' : 'muted', left, headline);
+                const subParts: string[] = [];
+                if (str(m, 'place')) subParts.push(str(m, 'place'));
+                if (coins > 0) subParts.push(`${coins}p`);
+                if (standGain > 0) subParts.push(`+${standGain} standing`);
+                if (str(m, 'state') === 'taken' && str(m, 'progressText')) subParts.push(str(m, 'progressText'));
+                if (subParts.length) el('div', 'muted small', left, subParts.join(' · '));
+
+                if (str(m, 'state') === 'taken') {
+                    el('span', 'label sage', row, bool(m, 'readyToTurnIn') ? 'READY' : 'TAKEN');
+                } else if (bool(m, 'allowed')) {
+                    button('ASK ABOUT IT', 'small', row, () => {
+                        const fallback = str(m, 'kind') === 'guard'
+                            ? `Go to ${str(m, 'place')} and keep watch within twelve tiles of the official for one continuous stretch.`
+                            : str(m, 'kind') === 'message'
+                                ? `Carry this dispatch to the official at ${str(m, 'place')} and hand it over via their menu.`
+                                : str(m, 'objective', 'Complete the assignment and report back to the official before this day ends.');
+                        this.s.missionOffer = {
+                            ...m,
+                            source: 'faction',
+                            giver: str(board, 'giver'),
+                            appearance: obj(board, 'appearance'),
+                            title: headline,
+                            briefing: str(m, 'briefing'),
+                            explanation: str(m, 'objective', fallback),
+                        };
+                        this.s.modal = 'mission_offer';
+                    });
+                } else {
+                    el('span', 'muted small', row, str(m, 'reason', tm.tier === 1 ? 'Known (+10)' : tm.tier === 2 ? 'Trusted (+40)' : 'Sworn (+75)'));
+                }
+            }
+        }
+        el('p', 'muted small', this.panel,
+            'Completed field work, deliveries, and dispatches are turned in from the official\'s menu or the active mission bar.');
     }
 
     private missionOffer() {
@@ -656,8 +721,16 @@ export class Dialogs {
         if (ctx) drawPortrait(ctx, this.portraits, obj(offer, 'appearance'), 0, 0, face.width, face.height, undefined, {view: 'face'});
         const words = el('div', 'mission-offer-words', row);
         el('div', 'label gold', words, str(offer, 'title'));
-        el('p', '', words, str(offer, 'explanation'));
-        if (num(offer, 'reward') > 0) el('p', 'muted small', words, `Reward: ${Math.trunc(num(offer, 'reward'))} pennies`);
+        if (str(offer, 'briefing')) el('p', '', words, `"${str(offer, 'briefing')}"`);
+        el('p', str(offer, 'briefing') ? 'muted small' : '', words, str(offer, 'explanation'));
+        const reward = Math.trunc(num(offer, 'reward', num(offer, 'coins')));
+        const stand = Math.trunc(num(offer, 'standing'));
+        if (reward > 0 || stand > 0) {
+            const parts: string[] = [];
+            if (reward > 0) parts.push(`${reward} pennies`);
+            if (stand > 0) parts.push(`+${stand} faction standing`);
+            el('p', 'muted small', words, `Reward: ${parts.join(' · ')}`);
+        }
         const actions = el('div', 'sheet-actions', this.panel);
         button('DECLINE', 'secondary', actions, () => { this.s.modal = str(offer, 'source') === 'faction' ? 'missions' : ''; });
         button('ACCEPT', 'primary', actions, () => {
@@ -1095,10 +1168,10 @@ export class Dialogs {
         const figure = el('div', 'rpg-figure', sides);
         const own = !!doll.artwork && !!artCache.get(doll.artwork);
         const canvas = el('canvas', own ? 'portrait' : 'portrait painted', figure);
-        canvas.width = own ? 420 : 480;
-        canvas.height = own ? 420 : 300;
+        canvas.width = own ? 420 : 516;
+        canvas.height = own ? 420 : 410;
         const c = canvas.getContext('2d');
-        if (c) drawPortrait(c, this.portraits, doll.appearance, 0, 0, canvas.width, canvas.height, doll.artwork || undefined, {pad: 0.04});
+        if (c) drawPortrait(c, this.portraits, doll.appearance, 0, 0, canvas.width, canvas.height, doll.artwork || undefined, {pad: 0.03});
         const rightSlots = el('div', 'rpg-slots', sides);
         const slot = (parent: HTMLElement, name: string, holds: string, filled = '', onClick?: () => void, disabled = false, hint = '') => {
             const box = el(onClick ? 'button' : 'div', `rpg-slot${filled ? ' filled' : ''}`, parent) as HTMLElement;

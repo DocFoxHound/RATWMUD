@@ -1,0 +1,386 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-brigand-scent-hunt",
+  "title": "The Soot-Pawed Trail",
+  "prefix": "bsh",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "A pack of soot-pawed brigands robbed a salt-cart outside Ridgemere's Commons. Wolves who question the victim and witnesses and follow the sharp scent of burnt pitch and sour cider can track them down.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf heard Orla Rainworth's victim testimony about the Soot-Pawed Brigand Band."
+    },
+    {
+      "id": "witness_asked",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf questioned eyewitness Ivo Wainwright to learn Rusk Cinderjaw's name and heading."
+    },
+    {
+      "id": "milestone_scented",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf picked up the brigands' pitch-and-cider scent at the Split Milestone."
+    },
+    {
+      "id": "watchtower_scented",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf tracked the brigand pack's scent to the Hollow Watchtower."
+    },
+    {
+      "id": "brigands_resolved",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf defeated or forced the surrender of the Soot-Pawed Brigand Band."
+    }
+  ],
+  "quests": [
+    {
+      "id": "brigand_scent_hunt",
+      "title": "The Soot-Pawed Trail",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Orla Rainworth's salt-cart was ambushed by three brigands smelling of burnt pine-pitch, sour apple cider, and rusting iron. Take her case from the prompt (or right-click her), question witnesses, scent their trail south, and confront or parley their pack at the Hollow Watchtower.",
+      "objectives": [
+        {
+          "id": "question_eyewitness_ivo",
+          "label": "Speak with eyewitness Ivo Wainwright in Ridgemere's Commons to connect the brigands' notched-ear leader to a real name and heading.",
+          "on": "conversation",
+          "match": {
+            "target": "rmx_ivo_wainwright"
+          }
+        },
+        {
+          "id": "scent_split_milestone",
+          "label": "Travel south-east to the Split Milestone and click Smell (or right-click the landmark -> Smell) to pick up the pitch-and-cider trail.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_split_milestone"
+          },
+          "after": [
+            "question_eyewitness_ivo"
+          ]
+        },
+        {
+          "id": "scent_hollow_watchtower",
+          "label": "Follow the scent south to the Hollow Watchtower and click Smell the yard to flush out the brigand pack.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_hollow_watchtower"
+          },
+          "after": [
+            "scent_split_milestone"
+          ]
+        },
+        {
+          "id": "confront_brigand_band",
+          "label": "Right-click Rusk Cinderjaw's brigand band to Confront (fight) or Parley (force surrender) and close the trail case.",
+          "on": "trouble solved",
+          "after": [
+            "scent_hollow_watchtower"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "sealing_wax",
+          "quantity": 1,
+          "tag": "pitch_cider_token",
+          "name": "Soot-Stained Watch Bounty Seal",
+          "keep": true
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Road-Tracker",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Followed victim testimony, town rumors, and the sharp scent of burnt pitch and sour cider to flush out and end Rusk Cinderjaw's brigand band at the Hollow Watchtower."
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_orla_rainworth",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Orla beams and thumps a salt-cask. 'There's the wolf with the iron nose! Since you tracked down Cinderjaw's pack, my carts roll south without a hand on a knife.'"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_bsh_orla_victim",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_orla_rainworth"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "brigand_scent_hunt",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Orla Rainworth rubs a bruised shoulder. 'Three brigands jumped my salt-cart—led by a soot-pawed grey wolf smelling of burnt pine-pitch and sour cider! Click Take Case below your map, ask Ivo Wainwright what he saw, and follow their nose-trail south.'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_bsh_ivo_witness",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rmx_ivo_wainwright"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "started",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "witness_asked",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "witness_asked"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Ivo spits in the dust. 'Notched ear and pitch-stained paws? That's Rusk Cinderjaw's pack. I saw three of them skirt past the Split Milestone—put your nose to the road there and trace them south.'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_bsh_milestone_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_split_milestone"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "witness_asked",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "milestone_scented",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "milestone_scented"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Sharp burnt pine-pitch and spilled sour cider cut straight through the damp mud beside the Split Milestone. Three distinct sets of paws angle south toward the Hollow Watchtower!"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_bsh_watchtower_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_hollow_watchtower"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "milestone_scented",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "watchtower_scented",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "watchtower_scented"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Hot pitch-smoke, sour cider lees, and oiled iron hang thick around the Hollow Watchtower ruins—Rusk Cinderjaw's brigand band is right here! Right-click them to Confront or Parley for their surrender."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_bsh_resolved",
+      "audience": "participant",
+      "on": "trouble solved",
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "watchtower_scented",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "brigands_resolved",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "brigands_resolved"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The Soot-Pawed Brigand Band is broken and the southern road breathes free again. Word of your nose-work and sharp questioning spreads back through Ridgemere's Commons."
+          }
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Wolf tracks Soot-Pawed Brigand Band through victim, eyewitness, and scent trail",
+      "cohort": [
+        "player-tracker1"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-tracker1",
+          "target": "rm_orla_rainworth",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-tracker1",
+          "target": "rmx_ivo_wainwright",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e3",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-tracker1",
+          "target": "poi_split_milestone",
+          "cell": "w_ridgemere_2_2"
+        },
+        {
+          "id": "e4",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-tracker1",
+          "target": "poi_hollow_watchtower",
+          "cell": "w_ridgemere_2_6"
+        },
+        {
+          "id": "e5",
+          "kind": "trouble solved",
+          "day": 1,
+          "actor": "player-tracker1",
+          "target": "rm_orla_rainworth",
+          "cell": "w_ridgemere_2_6"
+        }
+      ],
+      "expectTriggers": [
+        "t_bsh_orla_victim",
+        "t_bsh_ivo_witness",
+        "t_bsh_milestone_smell",
+        "t_bsh_watchtower_smell",
+        "t_bsh_resolved"
+      ],
+      "expectQuests": {
+        "brigand_scent_hunt": {
+          "player-tracker1": "done"
+        }
+      }
+    }
+  ]
+}

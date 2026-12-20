@@ -53,6 +53,14 @@ class TextareaComposer implements Composer {
     }
     set text(value: string) {
         this.element.value = value;
+        this.element.dispatchEvent(new Event('input', {bubbles: false}));
+    }
+    get caret() {
+        return this.element.selectionStart ?? this.element.value.length;
+    }
+    set caret(pos: number) {
+        const clamped = Math.max(0, Math.min(pos, this.element.value.length));
+        this.element.setSelectionRange(clamped, clamped);
     }
     focus() {
         this.element.readOnly = false;
@@ -64,6 +72,11 @@ class TextareaComposer implements Composer {
     }
     insertNewline() {
         this.element.setRangeText('\n', this.element.selectionStart, this.element.selectionEnd, 'end');
+        this.element.dispatchEvent(new Event('input', {bubbles: false}));
+    }
+    replaceRange(start: number, end: number, insert: string) {
+        this.element.setRangeText(insert, start, end, 'end');
+        this.element.dispatchEvent(new Event('input', {bubbles: false}));
     }
 }
 
@@ -92,12 +105,15 @@ export class GameView {
         const portraits = new Portraits();
         // The state needs the composer and the panels need the state: the composer's text box is made first.
         let composer: TextareaComposer | null = null;
-        const proxy = {
+        const proxy: Composer = {
             get text() { return composer!.text; },
             set text(v: string) { composer!.text = v; },
+            get caret() { return composer!.caret; },
+            set caret(p: number) { composer!.caret = p; },
             focus: () => composer!.focus(),
             blur: () => composer!.blur(),
             insertNewline: () => composer!.insertNewline(),
+            replaceRange: (start: number, end: number, insert: string) => composer!.replaceRange(start, end, insert),
         };
         this.state = new GameState(send, proxy);
         try {

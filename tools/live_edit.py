@@ -80,6 +80,7 @@ class Batch:
     ENTITIES = {  # kind: (table, reader, builder)
         'cell': ('world.cells', S.cell_entity, S.cell_row),
         'link': ('world.links', S.link_entity, S.link_row),
+        'landmark': ('world.landmarks', S.landmark_entity, S.landmark_row),
         'person': ('live.npcs', S.person_entity, S.npc_row),
         'slot': ('live.profession_slots', S.slot_entity, S.slot_row),
     }
@@ -151,6 +152,8 @@ class Batch:
             return self.room(rest)['meta']
         if kind in self.ENTITIES:
             table, reader, _ = self.ENTITIES[kind]
+            if table == 'world.landmarks' and not S.landmarks_supported(self.conn):
+                return None
             locked = ' FOR UPDATE' if self.lock and table in S.GAME_TABLE_OF.values() else ''
             found = self.rows(f'SELECT * FROM {table} WHERE world_id = %s AND id = %s{locked}', rest)
             if found and kind == 'cell':
@@ -213,7 +216,7 @@ class Batch:
                 else:
                     target[xy(at)] = value if kind == 'rtile' else half_step(key, value)
             room['dirty'] = True
-        elif kind in ('cell', 'link', 'person', 'slot', 'route', 'faction', 'chapter'):
+        elif kind in ('cell', 'link', 'landmark', 'person', 'slot', 'route', 'faction', 'chapter'):
             if value is not None and value.get('id') != rest:
                 raise ValueError(f'{key}: ID does not match.')
             self.pending[key] = value
@@ -250,9 +253,11 @@ class Batch:
                 self.conn.execute('DELETE FROM live.faction_claims WHERE world_id = %s AND area = %s', (w, id_))
                 self.conn.execute('DELETE FROM live.npc_areas WHERE world_id = %s AND area = %s', (w, id_))   # Spawn rules go with them.
                 self.conn.execute("DELETE FROM world.areas WHERE world_id = %s AND id = %s AND kind = 'cell'", (w, id_))
-            elif kind in ('link', 'person', 'slot', 'faction', 'chapter'):
-                table = {'link': 'world.links', 'person': 'live.npcs', 'slot': 'live.profession_slots',
-                         'faction': 'live.factions', 'chapter': 'world.chapters'}[kind]
+            elif kind in ('link', 'landmark', 'person', 'slot', 'faction', 'chapter'):
+                table = {'link': 'world.links', 'landmark': 'world.landmarks', 'person': 'live.npcs',
+                         'slot': 'live.profession_slots', 'faction': 'live.factions', 'chapter': 'world.chapters'}[kind]
+                if table == 'world.landmarks' and not S.landmarks_supported(self.conn):
+                    continue
                 self.conn.execute(f'DELETE FROM {table} WHERE world_id = %s AND id = %s', (w, id_))
             elif kind == 'route':
                 self.conn.execute('DELETE FROM live.patrol_routes WHERE world_id = %s AND id = %s', (w, id_))

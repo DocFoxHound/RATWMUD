@@ -58,8 +58,8 @@
   ],
   "population": {
     "about": "How many animals a hunt finds. expected: the animals in an arena of wild ground with no hunting pressure and an ordinary number of players online. pressure: each kill in a cell adds 1, fading with recoveryDays (game days); `capacity` kills halve what a hunt there finds. players: the expected count is scaled by 1 + online / perPlayers, up to `most` (more players, more game about, so a busy world isn't hunted bare). arrivalSeconds: how often, during a hunt, another may wander in (at a chance of expected / 6, up to `atOnce`). Doc 53: each hunter past the first adds perHunter to that chance (as a share of it) and atOncePerHunter to atOnce, and a hunter joining brings in joinerBrings of the expected count (more hunters, more game, so shares stay worth it).",
-    "expected": 3.0, "capacity": 6, "recoveryDays": 2, "perPlayers": 50, "most": 2.0, "arrivalSeconds": 30, "atOnce": 6,
-    "perHunter": 0.75, "atOncePerHunter": 2, "joinerBrings": 0.5,
+    "expected": 1.8, "capacity": 3, "recoveryDays": 2, "perPlayers": 50, "most": 2.0, "arrivalSeconds": 60, "atOnce": 3,
+    "perHunter": 2.5, "atOncePerHunter": 4, "joinerBrings": 1.5,
     "wildFrom": 0.5, "nearestStart": 10
   }
 }

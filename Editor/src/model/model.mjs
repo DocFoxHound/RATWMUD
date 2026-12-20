@@ -110,6 +110,15 @@ export const RULES = {neverHungry: [0, 1, 0], neverBroke: [0, 1, 0], buyAheadDay
     prosperity: [-100, 100, 0], harvestBias: [-20, 20, 0]};
 export const RULE_LIMITS = Object.fromEntries(Object.entries(RULES).map(([k, [, high]]) => [k, high]));
 export const BANDS = ['destitute', 'poor', 'comfortable', 'rich'];
+export const LANDMARK_KINDS = [
+    'landmark', 'ruin', 'camp', 'cairn', 'shrine', 'trailhead', 'den', 'wreck', 'clue', 'spring', 'outlook',
+    'barrow', 'grotto', 'mine', 'oasis', 'orchard', 'boneyard', 'boardwalk', 'beacon', 'arch',
+];
+export const LANDMARK_GLYPHS = {
+    landmark: '◈', ruin: '▲', camp: '⛺', cairn: '⌖', shrine: '✦', trailhead: '❖',
+    den: '◬', wreck: '✖', clue: '◈', spring: '≈', outlook: '◎',
+    barrow: '⚱', grotto: '◐', mine: '⛏', oasis: '☀', orchard: '✿', boneyard: '☠', boardwalk: '≡', beacon: '△', arch: '∩',
+};
 const four = (v, low, high) => Array.isArray(v) && v.length === 4 && v.every(x => integer(x, low, high));
 const seasonOk = s => object(s) && four(s.price, 10, 1000) && four(s.shelf, 0, 1000) && (Object.keys(s).length === 2
     || (Object.keys(s).length === 4 && four(s.supply, 0, 1000) && integer(s.normal, 0, 1000000)));
@@ -431,7 +440,23 @@ function canonical(value) {
         economy: {...Object.fromEntries(Object.keys(ECONOMY_LIMITS).map(k => [k, economy[k]])),
             ...Object.fromEntries([...Object.keys(ECONOMY_READ_PAST), ...ECONOMY_SETTINGS].filter(k => own(economy, k))
                 .map(k => [k, clone(economy[k])]))},   // (The dead settings dropped: doc 79, 14.)
-        herbPatch: value.herbPatch ? anchor(value.herbPatch) : null};
+        herbPatch: value.herbPatch ? anchor(value.herbPatch) : null,
+        landmarks: (value.landmarks ?? []).map(lm => ({
+            id: lm.id, name: lm.name, kind: LANDMARK_KINDS.includes(lm.kind) ? lm.kind : 'landmark',
+            cell: lm.cell, x: Number(lm.x) || 0, y: Number(lm.y) || 0,
+            glyph: typeof lm.glyph === 'string' && lm.glyph.length ? lm.glyph : (LANDMARK_GLYPHS[lm.kind] ?? '◈'),
+            radius: Number.isFinite(Number(lm.radius)) ? Math.max(1, Math.min(64, Number(lm.radius))) : 8,
+            scentSummary: typeof lm.scentSummary === 'string' ? lm.scentSummary : '',
+            scentText: typeof lm.scentText === 'string' ? lm.scentText : '',
+            scentRange: Number.isFinite(Number(lm.scentRange)) ? Math.max(0, Math.min(160, Number(lm.scentRange))) : 36,
+            scentStrength: Number.isInteger(Number(lm.scentStrength)) ? Math.max(1, Math.min(3, Number(lm.scentStrength))) : 2,
+            lookText: typeof lm.lookText === 'string' ? lm.lookText : '',
+            listenText: typeof lm.listenText === 'string' ? lm.listenText : '',
+            searchText: typeof lm.searchText === 'string' ? lm.searchText : '',
+            storyHint: typeof lm.storyHint === 'string' ? lm.storyHint : '',
+            discoverable: lm.discoverable !== false,
+            concealed: lm.concealed === true,
+        }))};
 }
 
 /** The world cell with this ground in place of what it holds (ground fetched later for a world loaded lean), as a
@@ -1185,7 +1210,57 @@ export function setHerbPatch(project, place) {
     return project;
 }
 
-/** Moves one placed thing: spawn, herb patch, a person's home/work/evening, or a route post. A person's or slot's
+export function addLandmark(project, place, spec = {}) {
+    let created;
+    atomic(project, next => {
+        if (!Array.isArray(next.landmarks)) next.landmarks = [];
+        const kind = LANDMARK_KINDS.includes(spec.kind) ? spec.kind : 'landmark';
+        const base = (spec.id || `poi_${kind}`).toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+        let id = base, n = 2;
+        while (next.landmarks.some(l => l.id === id)) id = `${base}_${n++}`;
+        created = {
+            id,
+            name: spec.name || `New ${kind}`,
+            kind,
+            cell: place.cell,
+            x: place.x,
+            y: place.y,
+            glyph: spec.glyph || LANDMARK_GLYPHS[kind] || '◈',
+            radius: spec.radius ?? 8,
+            scentSummary: spec.scentSummary ?? '',
+            scentText: spec.scentText ?? '',
+            scentRange: spec.scentRange ?? 36,
+            scentStrength: spec.scentStrength ?? 2,
+            lookText: spec.lookText ?? '',
+            listenText: spec.listenText ?? '',
+            searchText: spec.searchText ?? '',
+            storyHint: spec.storyHint ?? '',
+            discoverable: spec.discoverable !== false,
+            concealed: spec.concealed === true,
+        };
+        next.landmarks.push(created);
+    });
+    return created;
+}
+
+export function updateLandmark(project, id, patch) {
+    atomic(project, next => {
+        const lm = (next.landmarks ?? []).find(x => x.id === id);
+        if (!lm) fail(`Unknown landmark ${id}.`);
+        Object.assign(lm, clone(patch));
+        if (patch.kind && !patch.glyph && LANDMARK_GLYPHS[patch.kind]) lm.glyph = LANDMARK_GLYPHS[patch.kind];
+    });
+    return project;
+}
+
+export function removeLandmark(project, id) {
+    atomic(project, next => {
+        next.landmarks = (next.landmarks ?? []).filter(x => x.id !== id);
+    });
+    return project;
+}
+
+/** Moves one placed thing: spawn, herb patch, a landmark, a person's home/work/evening, or a route post. A person's or slot's
  *  place may be cleared (null): no home leaves them unplaced, no work idle at home (doc 66, 2). */
 export function movePlace(project, ref, place) {
     atomic(project, next => {
@@ -1193,7 +1268,13 @@ export function movePlace(project, ref, place) {
         const spot = place === null ? null : clone(place);
         if (ref.kind === 'spawn') next.spawn = spot;
         else if (ref.kind === 'herbPatch') next.herbPatch = spot;
-        else if (ref.kind === 'person') {
+        else if (ref.kind === 'landmark') {
+            const lm = (next.landmarks ?? []).find(x => x.id === ref.id);
+            if (!lm || !spot) fail('Unknown landmark.');
+            lm.cell = spot.cell;
+            lm.x = spot.x;
+            lm.y = spot.y;
+        } else if (ref.kind === 'person') {
             const p = next.people.find(x => x.id === ref.id);
             if (!p || !['home', 'work', 'evening'].includes(ref.slot)) fail('Unknown person place.');
             p[ref.slot] = spot;

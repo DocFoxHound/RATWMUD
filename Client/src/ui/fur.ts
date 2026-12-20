@@ -47,6 +47,17 @@ export const AllDolls: readonly DollKey[] = [
 export type FaceKey = `${DollKey}-face`;
 export const AllFaces: readonly FaceKey[] = AllDolls.map(d => `${d}-face` as FaceKey);
 export const faceKey = (doll: DollKey): FaceKey => `${doll}-face`;
+export type FaceExpressionKey = `${FaceKey}-${string}`;
+export const faceExpressionKey = (doll: DollKey, expression: string): FaceKey | FaceExpressionKey =>
+    !expression || expression === 'normal' ? `${doll}-face` : `${doll}-face-${expression}`;
+
+/** Fixed colour LUT entries appended after the 46 fur/eye layers (indices 47..49) for full-colour MOUTH layers.
+ *  Must match MOUTH_PALETTE in tools/doll_prep.py. */
+export const FixedMouthColours: readonly Rgb[] = [
+    [225, 225, 225],   // 47: teeth
+    [177, 126, 115],   // 48: tongue / light inner mouth
+    [141, 112, 106],   // 49: dark inner mouth / gums
+];
 
 export type Rgb = [number, number, number];
 
@@ -178,9 +189,9 @@ export function layerColour(fur: Fur, layerId: string): string {
     return fur.layers?.[layerId] ?? baseLayerColour(fur, layerId);
 }
 
-/** A 47-entry RGB lookup table (index 0 unused; 1..46 = DollLayers in stack order) for paintDoll. */
+/** A 50-entry RGB lookup table (0 unused; 1..46 = DollLayers; 47..49 = fixed full-colour mouth tones) for paintDoll. */
 export function dollColours(fur: Fur): Uint8Array {
-    const lut = new Uint8Array(47 * 3);
+    const lut = new Uint8Array((1 + DollLayers.length + FixedMouthColours.length) * 3);
     for (let i = 0; i < DollLayers.length; ++i) {
         const l = DollLayers[i];
         const rgb = l.id === 'eyes' ? eyeRgb(fur.eyes) : furRgb(layerColour(fur, l.id));
@@ -188,6 +199,12 @@ export function dollColours(fur: Fur): Uint8Array {
         lut[off] = rgb[0];
         lut[off + 1] = rgb[1];
         lut[off + 2] = rgb[2];
+    }
+    for (let i = 0; i < FixedMouthColours.length; ++i) {
+        const off = (1 + DollLayers.length + i) * 3;
+        lut[off] = FixedMouthColours[i][0];
+        lut[off + 1] = FixedMouthColours[i][1];
+        lut[off + 2] = FixedMouthColours[i][2];
     }
     return lut;
 }

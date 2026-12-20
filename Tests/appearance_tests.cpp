@@ -131,7 +131,28 @@ int main()
         }
         painted.build = "large";
         for (const auto* zone : {"back", "sides", "chest", "legs", "tail", "tail_tip", "head", "muzzle"})
-            check(furZone(zone), "The eight fur zones are known");
+            check(furZone(zone), "The eight legacy fur zones are known");
+        for (const auto* layer : {"tail_tip", "belly", "fore_socks", "hind_claws", "eyebrow", "inner_ear"})
+            check(furLayer(layer), "Doll layers are known");
+        check(!furLayer("eyes") && !furLayer("wings"), "Eyes and unknown ids are not fur layers");
+        {
+            auto doll = defaults;
+            doll.build = "large";
+            doll.fur.shades = {"soot", "flint", "ash", "dove", "cream"};
+            doll.fur.eyes = "amber";
+            doll.fur.claws = "straw";
+            doll.fur.layers["fore_socks"] = "snow";
+            doll.fur.layers["eyebrow"] = "ivory";
+            check(doll.fur.chosen() && validFur(doll.fur) && validAppearance(doll), "A 5-shade layered doll look is valid");
+            auto badClaws = doll; badClaws.fur.claws = "amber";
+            check(!validAppearance(badClaws), "An eye colour as claws is refused");
+            auto badLayer = doll; badLayer.fur.layers["wings"] = "snow";
+            check(!validAppearance(badLayer), "An unknown doll layer is refused");
+            auto badLayerCol = doll; badLayerCol.fur.layers["eyebrow"] = "amber";
+            check(!validAppearance(badLayerCol), "An off-palette doll layer colour is refused");
+            auto badShades = doll; badShades.fur.shades = {"soot", "flint", "ash", "cream"};
+            check(!validAppearance(badShades), "Four coat shades are refused");
+        }
         for (const auto* bad : {"", "Black", "#1e1d1c", "neon", "amber", "black ", "tail_tip"})
         {
             auto a = painted; a.fur.coat.dark = bad;

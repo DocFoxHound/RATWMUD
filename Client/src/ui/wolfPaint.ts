@@ -6,15 +6,16 @@
 // Rendering strategy: each sheet's three packed PNGs are read once at native resolution; each wolf look is composited
 // cleanly at native resolution into a shared scratch canvas and downscaled with high-quality smoothing into a cached
 // display-sized canvas (LRU). This keeps lineart razor-sharp at every size and repaints live in ~2 ms.
-import {dollColours, paintDoll, type Build, type DollKey, type DollSource, type FaceKey, type Fur} from './fur.ts';
+import {dollColours, paintDoll, type Build, type DollKey, type DollSource, type FaceExpressionKey, type FaceKey, type Fur} from './fur.ts';
 
-/** A painting: one of the six sex/size faces (or bare 'face' -> 'male-medium-face'), one of the six sex/size dolls, or a legacy bare build (maps to male-<build>). */
-export type Painting = 'face' | FaceKey | DollKey | Build;
+/** A painting: one of the six sex/size faces (or an expression face `<doll>-face-<expr>`, or bare 'face'),
+ *  one of the six sex/size dolls, or a legacy bare build (maps to male-<build>). */
+export type Painting = 'face' | FaceKey | FaceExpressionKey | DollKey | Build;
 
 /** The paper a wolf is shown on when paper is requested. */
 export const WolfPaper = '#e6dccb';
 
-type SheetKey = FaceKey | DollKey;
+type SheetKey = FaceKey | FaceExpressionKey | DollKey;
 
 interface DollSheet {
     idx: HTMLImageElement;
@@ -23,12 +24,22 @@ interface DollSheet {
 }
 
 function isFacePainting(painting: Painting): boolean {
-    return painting === 'face' || painting.endsWith('-face');
+    return painting === 'face' || painting.endsWith('-face') || painting.includes('-face-');
+}
+
+function isExpressionSheet(key: SheetKey): boolean {
+    return key.includes('-face-');
+}
+
+function baseFaceSheet(key: SheetKey): FaceKey | null {
+    const idx = key.indexOf('-face-');
+    return idx >= 0 ? key.slice(0, idx + 5) as FaceKey : null;
 }
 
 function normalizeSheet(painting: Painting): SheetKey {
     if (painting === 'face') return 'male-medium-face';
-    if (painting.endsWith('-face')) return painting as FaceKey;
+    if (painting.endsWith('-face-normal')) return painting.slice(0, -'-normal'.length) as FaceKey;
+    if (painting.includes('-face-') || painting.endsWith('-face')) return painting as FaceKey | FaceExpressionKey;
     return painting.includes('-') ? painting as DollKey : `male-${painting}` as DollKey;
 }
 
@@ -52,23 +63,55 @@ export class PaintedWolves {
         return i.complete && i.naturalWidth > 0;
     }
 
+    private sheetUrls(key: SheetKey): [string, string, string] {
+        if (isExpressionSheet(key)) {
+            const base = `./wolves/expressions/${key}`;
+            return [`${base}-idx.png`, `${base}-wt.png`, `${base}-ink.png`];
+        }
+        return [
+            new URL(`../assets/wolves/${key}-idx.png`, import.meta.url).href,
+            new URL(`../assets/wolves/${key}-wt.png`, import.meta.url).href,
+            new URL(`../assets/wolves/${key}-ink.png`, import.meta.url).href,
+        ];
+    }
+
     private getSheet(key: SheetKey): DollSheet | null {
         let s = this.sheets.get(key);
         if (!s) {
             if (typeof Image === 'undefined') return null;
+            const [idxUrl, wtUrl, inkUrl] = this.sheetUrls(key);
             s = {
-                idx: this.loadImg(new URL(`../assets/wolves/${key}-idx.png`, import.meta.url).href),
-                wt: this.loadImg(new URL(`../assets/wolves/${key}-wt.png`, import.meta.url).href),
-                ink: this.loadImg(new URL(`../assets/wolves/${key}-ink.png`, import.meta.url).href),
+                idx: this.loadImg(idxUrl),
+                wt: this.loadImg(wtUrl),
+                ink: this.loadImg(inkUrl),
             };
             this.sheets.set(key, s);
         }
         return this.ready(s.idx) && this.ready(s.wt) && this.ready(s.ink) ? s : null;
     }
 
-    /** How wide a painting is for its height (0 until its assets have arrived). */
+    /** True once the requested painting's assets have finished loading (triggers lazy load if not started yet). */
+    isLoaded(painting: Painting): boolean {
+        return this.getSheet(normalizeSheet(painting)) !== null;
+    }
+
+    /** Trigger lazy loading of an expression sheet without blocking. */
+    preload(painting: Painting): void {
+        this.getSheet(normalizeSheet(painting));
+    }
+
+    /** Resolve to the requested sheet if loaded, else fall back to the matching 'normal' face while streaming in. */
+    private resolveReadySheet(key: SheetKey): SheetKey | null {
+        if (this.getSheet(key)) return key;
+        const fallback = baseFaceSheet(key);
+        if (fallback && this.getSheet(fallback)) return fallback;
+        return null;
+    }
+
+    /** How wide a painting is for its height (0 until its assets — or its normal face fallback — have arrived). */
     aspect(painting: Painting): number {
-        const s = this.getSheet(normalizeSheet(painting));
+        const key = this.resolveReadySheet(normalizeSheet(painting));
+        const s = key ? this.getSheet(key) : null;
         return s ? s.idx.naturalWidth / s.idx.naturalHeight : 0;
     }
 
@@ -101,11 +144,14 @@ export class PaintedWolves {
 
     /** A painting in a wolf's fur, as large as fits a box (in canvas pixels); null until its assets have arrived. */
     get(painting: Painting, fur: Fur, boxWidth: number, boxHeight: number): HTMLCanvasElement | null {
-        const aspect = this.aspect(painting);
-        if (!aspect || typeof document === 'undefined') return null;
+        const requested = normalizeSheet(painting);
+        const norm = this.resolveReadySheet(requested);
+        if (!norm || typeof document === 'undefined') return null;
+        const s = this.getSheet(norm);
+        if (!s) return null;
+        const aspect = s.idx.naturalWidth / s.idx.naturalHeight;
         const width = Math.max(1, Math.round(Math.min(boxWidth, boxHeight * aspect)));
         const height = Math.max(1, Math.round(width / aspect));
-        const norm = normalizeSheet(painting);
         const key = `${norm}-${width}x${height}-${JSON.stringify([fur.coat, fur.eyes, fur.claws ?? null, fur.zones ?? null, fur.layers ?? null])}`;
         const kept = this.made.get(key);
         if (kept) {
@@ -135,7 +181,7 @@ export class PaintedWolves {
         c.imageSmoothingQuality = 'high';
         c.drawImage(this.scratch, 0, 0, width, height);
 
-        forgetOldest(this.made, 256);
+        forgetOldest(this.made, 512);
         this.made.set(key, canvas);
         return canvas;
     }

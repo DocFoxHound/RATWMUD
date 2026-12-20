@@ -1,0 +1,298 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-ochre-copper-shaft",
+  "title": "The Missing Prospector",
+  "prefix": "oc",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf found the hurried prospector's note in the Ochre Hills."
+    }
+  ],
+  "quests": [
+    {
+      "id": "ochre_copper_shaft",
+      "title": "The Missing Prospector",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A copper prospector abandoned camp after breaking through a malachite vein into an ancient bronze chamber\u2014then fled east from desert raiders.",
+      "objectives": [
+        {
+          "id": "check_mine_shrine",
+          "label": "Enter the Abandoned Copper Adit, click Smell or sit still at the far heading to reveal the Bronze Ridge Seal, and search beside it.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_copper_shaft_shrine"
+          }
+        },
+        {
+          "id": "reach_willow_oasis",
+          "label": "Follow the prospector's escape trail northeast into the Red Waste to discover the Shaded Willow Oasis.",
+          "on": "poi discovered",
+          "match": {
+            "target": "poi_red_north_oasis"
+          },
+          "after": [
+            "check_mine_shrine"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Explored the Abandoned Copper Adit, uncovered the Bronze Ridge Seal, and traced the prospector's trail to the Shaded Willow Oasis."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Drift Walker",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "map",
+          "quantity": 1,
+          "tag": "ochre_drift_chart",
+          "name": "Surveyor Copper-Drift Chart",
+          "keep": true
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "exp_copper_adit",
+          "value": "charted",
+          "days": 90,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_camp_search",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_ochre_canyon_camp"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "ochre_copper_shaft",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_11_11",
+            "x": 87,
+            "y": 56,
+            "player": "$actor",
+            "label": "Abandoned Copper Adit",
+            "minutes": 150
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Green malachite dust and a hurried charcoal note point east to the Abandoned Copper Adit."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_adit_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_ochre_copper_adit"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "ochre_copper_shaft",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Cool subterranean air carries copper-oxide and ancient cedar-wax from deep inside the adit\u2014step into the drift."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_shrine_search",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_copper_shaft_shrine"
+      },
+      "actions": [
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_13_7",
+            "x": 120,
+            "y": 120,
+            "player": "$actor",
+            "label": "Shaded Willow Oasis",
+            "minutes": 180
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The prospector's compass warns that Red-Fang's desert raiders chased them northeast toward the Shaded Willow Oasis."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "An abandoned prospectors' camp in the southern Ochre Hills points east toward a freshly broken copper drift.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Camp note, copper mine shrine search, and discovering the Willow Oasis completes quest",
+      "cohort": [
+        "player-elm"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_ochre_canyon_camp",
+          "cell": "w_ridgemere_10_11"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_copper_shaft_shrine",
+          "cell": "exp_int_copper_mine"
+        },
+        {
+          "id": "e3",
+          "kind": "poi discovered",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_red_north_oasis",
+          "cell": "w_ridgemere_13_7"
+        }
+      ],
+      "expectTriggers": [
+        "t_camp_search",
+        "t_shrine_search"
+      ],
+      "expectQuests": {
+        "ochre_copper_shaft": {
+          "player-elm": "done"
+        }
+      }
+    },
+    {
+      "name": "Starting directly by smelling the Abandoned Copper Adit also works",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_ochre_copper_adit",
+          "cell": "w_ridgemere_11_11"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_copper_shaft_shrine",
+          "cell": "exp_int_copper_mine"
+        },
+        {
+          "id": "e3",
+          "kind": "poi discovered",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_red_north_oasis",
+          "cell": "w_ridgemere_13_7"
+        }
+      ],
+      "expectTriggers": [
+        "t_adit_smell",
+        "t_shrine_search"
+      ],
+      "expectQuests": {
+        "ochre_copper_shaft": {
+          "player-ash": "done"
+        }
+      }
+    }
+  ]
+}

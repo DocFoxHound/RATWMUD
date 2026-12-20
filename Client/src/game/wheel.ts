@@ -33,6 +33,8 @@ const Exact: Record<string, WheelGroup> = {
     'tell the wardens': 'social', 'vouch to the wardens': 'social',
     invite: 'party', 'ask to join': 'party', 'follow me': 'party', 'wait here': 'party', 'go home': 'party', dismiss: 'party',
     'ask for work': 'work', apprentice: 'work', 'lend a paw': 'work', 'ask to lend a paw': 'work', 'ask for missions': 'work',
+    'warden dossiers': 'work', 'ask about rumors': 'social', 'offer candidateship': 'social', 'offer custody': 'social', 'offer recruitment': 'social',
+    'ask about case': 'social', 'take case': 'work', 'confront quarry': 'action', 'parley quarry': 'social',
     give: 'items', lend: 'items',
     'invite to chapter': 'chapter', 'mark hostile': 'chapter', 'unmark hostile': 'chapter', 'let in': 'chapter',
     'no longer let in': 'chapter', 'propose a treaty': 'chapter', 'ask to be recognised as a House': 'chapter',
@@ -40,6 +42,7 @@ const Exact: Record<string, WheelGroup> = {
     'ask to swear to the Chapter': 'chapter',
     steal: 'action', attack: 'action', challenge: 'action', tend: 'action', report: 'action', 'ask to spar': 'action',
     inspect: 'look',
+    smell_poi: 'senses', examine_poi: 'senses', listen_poi: 'senses', search_poi: 'senses',
 };
 // The ground's commands (commands.ts), by kind.
 const Ground: Record<string, WheelGroup> = {
@@ -65,6 +68,11 @@ export function groupOf(action: string, ground = false): WheelGroup {
 const MenuWords: Record<string, string> = {
     'challenge:yield': 'Duel until one yields', 'challenge:blood': 'Duel to first blood', 'challenge:spar': 'Spar (bruises only)',
     'challenge:death': 'Fight until one goes down', trade: 'Buy and sell', vouch: 'Vouch for…', introduce: 'Introduce yourself',
+    smell_poi: 'Smell', examine_poi: 'Examine', listen_poi: 'Listen', search_poi: 'Search',
+    'warden dossiers': 'Warden Dossiers', 'ask about rumors': 'Ask about Maverick rumors',
+    'offer candidateship': 'Offer Warden Candidateship', 'offer custody': 'Offer Warden Custody (RP)',
+    'offer recruitment': 'Offer Warden Candidateship',
+    'ask about case': 'Ask about case & rumors', 'take case': 'Take investigation case', 'confront quarry': 'Confront quarry', 'parley quarry': 'Parley / demand surrender',
 };
 
 const upperFirst = (text: string) => text ? text[0].toUpperCase() + text.slice(1) : text;

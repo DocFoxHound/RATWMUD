@@ -993,6 +993,8 @@ standing::Measures Game::measuresOf(const std::string& account) const
         m.stars = tally->total;
         m.starGivers = int(tally->givers.size());
     }
+    if (const auto pit = people_.find(account); pit != people_.end())
+        m.playedHours = int(std::floor(std::max(0.0, pit->second.playedSeconds) / 3600.0));
     m.socialLevel = practice::levelFor(xp);
     m.closedStories = int(stories.size());
     m.upheldReports = upheldReports(account);
@@ -1057,10 +1059,15 @@ void Game::checkUnlocks(const std::string& account)
         r.giftedAt = now();
         r.giftedBy = "earned";
         changed = true;
-        told.push_back("Wolves have noticed your roleplay. You may now create Gifted wolves.");
+        told.push_back("Your time in the world has borne fruit. You may now create Gifted wolves.");
     }
-    if (!r.hold && r.giftedAt >= 0 && r.quickenedAt < 0 && standing::meetsQuickened(m, t))
+    if (!r.hold && r.quickenedAt < 0 && standing::meetsQuickened(m, t))
     {
+        if (r.giftedAt < 0)
+        {
+            r.giftedAt = now();
+            r.giftedBy = "earned";
+        }
         r.quickenedAt = now();
         r.quickenedBy = "earned";
         quickened = true;

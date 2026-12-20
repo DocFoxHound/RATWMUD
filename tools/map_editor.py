@@ -1019,6 +1019,19 @@ def export_files(value, roster_data=None, with_roster=False, stream=False, progr
     npc_at = lambda spot: at(spot) if spot else '"-" 0 0'     # An NPC's unset place (doc 66, 2), as live.place writes it.
     if p.get('herbPatch'):
         manifest.append('herbs ' + at(p['herbPatch']))
+    for lm in p.get('landmarks', []):
+        payload = {
+            'id': lm['id'], 'name': lm['name'], 'kind': lm.get('kind', 'landmark'),
+            'cell': lm['cell'], 'x': float(lm['x']) + 0.5, 'y': float(lm['y']) + 0.5,
+            'glyph': lm.get('glyph', '◈'), 'radius': float(lm.get('radius', 8.0)),
+            'scentSummary': lm.get('scentSummary', ''), 'scentText': lm.get('scentText', ''),
+            'scentRange': float(lm.get('scentRange', 36.0)), 'scentStrength': int(lm.get('scentStrength', 2)),
+            'lookText': lm.get('lookText', ''), 'listenText': lm.get('listenText', ''),
+            'searchText': lm.get('searchText', ''), 'storyHint': lm.get('storyHint', ''),
+            'discoverable': bool(lm.get('discoverable', True)),
+            'concealed': bool(lm.get('concealed', False)),
+        }
+        manifest.append('landmark ' + json.dumps(payload, ensure_ascii=False))
     # A route with no posts is not laid out (doc 66, 2): not written, and whoever walks it holds their post, as live.people_manifest.
     laid_out = {route['id'] for route in p.get('routes', []) if route['posts']}
     for route in p.get('routes', []):

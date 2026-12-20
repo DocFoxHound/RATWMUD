@@ -328,8 +328,15 @@ Value Factions::save() const
     {
         auto j = Value::object();
         j.add("id", m.id); j.add("faction", m.faction); j.add("kind", m.kind); j.add("tier", m.tier);
+        j.add("templateId", m.templateId); j.add("category", m.category); j.add("title", m.title);
+        j.add("briefing", m.briefing); j.add("objective", m.objective); j.add("landmark", m.landmark);
         j.add("item", m.item); j.add("quantity", m.quantity); j.add("official", m.official); j.add("to", m.to);
         j.add("cell", m.cell); j.add("place", m.place); j.add("seconds", m.seconds); j.add("held", m.held);
+        j.add("targetCount", m.targetCount); j.add("progress", m.progress);
+        j.add("readyToTurnIn", m.readyToTurnIn); j.add("requiresSworn", m.requiresSworn);
+        auto visited = Value::array();
+        for (const auto& v : m.visited) visited.push(v);
+        j.add("visited", visited);
         j.add("coins", double(m.coins)); j.add("standing", m.standing); j.add("renown", m.renown);
         j.add("chapter", m.chapter); j.add("taker", m.taker); j.add("state", m.state); j.add("expires", m.expires);
         missions.push(j);
@@ -410,8 +417,13 @@ void Factions::load(const Value& saved)
     {
         Mission m;
         m.id = j.string("id"); m.faction = j.string("faction"); m.kind = j.string("kind"); m.tier = int(j.number("tier", 1));
+        m.templateId = j.string("templateId"); m.category = j.string("category"); m.title = j.string("title");
+        m.briefing = j.string("briefing"); m.objective = j.string("objective"); m.landmark = j.string("landmark");
         m.item = j.string("item"); m.quantity = int(j.number("quantity")); m.official = j.string("official"); m.to = j.string("to");
         m.cell = j.string("cell"); m.place = j.string("place"); m.seconds = j.number("seconds"); m.held = j.number("held");
+        m.targetCount = std::max(1, int(j.number("targetCount", 1))); m.progress = int(j.number("progress", 0));
+        m.readyToTurnIn = j.boolean("readyToTurnIn", false); m.requiresSworn = j.boolean("requiresSworn", false);
+        for (const auto& v : j.array("visited")) if (v.isString()) m.visited.insert(v.asString());
         m.coins = std::int64_t(j.number("coins")); m.standing = j.number("standing"); m.renown = int(j.number("renown"));
         m.chapter = j.string("chapter"); m.taker = j.string("taker"); m.state = j.string("state", "open"); m.expires = j.number("expires");
         if (!m.id.empty())

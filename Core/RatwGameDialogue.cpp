@@ -228,14 +228,18 @@ std::string Game::jobDirections(const std::string& viewer, const Contract& k) co
 
 std::string Game::jobDirections(const std::string& viewer, const faction::Mission& m) const
 {
+    if (!m.objective.empty())
+        return m.objective;
     const auto official = labelFor(viewer, m.official);
     if (m.kind == "guard")
         return "Keep watch at " + m.place + ", within twelve tiles of " + official + ", for one unbroken stretch of " +
-               std::to_string(int(m.seconds / 60)) + " minutes. Finish before this day ends.";
+               std::to_string(std::max(1, int(std::round(m.seconds)))) + " seconds. Finish before this day ends.";
     if (m.kind == "message")
-        return "Carry this sealed letter to " + labelFor(viewer, m.to) + (m.place.empty() ? "" : " at " + m.place) +
+        return "Carry this sealed dispatch to " + labelFor(viewer, m.to) + (m.place.empty() ? "" : " at " + m.place) +
                ". Hand it to them in person before this day ends.";
-    return "Bring " + missionGoods(m) + " to " + official + " before this day ends, and hand them over in person.";
+    if (m.kind == "deliver")
+        return "Bring " + missionGoods(m) + " to " + official + " before this day ends, and hand them over in person.";
+    return missionProgressWords(m, viewer);
 }
 
 bool Game::contractOfMarket(const Contract& k, const std::string& npcId) const
@@ -273,45 +277,26 @@ talk::Facts Game::jobFacts(const std::string& playerId, const std::string& npcId
         f["topic.job_directions"] = jobDirections(playerId, *m);
         f["topic.job_poster"] = labelFor(playerId, m->official);
         f["topic.job_due"] = dueWords(m->expires - today);
-        {
-            std::string what;
-            if (m->kind == "deliver")
-                what = "Bring " + missionGoods(*m) + " to " + labelFor(playerId, m->official);
-            else if (m->kind == "message")
-                what = "Carry a sealed letter to " + labelFor(playerId, m->to) + (m->place.empty() ? "" : " at " + m->place);
-            else
-                what = "Keep watch at " + m->place + " for " + std::to_string(int(m->seconds / 60)) + " minutes";
-            f["topic.job_title"] = what;
-        }
-        f["topic.job_risk"] = m->kind == "guard"     ? "Only the hours, and whatever comes by while you watch."
-                              : m->kind == "message" ? "Little, if you're quick about it."
-                                                     : "None, if you can find the goods.";
-        const auto* chapter = chapters_.of(playerId);
-        const double eff = chapter ? standingOf(m->faction, chapter->id) : 0;
-        const bool trusted = chapter && (m->tier == 1 ? chapter->level >= 2 && eff >= 15 : chapter->level >= 3 && eff >= 40);
+        f["topic.job_title"] = !m->title.empty() ? m->title : missionWords(*m, playerId);
+        f["topic.job_risk"] = m->kind == "hunt"         ? "Wild quarry and road threats bite back. Go ready—or bring a pack."
+                              : m->kind == "guard"      ? "Only the watch, and whatever comes by."
+                              : m->kind == "message"    ? "Little, if you keep moving."
+                              : m->kind == "scent_sweep" ? "Sharp nose required; keep alert in the wilds."
+                                                        : "Standard field work for the faction.";
+        std::string denyReason;
+        const bool allowed = missionEligible(playerId, *m, &denyReason);
         if (m->state == "open")
         {
-            f["topic.job_allowed"] = trusted ? "yes" : "no";
-            f["topic.job_why"] = !chapter      ? "Factions deal with Chapters, not with one wolf alone."
-                                 : trusted     ? std::string()
-                                 : m->tier == 1 ? "For a Lodge the faction knows well."
-                                                : "For a Company the faction trusts.";
+            f["topic.job_allowed"] = allowed ? "yes" : "no";
+            f["topic.job_why"] = allowed ? std::string() : denyReason;
         }
         else if (m->state == "taken")
-            f["topic.job_why"] = m->taker == playerId ? "You've taken that on already." : "Another Chapter has taken that on.";
+            f["topic.job_why"] = m->taker == playerId ? "You've taken that on already." : "Another wolf has taken that on.";
         else
             f["topic.job_why"] = m->state == "done" ? "That's been done." : "That's lapsed.";
         if (m->state == "taken" && m->taker == playerId)
         {
-            if (m->kind == "guard")
-                f["topic.job_progress"] = m->held > 0 ? "Keep watch, unbroken: " + std::to_string(std::max(1, int(std::ceil((m->seconds - m->held) / 60)))) +
-                                                            " minutes more."
-                                                      : "Keep watch near " + labelFor(playerId, m->official) + " for " +
-                                                            std::to_string(int(m->seconds / 60)) + " minutes, unbroken.";
-            else if (m->kind == "message")
-                f["topic.job_progress"] = "That letter's still to go to " + labelFor(playerId, m->to) + ".";
-            else
-                f["topic.job_progress"] = "Still waiting on " + missionGoods(*m) + ".";
+            f["topic.job_progress"] = missionProgressWords(*m, playerId);
             if (m->kind == "deliver")
             {
                 const auto* purse = world_.society().account(playerId);
@@ -323,7 +308,13 @@ talk::Facts Game::jobFacts(const std::string& playerId, const std::string& npcId
             else if (m->kind == "message")
             {
                 f["topic.job_ready"] = "yes";
-                f["topic.job_handover"] = "A sealed letter for you, from " + labelFor(playerId, m->official) + ".";
+                f["topic.job_handover"] = "A sealed dispatch for you, from " + labelFor(playerId, m->official) + ".";
+            }
+            else if (m->kind != "guard")
+            {
+                f["topic.job_ready"] = m->readyToTurnIn ? "yes" : "no";
+                f["topic.job_why"] = m->readyToTurnIn ? std::string() : missionProgressWords(*m, playerId);
+                f["topic.job_handover"] = "I'm reporting back on " + (m->title.empty() ? std::string("the mission") : m->title) + ".";
             }
         }
         return f;
@@ -1124,6 +1115,8 @@ void Game::dialogueOpen(Connection* c, const std::string& npcId, const std::stri
         refuse("fight", "Not now: there's fighting.");
         return;
     }
+    if (base == "talk" || base == "introduce")
+        onFactionMissionNpcTalk(playerId, npcId);
     const bool merchant = world_.society().merchant(npcId);
     const auto who = names::capitalised(labelFor(playerId, npcId));
     if (base == "trade" && !merchant)

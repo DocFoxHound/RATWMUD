@@ -8,6 +8,7 @@
 #include "RatwIdentity.h"
 #include "RatwLevels.h"
 #include "RatwItems.h"
+#include "RatwOrigins.h"
 #include "RatwWild.h"
 
 #include <algorithm>
@@ -3056,6 +3057,7 @@ void Game::lobby(Connection* c, bool ok, const std::string& message)
             ties.push(o);
         }
         e.add("ties", ties);
+        e.add("origins", origins::catalogView());
         e.add("tieRequired", accounts_.characters(c->accountUsername).empty() && !newcomers::tieRules().starters.empty() &&
                                  !options_.tiesOptional);
     }
@@ -3193,6 +3195,21 @@ bool Game::enterCharacter(Connection* c, const std::string& actor, const std::st
     sendSnapshot(c);
     sendProfile(c);                                // Their profile and account as a person (doc 50).
     tiesOnEnter(actor);                            // A tie made while they were away (doc 52, 4).
+    if (!player.origin.empty() && !player.skipTutorial && !player.originStarted)
+    {
+        player.originStarted = true;
+        if (auto* live = world_.entity(actor))
+            live->originStarted = true;
+        if (characters_.count(actor))
+            characters_[actor].originStarted = true;
+        record(Character, actor);
+        if (const auto* spec = origins::find(player.origin))
+        {
+            system(c, "Opening Questline — " + spec->name + " (" + spec->region + "):\n" + spec->welcome +
+                          "\n(Your background is never locked—edit your character description anytime in your Profile.)");
+        }
+        world_.recordEvent({"welcome", actor, player.origin, player.cellId, 0, 0, player.origin, 0, 0, player.origin});
+    }
     for (const auto& words : hostNotes)
         system(c, "While you were away: " + words);
     if (player.dungeonMaster && devConsoleAllowed())   // (A Dungeon Master is told the stories that still need them: doc 85, 5.6.)
@@ -3358,7 +3375,7 @@ bool Game::accountCommand(Connection* c, const Value& j, const std::string& type
     if (type == "auth_register" || type == "auth_login")
         allowed.insert({"username", "password"});
     else if (type == "character_create")
-        allowed.insert({"name", "age", "appearance", "gift", "build", "start", "tie"});   // (A build: doc 49; a start town, a tie: doc 52.)
+        allowed.insert({"name", "age", "appearance", "gift", "build", "start", "tie", "warden", "origin", "skipTutorial"});   // Opening questline origin + optional tutorial skip + legacy tie/start.
     else if (type == "character_enter")
         allowed.insert("id");
     for (const auto& [key, v] : j.fields())
@@ -3457,6 +3474,50 @@ bool Game::accountCommand(Connection* c, const Value& j, const std::string& type
             lobby(c, false, "Choose Normal, or Gifted or Quickened with one of the eight Gift families.");
             return true;
         }
+        bool warden = false;
+        if (const auto* wv = j.find("warden"))
+        {
+            if (!wv->isBool())
+            {
+                lobby(c, false, "Invalid Warden Order selection.");
+                return true;
+            }
+            warden = wv->asBool();
+            if (warden && tier != "quickened")
+            {
+                lobby(c, false, "Only Quickened wolves may begin in the Warden Order.");
+                return true;
+            }
+        }
+        std::string origin;
+        if (const auto* ov = j.find("origin"))
+        {
+            if (!ov->isString())
+            {
+                lobby(c, false, "Invalid opening questline selection.");
+                return true;
+            }
+            origin = ov->asString();
+            if (!origin.empty())
+            {
+                const auto* spec = origins::find(origin);
+                if (!spec || !origins::matchesTier(*spec, tier, warden))
+                {
+                    lobby(c, false, "Choose an opening questline that matches your wolf's Gift tier and allegiance.");
+                    return true;
+                }
+            }
+        }
+        bool skipTutorial = false;
+        if (const auto* sv = j.find("skipTutorial"))
+        {
+            if (!sv->isBool())
+            {
+                lobby(c, false, "Invalid tutorial skip option.");
+                return true;
+            }
+            skipTutorial = sv->asBool();
+        }
         std::string start, tie;
         practice::Build build;
         if (!arrivalChoices(c, j, tier, start, tie, build))
@@ -3472,6 +3533,12 @@ bool Game::accountCommand(Connection* c, const Value& j, const std::string& type
             gift.add("family", family);
             canonical.add("gift", gift);
         }
+        if (warden)
+            canonical.add("warden", true);
+        if (!origin.empty())
+            canonical.add("origin", origin);
+        if (skipTutorial)
+            canonical.add("skipTutorial", true);
         if (!build.grades.empty() || !build.specialty.empty())   // (Likewise: a plain wolf's print is unchanged.)
         {
             auto b = Value::object();
@@ -3516,6 +3583,9 @@ bool Game::accountCommand(Connection* c, const Value& j, const std::string& type
         w.build = build;
         w.start = start;
         w.tie = tie;
+        w.origin = origin;
+        w.warden = warden;
+        w.skipTutorial = skipTutorial;
         w.commandId = commandId;
         w.print = print;
         if (makeWolf(c, w))
@@ -3564,10 +3634,12 @@ bool Game::arrivalChoices(Connection* c, const Value& j, const std::string& tier
             return false;
         }
     }
-    // The tie (doc 52, 4): a story starter; a new account's first wolf must take one, later ones may not.
+    // The tie (doc 52, 4): legacy story starter; bypassed cleanly when an opening questline origin or skipTutorial is chosen!
     tie = j.find("tie") && j.find("tie")->isString() ? j.string("tie") : std::string();
-    const bool tieRequired = accounts_.characters(c->accountUsername).empty() && !newcomers::tieRules().starters.empty() &&
-                             !options_.tiesOptional;
+    const bool usingOriginSystem = (j.find("origin") && j.find("origin")->isString() && !j.string("origin").empty()) ||
+                                   (j.find("skipTutorial") && j.find("skipTutorial")->isBool() && j.boolean("skipTutorial"));
+    const bool tieRequired = !usingOriginSystem && accounts_.characters(c->accountUsername).empty() &&
+                             !newcomers::tieRules().starters.empty() && !options_.tiesOptional;
     if ((j.find("tie") && !j.find("tie")->isString()) || (!tie.empty() && !newcomers::starter(tie)))
     {
         lobby(c, false, "Choose one of the story starters for your tie.");
@@ -3605,7 +3677,11 @@ bool Game::makeWolf(Connection* c, const NewWolf& w)
     }
     std::string arriveCell;
     Vec2 arriveAt;
-    if (!w.start.empty())
+    if (!w.origin.empty())
+        world_.originArrival(w.origin, newId, arriveCell, arriveAt);
+    if (arriveCell.empty() && w.warden && w.tier == "quickened")
+        world_.wardenArrival(arriveCell, arriveAt);
+    if (arriveCell.empty() && !w.start.empty())
         for (const auto& s : newcomers::rules().starts)
             if (s.id == w.start && !world_.arrivalIn(w.start, arriveCell, arriveAt, s.cell, {s.x, s.y}))
                 arriveCell.clear();                 // (No spot will do there: the spawn, as ever.)
@@ -3622,11 +3698,34 @@ bool Game::makeWolf(Connection* c, const NewWolf& w)
     player.lastBirthdayDay = world_.calendarDays();
     player.ageNoticePending = 0;
     player.appearance = w.appearance;
+    player.origin = w.origin;
+    player.skipTutorial = w.skipTutorial;
+    if (const auto* spec = origins::find(w.origin))
+    {
+        player.background = spec->background;
+        if (!spec->background.empty() && profiles_[newId].description.empty())
+            profiles_[newId].description = spec->background;
+        // Warm starting personal standing (+12) with the origin's matching faction (never forced membership!).
+        if (!spec->faction.empty() && !(w.warden && w.tier == "quickened"))
+            player.factionStanding[spec->faction] = spec->startingStanding;
+    }
     World::applyBuild(player, w.build);
     if (auto& person = personOf(c->accountUsername); person.firstCharacter.empty())
         person.firstCharacter = newId;              // (The account's first wolf: doc 52's newcomers.)
     if (w.tier != "normal" && !w.family.empty())   // (A ticket's wolf may have a family and arrive Normal: doc 77, Q12.)
         world_.giveGift(newId, w.family, w.tier == "quickened");
+    if (w.warden && w.tier == "quickened")
+    {
+        player.wardenOrder = true;
+        player.factionAffiliation = "warden_order";
+        player.factionStanding["warden_order"] = 25.0;
+        if (world_.society().canCreate(newId, "warden_cloak", 1))
+        {
+            world_.society().create(newId, "warden_cloak", 1, "warden order issue");
+            player.worn["shoulders"] = "warden_cloak";
+        }
+        player.titles.push_back(StoryTitle{"Warden", "realm", "warden_order", "warden_order", world_.calendarDays(), -1.0});
+    }
     player.speakingColor = int(characters_.size() * 9) % 32;
     characters_[player.id] = player;
     world_.removePlayer(newId);
@@ -3794,6 +3893,7 @@ void Game::tick(double dt)
     projectTick(dt);                                // (Town projects: doc 57, 4.)
     storylineTick(dt);                              // (Storylines' places, chains, idle tales: doc 58.)
     storyWatchTick(real);                           // (What the live stories watch: the calendar, the weather; doc 85, Phase 8.)
+    landmarkTick(real);                             // (First-visit landmark discovery & downwind scent pulls.)
     tendStorytellers(dt);                           // (Visitors, the kept log, credits: doc 58.)
     holdTick(dt);
     refreshChapterViews(real);
@@ -4410,20 +4510,76 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
             if (const auto* place = world_.cell(where)) mark.add("worldX", place->worldX), mark.add("worldY", place->worldY);
             missionMarks.push(mark);
         }
+        auto activeFactionMissions = Value::array();
         for (const auto& m : factions_.missions())
         {
             if (m.state != "taken" || m.taker != id) continue;
-            const auto* destination = world_.entity(m.kind == "message" ? m.to : m.official);
-            const std::string where = m.kind == "guard" ? m.cell : destination ? destination->cellId : std::string();
-            if (where.empty()) continue;
-            auto mark = Value::object();
-            mark.add("id", m.id); mark.add("kind", m.kind); mark.add("title", missionWords(m, id));
-            mark.add("cell", where); mark.add("x", destination ? destination->position.x : 0.0);
-            mark.add("y", destination ? destination->position.y : 0.0);
-            if (const auto* place = world_.cell(where)) mark.add("worldX", place->worldX), mark.add("worldY", place->worldY);
-            missionMarks.push(mark);
+            const auto* officialEnt = world_.entity(m.official);
+            const auto* recipientEnt = world_.entity(m.kind == "message" ? m.to : m.official);
+            std::string where;
+            double mx = 0.0, my = 0.0;
+            if ((m.kind == "patrol" || m.kind == "survey" || m.kind == "scent_sweep" || m.kind == "cache_drop") && !m.readyToTurnIn)
+            {
+                if (const auto* lm = !m.landmark.empty() ? world_.landmark(m.landmark) : nullptr)
+                    where = lm->cellId, mx = lm->x, my = lm->y;
+                else if (const auto* place = world_.cell(m.cell))
+                    where = m.cell, mx = place->width / 2.0, my = place->height / 2.0;
+            }
+            else if (m.kind == "guard")
+            {
+                where = m.cell;
+                if (officialEnt) mx = officialEnt->position.x, my = officialEnt->position.y;
+            }
+            else if (recipientEnt)
+            {
+                where = recipientEnt->cellId;
+                mx = recipientEnt->position.x;
+                my = recipientEnt->position.y;
+            }
+            if (!where.empty())
+            {
+                auto mark = Value::object();
+                mark.add("id", m.id); mark.add("kind", m.kind); mark.add("title", missionWords(m, id));
+                mark.add("cell", where); mark.add("x", mx); mark.add("y", my);
+                if (const auto* place = world_.cell(where)) mark.add("worldX", place->worldX), mark.add("worldY", place->worldY);
+                missionMarks.push(mark);
+            }
+            auto fm = Value::object();
+            const auto* fac = factions_.find(m.faction);
+            const bool nearTurnIn = recipientEnt && recipientEnt->cellId == me->cellId &&
+                                    std::hypot(recipientEnt->position.x - me->position.x, recipientEnt->position.y - me->position.y) <=
+                                        ((m.kind == "deliver" || m.kind == "message") ? 4.0 : 8.5) &&
+                                    world_.visionClarity(id, recipientEnt->id) > 0;
+            bool hasGoods = true;
+            if (m.kind == "deliver")
+            {
+                const auto* purse = world_.society().account(id);
+                hasGoods = purse && Society::stock(*purse, m.item) >= m.quantity;
+            }
+            const bool canTurnIn = nearTurnIn && (m.kind == "message" || (m.kind == "deliver" && hasGoods) || (m.kind != "guard" && m.kind != "deliver" && m.readyToTurnIn));
+            fm.add("id", m.id);
+            fm.add("faction", m.faction);
+            fm.add("factionName", fac ? fac->name : m.faction);
+            fm.add("kind", m.kind);
+            fm.add("category", m.category);
+            fm.add("title", m.title.empty() ? missionWords(m, id) : m.title);
+            fm.add("tier", m.tier);
+            fm.add("tierName", m.tier == 1 ? "Known" : m.tier == 2 ? "Trusted" : "Sworn");
+            fm.add("place", m.place);
+            fm.add("progress", m.progress);
+            fm.add("targetCount", m.targetCount);
+            fm.add("readyToTurnIn", m.readyToTurnIn);
+            fm.add("progressText", missionProgressWords(m, id));
+            fm.add("official", m.kind == "message" ? m.to : m.official);
+            fm.add("officialName", names::capitalised(labelFor(id, m.kind == "message" ? m.to : m.official)));
+            fm.add("canTurnIn", canTurnIn);
+            fm.add("coins", double(m.coins));
+            fm.add("standing", m.standing);
+            activeFactionMissions.push(fm);
         }
         self.set("missions", missionMarks);
+        if (activeFactionMissions.size() > 0)
+            self.set("activeFactionMissions", activeFactionMissions);
         if (auto teller = storytellerSelf(id); teller.has("state") || teller.boolean("canApply") || teller.has("calls"))
             self.set("storyteller", teller);       // (Standing, tales, calls to answer: doc 58; nothing when there's nothing.)
         if (!projects_.all().empty())
@@ -4549,6 +4705,154 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
             self.set("giftWork", std::move(work));
             if (me->wardenAttention > 0)
                 self.set("wardenAttention", std::round(me->wardenAttention));
+            self.set("wardenOrder", World::isSwornWarden(*me));
+            self.set("maverick", World::isMaverick(*me));
+            if (!me->origin.empty())
+                self.set("origin", me->origin);
+            if (!me->background.empty())
+                self.set("background", me->background);
+            if (me->skipTutorial)
+                self.set("skipTutorial", true);
+            if (!me->factionAffiliation.empty())
+                self.set("factionAffiliation", me->factionAffiliation);
+            if (!me->factionStanding.empty())
+            {
+                auto fs = Value::object();
+                for (const auto& [fid, val] : me->factionStanding)
+                    fs.add(fid, std::round(val));
+                self.set("factionStanding", std::move(fs));
+            }
+            // Nearby Faction Headquarters Official prompt: one-click Missions, Join, or Leave (no slash commands!).
+            for (const auto* near : world_.entitiesIn(me->cellId))
+                if (near && near->npc && !near->dead && !near->transient &&
+                    std::hypot(near->position.x - me->position.x, near->position.y - me->position.y) <= 8.0)
+                    if (const std::string fid = officialOf(near->id); !fid.empty())
+                    {
+                        const auto* fac = factions_.find(fid);
+                        auto fc = Value::object();
+                        fc.add("factionId", fid);
+                        fc.add("factionName", fac ? fac->name : fid);
+                        fc.add("npcId", near->id);
+                        fc.add("npcName", near->name);
+                        const auto sit = me->factionStanding.find(fid);
+                        fc.add("standing", sit != me->factionStanding.end() ? std::round(sit->second) : 0.0);
+                        const bool isMem = me->factionAffiliation == fid || (fid == "warden_order" && World::isSwornWarden(*me));
+                        fc.add("isMember", isMem);
+                        fc.add("canJoin", !isMem && fid != "warden_order");
+                        fc.add("canLeave", isMem && fid != "warden_order");
+                        self.set("factionContact", std::move(fc));
+                        break;
+                    }
+            if (const int heat = world_.maverickTrackingHeat(me->id); heat > 0)
+                self.set("maverickHeat", heat);
+            if (const auto it = world_.wardenHuntState().custodyOffers.find(me->id);
+                it != world_.wardenHuntState().custodyOffers.end() && it->second.second > world_.time())
+            {
+                auto co = Value::object();
+                co.add("from", it->second.first);
+                const auto* wEnt = world_.entity(it->second.first);
+                co.add("name", wEnt ? labelFor(me->id, it->second.first) : std::string("A sworn Warden"));
+                co.add("left", std::max(0.0, it->second.second - world_.time()));
+                self.set("custodyOffer", std::move(co));
+            }
+            if (const auto* mDos = world_.dossierForMaverick(me->id);
+                mDos && !mDos->recruitOfferFrom.empty() && mDos->recruitOfferUntil > world_.time())
+            {
+                auto ro = Value::object();
+                ro.add("from", mDos->recruitOfferFrom);
+                const auto* wEnt = world_.entity(mDos->recruitOfferFrom);
+                ro.add("name", wEnt ? labelFor(me->id, mDos->recruitOfferFrom) : std::string("A sworn Warden"));
+                ro.add("left", std::max(0.0, mDos->recruitOfferUntil - world_.time()));
+                self.set("candidateshipOffer", std::move(ro));
+            }
+            if (const auto* arc = world_.outpostArcOf(me->id); arc && arc->state != "done")
+            {
+                auto a = Value::object();
+                a.add("state", arc->state);
+                a.add("forcedRpExchanges", arc->forcedRpExchanges);
+                a.add("forcedRpNeed", 2);
+                a.add("rpPartners", int(arc->rpPartners.size()));
+                const bool hasOutpost = world_.cell("warden_outpost_hall") != nullptr;
+                a.add("hasOutpost", hasOutpost);
+                a.add("outsideHall", !hasOutpost || me->cellId != "warden_outpost_hall");
+                self.set("outpostArc", std::move(a));
+            }
+            if (const auto* dos = world_.activeWardenHunt(me->id))
+            {
+                auto h = Value::object();
+                h.add("id", dos->id);
+                h.add("name", dos->knownName.empty() ? std::string("Unknown") : dos->knownName);
+                h.add("description", dos->description);
+                h.add("giftFamily", dos->giftFamily);
+                h.add("lastKnown", dos->lastKnownCellName);
+                h.add("direction", dos->lastDirection);
+                auto clues = Value::array();
+                for (const auto& cl : dos->clues)
+                    clues.push(cl.summary);
+                h.add("clues", std::move(clues));
+                self.set("wardenHunt", std::move(h));
+            }
+            else if (World::isSwornWarden(*me))
+            {
+                const bool atOutpost = me->cellId == "warden_outpost_hall" || me->cellId == "w_ridgemere_7_0" ||
+                                       world_.cell("warden_outpost_hall") == nullptr;
+                if (atOutpost)
+                {
+                    world_.ensureNpcMaverickFallback();
+                    auto board = Value::array();
+                    for (const auto& d : world_.openWardenDossiers())
+                        if (d.status == "open")
+                        {
+                            auto o = Value::object();
+                            o.add("id", d.id);
+                            o.add("name", d.knownName.empty() ? std::string("Unknown") : d.knownName);
+                            o.add("description", d.description);
+                            o.add("giftFamily", d.giftFamily);
+                            o.add("lastKnown", d.lastKnownCellName);
+                            o.add("isNpc", d.isNpcMaverick);
+                            board.push(std::move(o));
+                        }
+                    if (board.size() > 0)
+                        self.set("wardenBoard", std::move(board));
+                }
+            }
+            const auto partyIds = partyMemberIds(me->id);
+            if (const auto* tc = world_.activeTrailCase(me->id, partyIds))
+            {
+                auto o = Value::object();
+                o.add("id", tc->id);
+                o.add("kind", tc->kind);
+                o.add("title", tc->title);
+                o.add("alias", tc->targetAlias);
+                o.add("name", tc->nameKnown ? tc->targetName : std::string("Unknown"));
+                o.add("scent", tc->scentKnown ? tc->scentSignature : std::string("Unknown — ask a victim or /smell the crime scene"));
+                o.add("packSize", tc->packSize);
+                o.add("hostile", tc->hostile);
+                o.add("hideoutRevealed", tc->hideoutRevealed);
+                auto clues = Value::array();
+                for (const auto& cl : tc->clues)
+                    clues.push(cl.summary);
+                o.add("clues", std::move(clues));
+                self.set("activeCase", std::move(o));
+            }
+            else
+            {
+                world_.ensureTrailCasesSeeded();
+                for (const auto* near : world_.entitiesIn(me->cellId))
+                    if (near && near->npc && !near->dead && !near->transient &&
+                        std::hypot(near->position.x - me->position.x, near->position.y - me->position.y) <= 9.0)
+                        if (const auto* openCase = world_.openCaseByVictim(near->id))
+                        {
+                            auto co = Value::object();
+                            co.add("id", openCase->id);
+                            co.add("title", openCase->title);
+                            co.add("kind", openCase->kind);
+                            co.add("victim", near->name);
+                            co.add("rewardPennies", openCase->rewardPennies);
+                            self.set("caseOffer", std::move(co));
+                            break;
+                        }
+            }
         }
         if (const auto* purse = world_.society().account(id); purse && Society::stockAll(*purse, "sword") > 0)
             self.set("swords", Society::stockAll(*purse, "sword"));   // (Of any kind: doc 35, Part 4.)
@@ -4933,23 +5237,26 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
                 for (const auto& alias : found->second)
                     actions.push("introduce as " + alias);
         }
-        // A faction's officials (doc 32, Part 4): standing, reports, tithes, missions, news of an expulsion.
-        if (e.npc && near(e) && chapters_.of(view.self.id))
+        // A faction's officials (doc 32, Part 4): missions for solo wolves & Chapters; Chapter standing/reports/tithes.
+        if (e.npc && near(e))
             if (const auto factionId = officialOf(e.id); !factionId.empty())
             {
-                if (const auto* head = chapters_.member(view.self.id); head && head->rank == chapter::RankHead)
-                {
-                    if (chapters_.of(view.self.id)->level >= 3)
-                        actions.push("propose a treaty");
-                    if (chapters_.of(view.self.id)->level >= 5)
-                        actions.push("ask to be recognised as a House");
-                }
-                actions.push("ask about our standing");
-                actions.push("pay for a report (" + std::to_string(reportFee(view.self.id)) + "p)");
                 actions.push("ask for missions");
-                actions.push("give a tithe (" + std::to_string(titheFee(view.self.id)) + "p)");
-                if (!factions_.stillCounted(factionId, chapters_.of(view.self.id)->id).empty())
-                    actions.push("tell of an expulsion");
+                if (chapters_.of(view.self.id))
+                {
+                    if (const auto* head = chapters_.member(view.self.id); head && head->rank == chapter::RankHead)
+                    {
+                        if (chapters_.of(view.self.id)->level >= 3)
+                            actions.push("propose a treaty");
+                        if (chapters_.of(view.self.id)->level >= 5)
+                            actions.push("ask to be recognised as a House");
+                    }
+                    actions.push("ask about our standing");
+                    actions.push("pay for a report (" + std::to_string(reportFee(view.self.id)) + "p)");
+                    actions.push("give a tithe (" + std::to_string(titheFee(view.self.id)) + "p)");
+                    if (!factions_.stillCounted(factionId, chapters_.of(view.self.id)->id).empty())
+                        actions.push("tell of an expulsion");
+                }
             }
         // A letter taken in the dialogue window is handed over in words (doc 83, Phase 2): its recipient's wheel says so.
         if (e.npc && near(e))
@@ -4962,9 +5269,14 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
         for (const auto& m : factions_.missions())
             if (m.state == "taken" && m.taker == view.self.id && m.kind != "guard" && (m.kind == "message" ? m.to : m.official) == e.id && near(e))
             {
-                actions.push("deliver " + m.id);
-                words.set("deliver " + m.id, m.kind == "message" ? std::string("Deliver the message")
-                                                                  : "Deliver " + std::to_string(std::max(1, m.quantity)) + " " + itemLabel(view.self.id, m.item));
+                if (m.kind == "message" || m.kind == "deliver" || m.readyToTurnIn)
+                {
+                    actions.push("deliver " + m.id);
+                    words.set("deliver " + m.id,
+                              m.kind == "message"   ? std::string("Deliver the dispatch")
+                              : m.kind == "deliver" ? "Deliver " + std::to_string(std::max(1, m.quantity)) + " " + itemLabel(view.self.id, m.item)
+                                                    : "Report: " + (m.title.empty() ? m.kind : m.title));
+                }
             }
         // Sworn residents (doc 32, Phase 9): asked of a resident by an Officer of a Hall; settled at the Hold.
         if (e.npc && near(e))
@@ -5031,6 +5343,41 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
         // Training grounds (doc 53, 5): Ask to spar of a resident trainer there.
         if (e.npc && apart <= battle::StartReach && !world_.inBattle(view.self.id) && world_.trainer(e.id) && !world_.inBattle(e.id))
             actions.push("ask to spar");
+        // Warden Order cat-and-mouse Maverick hunt actions (Outpost dossiers, questioning NPCs, offering Candidateship/custody).
+        if (World::isSwornWarden(view.self) && !world_.inBattle(view.self.id) && !e.dead)
+        {
+            if (e.npc && e.id == "rm_warden_marshal" && apart <= 8)
+                actions.push("warden dossiers");
+            if (e.npc && !e.transient && apart <= 8 && world_.activeWardenHunt(view.self.id))
+                actions.push("ask about rumors");
+            if (!e.npc && e.id != view.self.id && apart <= 10 && World::isMaverick(e))
+            {
+                actions.push("offer candidateship");
+                actions.push("offer custody");
+            }
+            if (e.npc && e.transient && e.quickened && !World::isSwornWarden(e) && apart <= 10)
+                actions.push("offer candidateship");
+        }
+        // Social & scent cat-and-mouse NPC investigation actions (taking cases from victims, questioning locals, confronting/parleying quarry).
+        if (!world_.inBattle(view.self.id) && !e.dead)
+        {
+            const auto partyIds = partyMemberIds(view.self.id);
+            if (const auto* tc = world_.activeTrailCase(view.self.id, partyIds))
+            {
+                if (e.npc && !e.transient && apart <= 8)
+                    actions.push("ask about case");
+                if (e.npc && apart <= 10 && world_.trailCaseOfQuarry(e.id) == tc)
+                {
+                    actions.push("confront quarry");
+                    if (tc->hostile)
+                        actions.push("parley quarry");
+                }
+            }
+            else if (e.npc && !e.transient && apart <= 8 && world_.openCaseByVictim(e.id))
+            {
+                actions.push("take case");
+            }
+        }
         // Farm work (doc 53, 2.6): Help with the harvest (or the threshing) of a farmer at work at its post, near.
         if (e.npc && apart <= together::rules().lendTiles && !world_.inBattle(view.self.id))
             if (const auto* act = world_.residentWorkAt(e.id))
@@ -5361,6 +5708,151 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
         root.add("resource", resource);
     }
     {
+        // Landmarks / POIs & unified Scent-Interest Points (sneaking wolves + scent-revealed POIs).
+        const double nowT = world_.time();
+        const auto pulseIt = scentPulseUntil_.find(view.self.id);
+        const double pulseLeft = pulseIt != scentPulseUntil_.end() ? std::max(0.0, pulseIt->second - nowT) : 0.0;
+        const bool pulseActive = pulseLeft > 0.0;
+        const auto stillIt = stillSeconds_.find(view.self.id);
+        const double stillSecs = stillIt != stillSeconds_.end() ? stillIt->second : 0.0;
+        const bool attentive = pulseActive || stillSecs >= 2.0;
+        if (pulseLeft > 0.0)
+            self.set("scentPulse", pulseLeft);
+        if (attentive)
+            self.set("scentAttentive", true);
+
+        // Effective nose reach for revealing POIs by scent.
+        std::map<std::string, double> lmHitDist;
+        for (const auto& h : world_.landmarkScentHits(view.self.id))
+            lmHitDist[h.id] = h.distance;
+
+        auto lms = Value::array();
+        for (const auto* lm : world_.landmarksInCell(view.self.cellId))
+        {
+            const int lx = int(lm->x), ly = int(lm->y);
+            if (lx < 0 || ly < 0 || lx >= view.cell.width || ly >= view.cell.height)
+                continue;
+            const std::size_t idx = std::size_t(ly * view.cell.width + lx);
+            const bool tileVisible = idx < view.visibleTiles.size() && view.visibleTiles[idx];
+            const bool disc = view.self.discoveredLandmarks.count(lm->id) > 0;
+            const double dist = std::hypot(lm->x - view.self.position.x, lm->y - view.self.position.y);
+            const bool inNose = lmHitDist.count(lm->id) > 0 || dist <= 6.5;
+
+            bool show = false;
+            bool scentOnly = false;
+            if (disc)
+            {
+                show = tileVisible;
+                scentOnly = false;
+            }
+            else if (lm->concealed)
+            {
+                // Concealed POIs (buried items, hidden wall niches) require /smell or attentive stillness to reveal.
+                if (attentive && (inNose || (tileVisible && dist <= 16.0)))
+                {
+                    show = true;
+                    scentOnly = true;
+                }
+            }
+            else
+            {
+                // Visible landmarks: close approach reveals them directly; from further out, pausing/scenting lights up the ~◈ scent-interest symbol!
+                if (tileVisible && dist <= 5.5)
+                {
+                    show = true;
+                    scentOnly = false;
+                }
+                else if (attentive && (tileVisible || inNose))
+                {
+                    show = true;
+                    scentOnly = true;
+                }
+            }
+            if (!show)
+                continue;
+
+            auto o = Value::object();
+            o.add("id", lm->id);
+            o.add("name", lm->name);
+            o.add("kind", lm->kind);
+            o.add("x", lm->x);
+            o.add("y", lm->y);
+            o.add("glyph", lm->glyph);
+            o.add("discovered", disc);
+            if (lm->concealed)
+                o.add("concealed", true);
+            if (scentOnly)
+                o.add("scentOnly", true);
+            if (!lm->scentSummary.empty())
+                o.add("scentSummary", lm->scentSummary);
+            o.add("hasScent", !lm->scentText.empty() || !lm->scentSummary.empty());
+            o.add("hasLook", !lm->lookText.empty());
+            o.add("hasListen", !lm->listenText.empty());
+            o.add("hasSearch", !lm->searchText.empty());
+            lms.push(o);
+        }
+        if (lms.size() > 0)
+            root.add("landmarks", lms);
+
+        // Unified Scent-Interest Points for unseen / sneaking wolves when the player pauses to scent or runs /smell.
+        if (attentive)
+        {
+            auto sints = Value::array();
+            for (const auto& pt : world_.scentInterestWolves(view.self.id, pulseActive))
+            {
+                auto o = Value::object();
+                o.add("id", pt.id);
+                o.add("kind", pt.kind);
+                o.add("x", pt.x);
+                o.add("y", pt.y);
+                o.add("strength", pt.strength);
+                o.add("windborne", pt.windborne);
+                sints.push(o);
+            }
+            int trailIdx = 0;
+            for (const auto& tp : world_.trailScentInterestPoints(view.self.id, pulseActive, partyMemberIds(view.self.id)))
+            {
+                auto o = Value::object();
+                o.add("id", "trail_scent_" + std::to_string(++trailIdx));
+                o.add("kind", tp.hideout ? "quarry_scent" : "trail_scent");
+                o.add("x", tp.x);
+                o.add("y", tp.y);
+                o.add("strength", tp.freshness >= 0.85 ? 2 : 1);
+                o.add("windborne", true);
+                o.add("label", tp.label);
+                sints.push(o);
+            }
+            if (sints.size() > 0)
+                root.add("scentInterest", sints);
+        }
+        if (!view.self.discoveredLandmarks.empty())
+        {
+            auto pins = Value::array();
+            for (const auto& lmId : view.self.discoveredLandmarks)
+            {
+                if (const auto* lm = world_.landmark(lmId))
+                {
+                    auto p = Value::object();
+                    p.add("id", lm->id);
+                    p.add("name", lm->name);
+                    p.add("kind", lm->kind);
+                    p.add("cell", lm->cellId);
+                    p.add("x", lm->x);
+                    p.add("y", lm->y);
+                    p.add("glyph", lm->glyph);
+                    if (const auto* lc = world_.cell(lm->cellId))
+                    {
+                        p.add("wx", lc->worldX + lm->x);
+                        p.add("wy", lc->worldY + lm->y);
+                    }
+                    pins.push(p);
+                }
+            }
+            if (pins.size() > 0)
+                root.add("discoveredLandmarks", pins);
+        }
+    }
+    {
         // Out in the wild (doc 41): whether one may hunt here, and what the ground beside one gives to forage.
         const auto here = world_.wildAround(id);
         auto wild = Value::object();
@@ -5435,11 +5927,17 @@ std::vector<std::string> Game::publish(const std::string& author, const ParsedPo
     const std::uint64_t event = sequence_++;
     if (post.speech)
         speaker->speakingUntil = world_.time() + 4;
+    if (!speaker->npc)
+        world_.recordOutpostForcedRp(author, speaker->cellId);
     std::vector<std::string> heard;
     // The scene this line belongs to (doc 51, §7): each listener's copy says so, as far as they may know it.
     std::string party;
     if (const auto* fight = world_.battleOf(author); fight && !fight->over)
+    {
         party = SocialLedger::fightTag(fight->id);
+        if (!speaker->npc)
+            world_.battleSpoke(author);
+    }
     else if (const auto* joint = world_.jointOf(author))
         party = SocialLedger::workTag(joint->id);    // Talk while working together (doc 53, 2.2).
     else if (const auto* mine = parties_.of(author))
@@ -5464,9 +5962,9 @@ std::vector<std::string> Game::publish(const std::string& author, const ParsedPo
         if (post.veilNames)                         // (Wolves named as this listener knows them: doc 52.)
             for (auto& segment : segments)
                 segment.text = veilFor(listener, segment.text);
-        if (segments.empty())
+        if (segments.empty() && !(post.bareExpression && (listener == author || sense.identifiable || sense.vision > 0.25)))
             continue;
-        if (!blocked(author, listener))              // (No scene between two where either blocks the other: doc 50.)
+        if (!post.bareExpression && !blocked(author, listener))   // (No scene between two where either blocks the other: doc 50.)
             heard.push_back(listener);
         auto e = Value::object();
         e.add("type", "roleplay");
@@ -5475,6 +5973,8 @@ std::vector<std::string> Game::publish(const std::string& author, const ParsedPo
         e.add("sequence", event);
         e.add("color", speaker->speakingColor);
         e.add("anonymous", !sense.identifiable);
+        if (post.bareExpression)
+            e.add("bareExpression", true);
         // By the name the listener knows them by, or as they look (doc 32), numbered as the listener's screen numbers
         // wolves alike ("A dun wolf (2)", doc 80), so the name matches the one in the In Sight list.
         std::string label = sense.identifiable ? labelFor(listener, author) : std::string();
@@ -5503,6 +6003,18 @@ std::vector<std::string> Game::publish(const std::string& author, const ParsedPo
         }
         e.add("segments", output);
         e.add("text", text);
+        if (!post.expressions.empty() && (listener == author || sense.identifiable || sense.vision > 0.25))
+        {
+            auto exprOut = Value::array();
+            for (const auto& beat : post.expressions)
+            {
+                auto b = Value::object();
+                b.add("offset", beat.offset);
+                b.add("emotion", beat.emotion);
+                exprOut.push(b);
+            }
+            e.add("expressions", exprOut);
+        }
         // Its scene: "mine" for its own wolves; for others, an Open or Knock scene's door and place; nothing for a
         // Private scene's or a fight's, whose talk reads as ordinary talk. Never an id, so a voice stays anonymous.
         if (routedScene != social_.sessions.end())
@@ -6368,8 +6880,22 @@ void Game::command(Connection* c, const std::string& raw)
         {
             record(Economy | Character, id);
             if (const auto* a = gifts::ability(j.string("ability")))   // (A Gift used outside a fight: doc 58's storylines.)
+            {
                 world_.recordEvent({"gift used", id, {}, player->cellId, 0, 0, a->family, 0, 0, a->id});
+                if (World::isMaverick(*player))
+                    world_.reportQuickenedPower(id, a->name);
+            }
         }
+    }
+    else if (type == "warden")
+    {
+        result = wardenCommand(c, j.string("verb", "list"), j.string("target"));
+        report = true;
+    }
+    else if (type == "case")
+    {
+        result = caseCommand(c, j.string("verb", "list"), j.string("target"));
+        report = true;
     }
     else if (type == "repair")
     {
@@ -6841,34 +7367,77 @@ void Game::command(Connection* c, const std::string& raw)
                           "wind can mask sound. Sneaking quiets pawsteps; voices keep their selected volume.");
             else if (action == "smell")
             {
+                // Active /smell sweep lights up nearby POI scent-interest icons and rough locations of sneaking wolves for 15s!
+                scentPulseUntil_[id] = world_.time() + 15.0;
                 const auto cues = world_.scentCues(id);
+                const auto lmHits = world_.landmarkScentHits(id);
                 if (player->smell <= 0 || player->noseHealth <= 0)
                     system(c, "You cannot distinguish scents with your nose in its current condition.");
-                else if (cues.empty())
-                {
-                    bool visibleScent = false;
-                    for (const auto& [other, e] : world_.entities())
-                        if (other != id && world_.shown(id, other) && world_.scentClarity(id, other) > 0)
-                            visibleScent = true;
-                    system(c, visibleScent ? "You catch the scent of nearby wolves you can already see. No additional unseen wolf scent reaches you."
-                                           : "No distinct wolf scent reaches you right now. That does not mean you are alone.");
-                }
                 else
                 {
                     static const char* bearings[] = {"east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"};
+                    bool anyWolfCue = false;
                     std::string message;
                     for (const auto& cue : cues)
                     {
+                        if (cue.landmark)
+                            continue;
+                        anyWolfCue = true;
                         if (!message.empty())
                             message += ' ';
                         message += std::string(cue.strength == 1 ? "Faint" : "A distinct") + " wolf scent reaches you from roughly " +
                                    bearings[cue.sector] + (cue.windborne ? ", carried on the wind." : " through the nearby air.");
                     }
-                    system(c, message);
+                    // Landmark scents: if standing right beside a landmark, give its deep nose reading and emit `poi smelled`!
+                    bool toldCloseLandmark = false;
+                    int toldFarLandmarks = 0;
+                    for (const auto& hit : lmHits)
+                    {
+                        const auto* lm = world_.landmark(hit.id);
+                        if (!lm)
+                            continue;
+                        if (hit.distance <= 6.0 && !toldCloseLandmark)
+                        {
+                            toldCloseLandmark = true;
+                            discoverLandmark(c, *player, *lm);
+                            const std::string body = !lm->scentText.empty() ? lm->scentText
+                                : ("Up close, " + lm->name + " carries the scent of " + lm->scentSummary + ".");
+                            system(c, lm->name + " (scent): " + body);
+                            world_.recordEvent({"poi smelled", id, lm->id, lm->cellId, 0, 0, {}, int(lm->x), int(lm->y), lm->kind});
+                            sharePoiActionWithParty(*player, *lm, "poi smelled", "scents", body);
+                        }
+                        else if (hit.distance > 3.0 && toldFarLandmarks++ < 3)
+                        {
+                            if (!message.empty())
+                                message += '\n';
+                            const std::string strengthWord = hit.strength >= 3 ? "Strong" : hit.strength == 2 ? "Distinct" : "Faint";
+                            message += strengthWord + " scent from roughly " + bearings[hit.sector] +
+                                       (hit.windborne ? " (carried on the wind): " : ": ") + hit.summary + ".";
+                        }
+                    }
+                    if (!message.empty())
+                        system(c, message);
+                    else if (!toldCloseLandmark)
+                    {
+                        bool visibleScent = false;
+                        for (const auto& [other, e] : world_.entities())
+                            if (other != id && world_.shown(id, other) && world_.scentClarity(id, other) > 0)
+                                visibleScent = true;
+                        system(c, visibleScent ? "You catch the scent of nearby wolves you can already see. No additional unseen scent reaches you."
+                                               : "No distinct unseen scent reaches you right now. That does not mean you are alone.");
+                    }
                 }
                 // Out in the wild the nose finds game's trails too (doc 41), marked faintly on the map for a while.
                 if (const auto tracks = world_.smellTracks(id); tracks.ok)
                     system(c, tracks.message);
+                // Active social & scent NPC investigation trails (shared across your whole party!).
+                if (const auto trail = world_.sniffTrailCase(id, true, partyMemberIds(id)); trail.ok)
+                {
+                    system(c, trail.message);
+                    record(Character, id);
+                }
+                // Faction scent-sweep / hidden cache checks in the current cell.
+                onFactionMissionPoi(id, {}, player->cellId, "smell");
                 // Whose work the masterworks near by are, by the maker's scent on them (doc 35, Part 4).
                 int told = 0;
                 for (const auto& mark : world_.marksSmelt(id))
@@ -6899,6 +7468,70 @@ void Game::command(Connection* c, const std::string& raw)
                 publish(id, post, Voice::Speak);
             }
         }
+        else if (action == "mark" || action == "trace")
+        {
+            std::string msg;
+            const std::string note = !j.string("text").empty() ? j.string("text") : target;
+            leaveTrailMark(c, *player, note, msg);
+            if (!msg.empty())
+                system(c, msg);
+        }
+        else if (action == "smell_poi" || action == "examine_poi" || action == "listen_poi" || action == "search_poi")
+        {
+            const auto* lm = world_.landmark(target);
+            if (!lm || lm->cellId != player->cellId)
+            {
+                system(c, "That landmark is not here.");
+                return;
+            }
+            const double dist = std::hypot(lm->x - player->position.x, lm->y - player->position.y);
+            if (dist > 6.5)
+            {
+                system(c, "Move closer to " + lm->name + " first.");
+                return;
+            }
+            discoverLandmark(c, *player, *lm);
+            if (action == "smell_poi")
+            {
+                if (player->smell <= 0 || player->noseHealth <= 0)
+                {
+                    system(c, "You cannot distinguish scents with your nose in its current condition.");
+                    return;
+                }
+                const std::string body = !lm->scentText.empty() ? lm->scentText
+                    : !lm->scentSummary.empty() ? ("Up close, " + lm->name + " carries the scent of " + lm->scentSummary + ".")
+                    : ("You nose over " + lm->name + ", catching only earth, stone, and open weather.");
+                system(c, lm->name + " (scent): " + body);
+                world_.trainNose(id);
+                world_.recordEvent({"poi smelled", id, lm->id, lm->cellId, 0, 0, {}, int(lm->x), int(lm->y), lm->kind});
+                sharePoiActionWithParty(*player, *lm, "poi smelled", "scents", body);
+            }
+            else if (action == "examine_poi")
+            {
+                const std::string body = !lm->lookText.empty() ? lm->lookText
+                    : ("You study " + lm->name + " closely.");
+                system(c, lm->name + ": " + body);
+                world_.recordEvent({"poi examined", id, lm->id, lm->cellId, 0, 0, {}, int(lm->x), int(lm->y), lm->kind});
+                sharePoiActionWithParty(*player, *lm, "poi examined", "examines", body);
+            }
+            else if (action == "listen_poi")
+            {
+                const std::string body = !lm->listenText.empty() ? lm->listenText
+                    : ("You prick your ears beside " + lm->name + ", hearing only the shift of wind and ground.");
+                system(c, lm->name + " (sound): " + body);
+                world_.recordEvent({"poi listened", id, lm->id, lm->cellId, 0, 0, {}, int(lm->x), int(lm->y), lm->kind});
+                sharePoiActionWithParty(*player, *lm, "poi listened", "listens beside", body);
+            }
+            else if (action == "search_poi")
+            {
+                const std::string body = !lm->searchText.empty() ? lm->searchText
+                    : ("You nose and paw carefully around " + lm->name + ", finding nothing hidden loose.");
+                system(c, lm->name + " (search): " + body);
+                world_.recordEvent({"poi searched", id, lm->id, lm->cellId, 0, 0, {}, int(lm->x), int(lm->y), lm->kind});
+                sharePoiActionWithParty(*player, *lm, "poi searched", "searches", body);
+            }
+            saveSoon();
+        }
         else if (action == "talk" || action == "speak")
         {
             const auto* npc = world_.entity(target);
@@ -6920,6 +7553,7 @@ void Game::command(Connection* c, const std::string& raw)
                 system(c, "Move closer so that wolf can hear you.");
                 return;
             }
+            onFactionMissionNpcTalk(id, target);
             // Talk opens the dialogue window on the `talk` entry (doc 84 §13.1.3, Phase 12): everything a resident says
             // to a player is said there. (Before it, Docs/Design/29's talk target: what the player wrote next in chat went
             // to them. With residentsAnswerChat, as then.)
@@ -6988,6 +7622,55 @@ void Game::command(Connection* c, const std::string& raw)
             system(c, done.message);
             if (done.ok)
                 record(Character, id);
+        }
+        else if (action == "warden dossiers")
+        {
+            const auto done = wardenCommand(c, "list", "");
+            if (!done.message.empty())
+                system(c, done.message);
+        }
+        else if (action == "ask about rumors")
+        {
+            const auto done = wardenCommand(c, "ask", target);
+            if (!done.message.empty())
+                system(c, done.message);
+        }
+        else if (action == "offer candidateship" || action == "offer recruitment")
+        {
+            const auto done = wardenCommand(c, "recruit", target);
+            if (!done.message.empty())
+                system(c, done.message);
+        }
+        else if (action == "offer custody")
+        {
+            const auto done = wardenCommand(c, "custody", target);
+            if (!done.message.empty())
+                system(c, done.message);
+        }
+        else if (action == "take case")
+        {
+            const auto* openCase = world_.openCaseByVictim(target);
+            const auto done = caseCommand(c, "take", openCase ? openCase->id : target);
+            if (!done.message.empty())
+                system(c, done.message);
+        }
+        else if (action == "ask about case")
+        {
+            const auto done = caseCommand(c, "ask", target);
+            if (!done.message.empty())
+                system(c, done.message);
+        }
+        else if (action == "confront quarry")
+        {
+            const auto done = caseCommand(c, "confront", target);
+            if (!done.message.empty())
+                system(c, done.message);
+        }
+        else if (action == "parley quarry")
+        {
+            const auto done = caseCommand(c, "parley", target);
+            if (!done.message.empty())
+                system(c, done.message);
         }
         else if (action == "ask for work")
         {
@@ -7294,6 +7977,58 @@ void Game::command(Connection* c, const std::string& raw)
                 }
             feedback(true, "");
             return;
+        }
+        // Wolf trail-marks (/mark <note> or /trace <note>): leave a scented cairn/claw note for future travelers.
+        {
+            std::string lowerPrefix;
+            for (std::size_t i = 0; i < std::min<std::size_t>(8, text.size()); ++i)
+                lowerPrefix += char(std::tolower(static_cast<unsigned char>(text[i])));
+            if (lowerPrefix.rfind("/mark ", 0) == 0 || lowerPrefix.rfind("/trace ", 0) == 0 ||
+                lowerPrefix == "/mark" || lowerPrefix == "/trace")
+            {
+                const std::size_t sp = text.find(' ');
+                const std::string note = sp == std::string::npos ? std::string() : text.substr(sp + 1);
+                std::string msg;
+                const bool ok = leaveTrailMark(c, *player, note, msg);
+                if (ok && !msg.empty())
+                    system(c, msg);
+                feedback(ok, ok ? std::string() : msg);
+                return;
+            }
+            if (lowerPrefix.rfind("/warden ", 0) == 0 || lowerPrefix == "/warden")
+            {
+                std::string rest = text.size() > 7 ? text.substr(7) : std::string();
+                while (!rest.empty() && rest.front() == ' ')
+                    rest.erase(rest.begin());
+                const auto sp = rest.find(' ');
+                const std::string verb = sp == std::string::npos ? (rest.empty() ? "list" : rest) : rest.substr(0, sp);
+                std::string arg = sp == std::string::npos ? std::string() : rest.substr(sp + 1);
+                while (!arg.empty() && arg.front() == ' ')
+                    arg.erase(arg.begin());
+                const auto done = wardenCommand(c, verb, arg);
+                if (!done.message.empty())
+                    system(c, done.message);
+                feedback(done.ok, done.ok ? std::string() : done.message);
+                return;
+            }
+            if (lowerPrefix.rfind("/case ", 0) == 0 || lowerPrefix == "/case" ||
+                lowerPrefix.rfind("/trail ", 0) == 0 || lowerPrefix == "/trail")
+            {
+                const std::size_t cmdLen = (lowerPrefix.rfind("/trail", 0) == 0) ? 6 : 5;
+                std::string rest = text.size() > cmdLen ? text.substr(cmdLen) : std::string();
+                while (!rest.empty() && rest.front() == ' ')
+                    rest.erase(rest.begin());
+                const auto sp = rest.find(' ');
+                const std::string verb = sp == std::string::npos ? (rest.empty() ? "list" : rest) : rest.substr(0, sp);
+                std::string arg = sp == std::string::npos ? std::string() : rest.substr(sp + 1);
+                while (!arg.empty() && arg.front() == ' ')
+                    arg.erase(arg.begin());
+                const auto done = caseCommand(c, verb, arg);
+                if (!done.message.empty())
+                    system(c, done.message);
+                feedback(done.ok, done.ok ? std::string() : done.message);
+                return;
+            }
         }
         auto post = parsePost(text);
         if (!post.ok)
@@ -7963,4 +8698,441 @@ std::string Game::itemLabel(const std::string& viewer, const std::string& item) 
         return name + " · " + spec->name + "'s mark";
     return name + " · a maker's mark, and a scent you don't know";
 }
+void Game::discoverLandmark(Connection* c, Entity& player, const Landmark& lm, bool shareWithParty)
+{
+    if (!lm.discoverable || player.discoveredLandmarks.count(lm.id))
+        return;
+    player.discoveredLandmarks.insert(lm.id);
+    world_.recordEvent({"poi discovered", player.id, lm.id, lm.cellId, 0, 0, {}, int(lm.x), int(lm.y), lm.kind});
+    if (c)
+    {
+        auto ev = Value::object();
+        ev.add("type", "discovery");
+        ev.add("id", lm.id);
+        ev.add("name", lm.name);
+        ev.add("kind", lm.kind);
+        ev.add("glyph", lm.glyph);
+        if (!lm.scentSummary.empty())
+            ev.add("scentSummary", lm.scentSummary);
+        if (!lm.lookText.empty())
+            ev.add("text", lm.lookText);
+        send(c, ev);
+        const std::string line = "Discovered: " + lm.name +
+            (!lm.scentSummary.empty() ? (" — on the air: " + lm.scentSummary + ".") : ".");
+        system(c, line);
+    }
+    if (shareWithParty && parties_.of(player.id))
+    {
+        for (auto* other : clients_)
+        {
+            if (!other || other->entityId.empty() || other->entityId == player.id)
+                continue;
+            if (!parties_.together(player.id, other->entityId))
+                continue;
+            auto* mate = world_.entity(other->entityId);
+            if (!mate || mate->npc || mate->dead || mate->cellId != lm.cellId)
+                continue;
+            if (std::hypot(mate->position.x - lm.x, mate->position.y - lm.y) <= 32.0)
+                discoverLandmark(other, *mate, lm, false);
+        }
+    }
+    saveSoon();
+}
+
+void Game::sharePoiActionWithParty(const Entity& actor, const Landmark& lm, const std::string& eventKind,
+                                   const std::string& verbLabel, const std::string& body)
+{
+    if (!parties_.of(actor.id))
+        return;
+    for (auto* other : clients_)
+    {
+        if (!other || other->entityId.empty() || other->entityId == actor.id)
+            continue;
+        if (!parties_.together(actor.id, other->entityId))
+            continue;
+        auto* mate = world_.entity(other->entityId);
+        if (!mate || mate->npc || mate->dead || mate->cellId != lm.cellId)
+            continue;
+        if (std::hypot(mate->position.x - lm.x, mate->position.y - lm.y) > 32.0)
+            continue;
+        discoverLandmark(other, *mate, lm, false);
+        world_.recordEvent({eventKind, mate->id, lm.id, lm.cellId, 0, 0, {}, int(lm.x), int(lm.y), lm.kind});
+        const std::string who = names::capitalised(labelFor(mate->id, actor.id));
+        system(other, who + " " + verbLabel + " " + lm.name + ": " + body);
+    }
+}
+
+bool Game::leaveTrailMark(Connection* c, Entity& player, const std::string& rawNote, std::string& feedbackMsg)
+{
+    std::string note = mind::trim(rawNote);
+    for (char& ch : note)
+        if (ch == '\n' || ch == '\r' || ch == '\t')
+            ch = ' ';
+    if (note.size() < 3 || note.size() > 160)
+    {
+        feedbackMsg = "Usage: /mark <short trail note> (3–160 characters).";
+        return false;
+    }
+    // Keep at most 3 active trail-marks per wolf; prune the oldest when placing a 4th.
+    while (world_.countAuthorLandmarks(player.id) >= 3)
+    {
+        const std::string oldest = world_.oldestAuthorLandmark(player.id);
+        if (oldest.empty() || !world_.removeLandmark(oldest))
+            break;
+    }
+    Landmark lm;
+    lm.id = "trace_" + player.id + "_" + std::to_string(sequence_++);
+    lm.name = "Wolf Trail-Mark";
+    lm.kind = "trace";
+    lm.cellId = player.cellId;
+    lm.x = std::floor(player.position.x) + 0.5;
+    lm.y = std::floor(player.position.y) + 0.5;
+    lm.glyph = "\xe2\x9c\xa7"; // ✧
+    lm.radius = 6.0;
+    lm.scentSummary = "fresh cedar-scrape, warm wolf-scent, and a carved trail-mark";
+    lm.scentText = "A wolf paused here and left a scented trail-mark: \"" + note + "\"";
+    lm.scentRange = 28.0;
+    lm.scentStrength = 2;
+    lm.lookText = "Fresh claw-scores and stacked pebbles mark the ground here: \"" + note + "\"";
+    lm.listenText = "Quiet around the fresh wolf trail-mark.";
+    lm.searchText = "Carved cleanly beside the scent-mark: \"" + note + "\"";
+    lm.discoverable = true;
+    lm.concealed = false;
+    lm.authorId = player.id;
+    lm.expiresAt = world_.time() + 48.0 * 3600.0;
+    world_.addLandmark(lm);
+    player.discoveredLandmarks.insert(lm.id);
+    world_.recordEvent({"poi discovered", player.id, lm.id, lm.cellId, 0, 0, {}, int(lm.x), int(lm.y), lm.kind});
+    sharePoiActionWithParty(player, lm, "poi searched", "leaves a trail-mark at", note);
+    feedbackMsg = "You scrape a scented trail-mark into the earth here: \"" + note + "\"";
+    (void)c;
+    saveSoon();
+    return true;
+}
+
+void Game::landmarkTick(double real)
+{
+    landmarkTickAccum_ += real;
+    if (landmarkTickAccum_ < 0.6)
+        return;
+    landmarkTickAccum_ = 0.0;
+    world_.pruneExpiredLandmarks();
+    static const char* bearings[] = {"east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"};
+    const double t = world_.time();
+    for (auto* c : clients_)
+    {
+        if (c->entityId.empty())
+            continue;
+        auto* player = world_.entity(c->entityId);
+        if (!player || player->npc || player->dead)
+            continue;
+        // 0. Track attentive stillness (pausing/sitting/lying lets the wolf's nose and eyes reveal hidden cues).
+        const auto prevIt = lastStillPos_.find(player->id);
+        if (prevIt == lastStillPos_.end() || std::hypot(player->position.x - prevIt->second.x, player->position.y - prevIt->second.y) > 0.25)
+        {
+            lastStillPos_[player->id] = player->position;
+            stillSeconds_[player->id] = 0.0;
+        }
+        else
+        {
+            const double rate = (player->posture == "sitting" || player->posture == "lying") ? 1.8 : 1.0;
+            stillSeconds_[player->id] = std::min(30.0, stillSeconds_[player->id] + 0.6 * rate);
+        }
+        const bool attentive = (scentPulseUntil_.count(player->id) && t < scentPulseUntil_[player->id]) ||
+                               stillSeconds_[player->id] >= 2.0;
+        // 1. Automatic first-visit discovery when stepping inside a landmark's radius (concealed POIs require attentive scent!).
+        for (const auto* lm : world_.landmarksInCell(player->cellId))
+        {
+            if (!lm->discoverable || player->discoveredLandmarks.count(lm->id))
+                continue;
+            if (lm->concealed && !attentive)
+                continue;
+            const double dist = std::hypot(lm->x - player->position.x, lm->y - player->position.y);
+            if (dist <= lm->radius)
+                discoverLandmark(c, *player, *lm);
+        }
+        // 2. Ambient downwind scent drift: pulls wolves off the road toward nearby scented landmarks!
+        for (const auto& hit : world_.landmarkScentHits(player->id))
+        {
+            if (hit.distance <= 5.0 || hit.clarity < 0.35)
+                continue;
+            const std::string key = player->id + "|" + hit.id;
+            if (landmarkWhispered_.count(key) && t - landmarkWhispered_[key] < 180.0)
+                continue;
+            landmarkWhispered_[key] = t;
+            const bool known = player->discoveredLandmarks.count(hit.id) > 0;
+            if (!known || hit.windborne)
+            {
+                system(c, std::string("Your nose catches a drift of ") + hit.summary +
+                              (hit.windborne ? " carried on the wind from the " : " from roughly ") +
+                              bearings[hit.sector] + ".");
+            }
+            break; // At most one ambient scent whisper per tick per wolf.
+        }
+    }
+}
+
+Result Game::wardenCommand(Connection* c, const std::string& rawVerb, const std::string& target)
+{
+    const std::string& id = c->entityId;
+    const auto* e = world_.entity(id);
+    if (!e || e->npc)
+        return {false, "Enter the world first.", {}};
+    const std::string verb = lowerAscii(rawVerb);
+
+    if (verb == "join" || verb == "accept")
+    {
+        auto r = world_.answerWardenRecruitment(id, true);
+        if (r.ok)
+            record(Economy | Character, id);
+        return r;
+    }
+    if (verb == "refuse" || verb == "decline")
+        return world_.answerWardenRecruitment(id, false);
+    if (verb == "submit")
+    {
+        auto r = world_.answerWardenCustody(id, true);
+        if (r.ok)
+            record(Character, id);
+        return r;
+    }
+    if (verb == "slip")
+        return world_.answerWardenCustody(id, false);
+    if (verb == "path")
+    {
+        auto r = world_.chooseOutpostPath(id, target);
+        if (r.ok)
+            record(Character, id);
+        return r;
+    }
+    if (verb == "swear" || verb == "escaped")
+    {
+        auto r = world_.completeOutpostOath(id);
+        if (r.ok)
+            record(Economy | Character, id);
+        return r;
+    }
+
+    if (verb == "status" && World::isMaverick(*e))
+    {
+        std::string msg;
+        const int heat = world_.maverickTrackingHeat(id);
+        if (heat <= 0)
+            msg = "No rumors of your Quickening have reached the Warden Order yet. Stay discreet around residents.";
+        else if (heat == 1)
+            msg = "Rumors of your Quickened power are circulating. A dossier may be open at the Whitefang Warden Outpost.";
+        else if (heat == 2)
+            msg = "A sworn Warden is actively asking locals about your coat and trail.";
+        else
+            msg = "Danger: the sharp scent of oiled wool and cold ozone—a sworn Warden is close on your trail!";
+        if (world_.wardenHuntState().custodyOffers.count(id) > 0)
+            msg += "\n  Pending Custody Offer: Use /warden submit (consensual escort to Whitefang Outpost) or /warden slip (decline and slip free).";
+        if (const auto* dos = world_.dossierForMaverick(id); dos && !dos->recruitOfferFrom.empty())
+            msg += "\n  Pending Candidateship Offer: Use /warden join (accept Warden Candidateship) or /warden refuse (remain a Maverick).";
+        if (const auto* arc = world_.outpostArcOf(id); arc && arc->state != "done")
+        {
+            msg += "\n  Whitefang Outpost Arc (" + arc->state + "): ";
+            if (arc->state == "deciding")
+                msg += "Choose /warden path willing, /warden path forced (requires player RP), or /warden path escape.";
+            else if (arc->state == "willing")
+                msg += "Speak with Marshal Aldric Frosthem or use /warden swear to accept Warden Candidateship.";
+            else if (arc->state == "forced")
+                msg += "Player-to-player IC exchanges logged: " + std::to_string(arc->forcedRpExchanges) + "/2 (" +
+                       std::to_string(arc->rpPartners.size()) + " partner(s)). Use /warden swear once 2 exchanges are complete.";
+            else if (arc->state == "escape")
+                msg += "Slip past the Outpost Gate into the snow and use /warden escaped once clear.";
+        }
+        return {true, msg, {}};
+    }
+
+    if (!World::isSwornWarden(*e))
+        return {false, "Only sworn Wardens hold Concord dispatch authority. (Mavericks: /warden status, /warden join, /warden refuse, /warden submit, /warden slip, /warden path <willing|forced|escape>, /warden swear, /warden escaped.)", {}};
+
+    if (verb == "list" || verb == "dossiers")
+    {
+        world_.ensureNpcMaverickFallback();
+        const auto list = world_.openWardenDossiers();
+        if (list.empty())
+            return {true, "The Whitefang Warden Outpost dispatch board is quiet—no Quickened Mavericks have been reported by residents.", {}};
+        std::string out = "Whitefang Warden Outpost — Reported Maverick Dossiers (Directive: prioritize recruitment under the silver hem; neutralize only if they refuse):";
+        for (const auto& d : list)
+        {
+            const std::string who = d.knownName.empty() ? "Identity unknown" : d.knownName;
+            out += "\n  [" + d.id + "] " + who + " (" + d.description + ") · " + d.giftFamily +
+                   " · Last reported: " + d.lastKnownCellName + " (" + d.status + ")";
+        }
+        out += "\nUse /warden claim <id> at the Outpost to take a hunt, or /warden dossier to review your active case.";
+        return {true, out, {}};
+    }
+    if (verb == "claim" || verb == "take")
+    {
+        auto r = world_.claimWardenDossier(id, target);
+        if (r.ok)
+            record(Character, id);
+        return r;
+    }
+    if (verb == "dossier" || verb == "case" || verb == "hunt")
+    {
+        const auto* d = world_.activeWardenHunt(id);
+        if (!d)
+            return {true, "You have no active Maverick dossier. Visit Marshal Aldric at the Whitefang Warden Outpost (/warden list) to claim one.", {}};
+        std::string out = "Active Maverick Dossier [" + d->id + "] — " +
+                          (d->knownName.empty() ? std::string("Identity Unknown") : d->knownName) +
+                          "\n  Description: " + d->description +
+                          "\n  Gift family: " + d->giftFamily +
+                          "\n  Initial report: " + d->initialEvent +
+                          "\n  Last known whereabouts: " + d->lastKnownCellName + (d->lastDirection.empty() ? "" : " (" + d->lastDirection + ")") +
+                          "\n  Mandate: Recruit under the silver hem if possible (/warden recruit <wolf>); dispose only if they refuse.";
+        if (!d->clues.empty())
+        {
+            out += "\n  Collected Clues (" + std::to_string(d->clues.size()) + "):";
+            for (const auto& cl : d->clues)
+                out += "\n   · " + cl.summary;
+        }
+        else
+            out += "\n  Collected Clues: None yet — question local residents (/warden ask or right-click NPCs) to uncover rumors, name, and fresh sightings.";
+        return {true, out, d->id};
+    }
+    if (verb == "ask" || verb == "question" || verb == "rumors")
+    {
+        // Resolve NPC target by ID or partial name in the same cell if a name was typed in chat.
+        std::string resolved = target;
+        if (!resolved.empty() && !world_.entity(resolved))
+        {
+            const std::string needle = lowerAscii(resolved);
+            for (const auto* o : world_.entitiesIn(e->cellId))
+                if (o && o->npc && !o->dead && lowerAscii(o->name).find(needle) != std::string::npos)
+                {
+                    resolved = o->id;
+                    break;
+                }
+        }
+        return world_.askNpcMaverickRumor(id, resolved);
+    }
+    if (verb == "recruit" || verb == "candidateship" || verb == "induct" || verb == "custody" || verb == "escort")
+    {
+        std::string resolved = target;
+        if (!resolved.empty() && !world_.entity(resolved))
+        {
+            const std::string needle = lowerAscii(resolved);
+            for (const auto* o : world_.entitiesIn(e->cellId))
+                if (o && !o->npc && o->id != id && lowerAscii(o->name).find(needle) != std::string::npos)
+                {
+                    resolved = o->id;
+                    break;
+                }
+        }
+        if (resolved.empty())
+        {
+            // Default to nearest visible Maverick in range if none named.
+            double best = 10.5;
+            for (const auto* o : world_.entitiesIn(e->cellId))
+                if (o && o->id != id && World::isMaverick(*o))
+                    if (const double dist = std::hypot(o->position.x - e->position.x, o->position.y - e->position.y); dist < best)
+                        best = dist, resolved = o->id;
+        }
+        if (verb == "custody" || verb == "escort")
+            return world_.offerWardenCustody(id, resolved, false);
+        return world_.offerWardenRecruitment(id, resolved);
+    }
+    return {false, "Warden commands: /warden list, /warden claim [id], /warden dossier, /warden ask [npc], /warden recruit [wolf], /warden custody [wolf], /warden join, /warden refuse, /warden submit, /warden slip, /warden path <willing|forced|escape>, /warden swear, /warden escaped.", {}};
+}
+
+std::vector<std::string> Game::partyMemberIds(const std::string& id) const
+{
+    std::vector<std::string> out;
+    if (const auto* p = parties_.of(id))
+        for (const auto& m : p->members)
+            out.push_back(m);
+    return out;
+}
+
+Result Game::caseCommand(Connection* c, const std::string& rawVerb, const std::string& target)
+{
+    const std::string& id = c->entityId;
+    const auto* e = world_.entity(id);
+    if (!e || e->npc)
+        return {false, "Enter the world first.", {}};
+    world_.ensureTrailCasesSeeded();
+    const auto partyIds = partyMemberIds(id);
+    const std::string verb = lowerAscii(rawVerb);
+
+    if (verb == "list" || verb == "board")
+    {
+        const auto list = world_.openTrailCases();
+        if (list.empty())
+            return {true, "No open investigation leads or bounties are posted right now.", {}};
+        std::string out = "Open Investigation & Trail Cases (question victims/witnesses and hunt by scent):";
+        for (const auto& tc : list)
+        {
+            out += "\n  [" + tc.id + "] " + tc.title + " (" + tc.kind + ", " + std::to_string(tc.rewardPennies) +
+                   "p) · Start near " + tc.crimeCellName + " (" + tc.status + ")";
+        }
+        out += "\nApproach a victim resident to take a case from the prompt below your map, or right-click them -> Take investigation case.";
+        return {true, out, {}};
+    }
+    if (verb == "take" || verb == "accept" || verb == "claim")
+    {
+        auto r = world_.takeTrailCase(id, target, partyIds);
+        if (r.ok)
+            record(Character, id);
+        return r;
+    }
+    if (verb == "drop" || verb == "abandon")
+        return world_.abandonTrailCase(id, partyIds);
+    if (verb == "notes" || verb == "status" || verb == "clues" || verb == "dossier")
+    {
+        const auto* tc = world_.activeTrailCase(id, partyIds);
+        if (!tc)
+            return {true, "You have no active investigation case. Approach a victim resident or use /case list to view open leads.", {}};
+        std::string out = "Active Case [" + tc->id + "] — " + tc->title + " (" + tc->kind + ")\n" +
+                          "  Quarry: " + (tc->nameKnown ? tc->targetName : tc->targetAlias) +
+                          (tc->packSize > 1 ? " (pack of " + std::to_string(tc->packSize) + ")" : "") + "\n" +
+                          "  Scent signature: " + (tc->scentKnown ? tc->scentSignature : "Unknown — right-click a victim (Ask about case) or /smell near " + tc->crimeCellName) + "\n" +
+                          "  Starting lead: " + tc->victimName + " near " + tc->crimeCellName + "\n" +
+                          "  Hideout status: " + (tc->hideoutRevealed ? ("Located at " + tc->hideoutCellName + " — right-click the quarry to Confront or Parley") : "Still tracking via witnesses and /smell");
+        if (!tc->clues.empty())
+        {
+            out += "\n  Collected Leads (" + std::to_string(tc->clues.size()) + "):";
+            for (const auto& cl : tc->clues)
+                out += "\n   · [" + cl.kind + "] " + cl.summary;
+        }
+        return {true, out, tc->id};
+    }
+    if (verb == "ask" || verb == "question" || verb == "rumors")
+    {
+        std::string resolved = target;
+        if (!resolved.empty() && !world_.entity(resolved))
+        {
+            const std::string needle = lowerAscii(resolved);
+            for (const auto* o : world_.entitiesIn(e->cellId))
+                if (o && o->npc && !o->dead && !o->transient && lowerAscii(o->name).find(needle) != std::string::npos)
+                {
+                    resolved = o->id;
+                    break;
+                }
+        }
+        return world_.askNpcTrailRumor(id, resolved, partyIds);
+    }
+    if (verb == "sniff" || verb == "smell" || verb == "scent")
+    {
+        scentPulseUntil_[id] = world_.time() + 15.0;
+        auto r = world_.sniffTrailCase(id, true, partyIds);
+        if (r.ok)
+        {
+            record(Character, id);
+            return r;
+        }
+        return {true, "You drop your muzzle and sweep the wind, but no trace of your case's scent reaches you here. Follow witness directions or ask nearby locals.", {}};
+    }
+    if (verb == "confront" || verb == "parley" || verb == "rescue")
+    {
+        auto r = world_.confrontTrailQuarry(id, target, verb == "parley", partyIds);
+        if (r.ok)
+            record(Economy | Character, id);
+        return r;
+    }
+    return {false, "Case commands: /case list, /case take [id], /case notes, /case ask [npc], /case sniff (or /smell), /case confront, /case parley, /case drop.", {}};
+}
+
 } // namespace ratw::game

@@ -106,6 +106,15 @@ export function Explorer() {
                     })}
                     {interiors_ && openRoom && !links.length && <p className="tree-empty">No way in yet. Use Connect (D) to add a door to a street or another room.</p>}
                 </Group>}
+                {!interiors_ && <Group title="Landmarks & Scent POIs" count={(project.landmarks ?? []).length}
+                    action={<button className="icon" title="Place a landmark / scent POI (Q)" onClick={() => useTool('landmark')}>+</button>}>
+                    {(project.landmarks ?? []).map(lm => item(lm.id, selected('landmark', lm.id),
+                        () => { setState({selection: {kind: 'landmark', id: lm.id}}); focusPlace({cell: lm.cell, x: lm.x, y: lm.y}); },
+                        lm.glyph || '◈', lm.name,
+                        [lm.kind, lm.scentSummary ? 'scented' : '', lm.storyHint ? `★ ${lm.storyHint}` : ''].filter(Boolean).join(' · '),
+                        lm.storyHint ? '#d9b67b' : '#a8c2a6'))}
+                    {!(project.landmarks ?? []).length && <p className="tree-empty">Press Q and click the map to place a scented landmark or clue.</p>}
+                </Group>}
                 {!interiors_ && <Group title="Markers" count={2}>
                     {item('spawn', selected('spawn'), () => { setState({selection: {kind: 'spawn'}}); focusPlace(project.spawn); }, '★', 'Player spawn', project.spawn ? undefined : 'not set', '#e6c481')}
                     {item('herb', selected('herb'), () => { setState({selection: {kind: 'herb'}}); focusPlace(project.herbPatch); }, '❦', 'Herb patch', project.herbPatch ? 'resource' : 'none', '#8fb56f')}

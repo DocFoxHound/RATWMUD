@@ -197,6 +197,7 @@ export interface BattleView {
     placeRows: string[];
     wind: {dir: number; strength: number};  // Over the arena: heading (east 0, south π/2) and 0..1.
     haste: number;
+    rpPace: boolean;
     log: BattleLine[];
     // This wolf's own means: what is in its jaws, swords carried, a Gift and its mana; burning, gathering fire.
     mouth: string;
@@ -348,6 +349,7 @@ export function readBattle(snapshot: Json | null): BattleView | null {
         wind: {dir: num(obj(b, 'wind'), 'dir'), strength: num(obj(b, 'wind'), 'strength')},
         plan: readPlan(obj(you, 'plan')),
         haste: num(b, 'haste', 1),
+        rpPace: bool(b, 'rpPace'),
         log: objects(b, 'log').map(l => ({seq: num(l, 'seq'), kind: str(l, 'kind'), text: str(l, 'text'), actor: str(l, 'actor'),
             target: str(l, 'target'), tiles: tiles(arr(l, 'tiles'))})),
         mouth: str(you, 'mouth'),

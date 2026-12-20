@@ -1,0 +1,476 @@
+{
+  "about": "Opening tutorial questlines and starting spawn origins by Gift tier (Normal, Gifted, Quickened Warden, Quickened Maverick). Every wolf may edit their background freely anytime in their Profile description, and recurring players may pass on the opening tutorial questline.",
+  "origins": [
+    {
+      "id": "normal_street_thief",
+      "tier": "normal",
+      "warden": false,
+      "name": "Street Thief in Ridgemere",
+      "region": "Ridgemere \u2014 The Sump & Dockside",
+      "summary": "Start in Ridgemere's rain-slick lower alleys. Learn sneaking, scenting patrols and hidden stashes, and surviving by wit and nose.",
+      "background": "Grew up running Ridgemere's rain-slick alleys by sharp eyes, quiet paws, and a keen nose.",
+      "teaches": [
+        "Sneaking & posture",
+        "Scenting patrols & hidden caches (Smell)",
+        "Alley survival & social street-smarts"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_0_1",
+          "x": 118.0,
+          "y": 134.0,
+          "label": "Ridgemere Sump & Wharf Alleys"
+        }
+      ],
+      "welcome": "Rain drips from the iron awnings of Ridgemere's Sump. Smell the Iron Sump Drain right beside you to spot hidden dead-drops and Watch routes, then speak with Theodora Ropemarsh on the Wharf to begin your street-thief opening quest.",
+      "faction": "sump_syndicate",
+      "factionName": "The Sump Syndicate",
+      "startingStanding": 12,
+      "hq": "The Knucklebones (Ridgemere Sump)"
+    },
+    {
+      "id": "normal_noble",
+      "tier": "normal",
+      "warden": false,
+      "name": "Noble in Ridgemere",
+      "region": "Ridgemere \u2014 The Heights & Commons",
+      "summary": "Begin among Ridgemere's terraced stone houses. Learn introductions, vouching, Houses and Chapters, and city politics.",
+      "background": "Raised among Ridgemere's terraced stone houses, schooled in introductions, oaths, and House politics.",
+      "teaches": [
+        "Introductions & reputation",
+        "Vouching & social standing",
+        "Houses, Chapters & city intrigue"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_1_1",
+          "x": 116.0,
+          "y": 116.0,
+          "label": "Ridgemere Heights & Commons"
+        }
+      ],
+      "welcome": "Bell-chimes roll down from Ridgemere's Heights. Introduce yourself to residents around the Commons, speak with Orla Rainworth or Oda Marrowby, and learn how reputation and vouching open doors across the city.",
+      "faction": "council_of_houses",
+      "factionName": "The Ridgemere Administration",
+      "startingStanding": 12,
+      "hq": "City Office & Ridgemere Commons"
+    },
+    {
+      "id": "normal_farmer",
+      "tier": "normal",
+      "warden": false,
+      "name": "Farmer on a Distant Farm",
+      "region": "Sunfields \u2014 Distant Hillside Farmstead",
+      "summary": "Wake far south-east among golden slopes and orchards. Learn foraging, working the earth, scenting wildlife, and travelling the road to town.",
+      "background": "Worked a sun-warmed hillside farmstead far from Ridgemere's smoke before setting out down the country road.",
+      "teaches": [
+        "Foraging & country craft",
+        "Scenting soil, herbs & game",
+        "Overland travel & market trade"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_7_14",
+          "x": 124.0,
+          "y": 122.0,
+          "label": "Sunfields Hillside Farmstead"
+        }
+      ],
+      "welcome": "Warm wind sweeps across the distant Sunfields hillside. Forage the slope, smell the Abandoned Hillside Apiary, and bring your findings to Factor Maren Sunfield right down the lane before travelling north-west toward Ridgemere.",
+      "faction": "wharf_caravan_guild",
+      "factionName": "The Wharf & Caravan Guild",
+      "startingStanding": 12,
+      "hq": "Timberland Wharf Office (Ridgemere Wharf)"
+    },
+    {
+      "id": "normal_wagon_guard",
+      "tier": "normal",
+      "warden": false,
+      "name": "Wagon Escort Guard (Ambush Survivor)",
+      "region": "Inter-Town Trade Roads (1 of 3 Wreck Sites)",
+      "summary": "You were a hired security guard escorting a merchant wagon between towns when brigands slaughtered everyone else. Pull free of the wreckage (1 of 3 varied road sites), scent the killers' trail, salvage the waybill, and carry word back to Ridgemere.",
+      "background": "Hired as a security guard escorting merchant wagons between towns\u2014the sole survivor of a brutal brigand ambush that killed everyone else in the crew.",
+      "teaches": [
+        "Scenting killer tracks (Smell)",
+        "Examining wreck landmarks & foraging to survive",
+        "Hunting brigands & reporting to Ridgemere"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_3_2",
+          "x": 105.0,
+          "y": 141.0,
+          "label": "East Road Overturned Wagon (Greenholt Route)"
+        },
+        {
+          "cell": "w_ridgemere_11_9",
+          "x": 40.0,
+          "y": 107.0,
+          "label": "Ochre Canyon Caravan Wreck (Eastern Trade Route)"
+        },
+        {
+          "cell": "w_ridgemere_4_1",
+          "x": 58.0,
+          "y": 209.0,
+          "label": "Slate Tarn Torn Supply-Sled (Northern Mountain Route)"
+        }
+      ],
+      "welcome": "Splintered wagon timber and cold blood surround you\u2014everyone else in your escort crew is dead, and the brigands vanished with the cargo. Smell the wreck for their scent, examine it for the dead driver's waybill, forage rations for the road, and report to Orla Rainworth in Ridgemere or Caravan-Master Darek Ochre if you are out in the Ochre Pass.",
+      "faction": "wharf_caravan_guild",
+      "factionName": "The Wharf & Caravan Guild",
+      "startingStanding": 12,
+      "hq": "Timberland Wharf Office (Ridgemere Wharf)"
+    },
+    {
+      "id": "normal_fenshore_mariner",
+      "tier": "normal",
+      "warden": false,
+      "name": "Fenshore Boat-Hand",
+      "region": "Fenshore \u2014 Southern Coastal Marshes",
+      "summary": "Start along the lantern-lit southern fens and skiff landings. Learn coastal exploration, scenting drowned ruins, and hauling salvage north.",
+      "background": "Poled flat-bottom skiffs across Fenshore's foggy channels and learned every salt-scent along the coast.",
+      "teaches": [
+        "Coastal exploration & landmarks",
+        "Scenting hidden water-caches",
+        "Long-road travel & salvage trade"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_3_13",
+          "x": 50.0,
+          "y": 120.0,
+          "label": "Fenshore Skiff Landing"
+        }
+      ],
+      "welcome": "Marsh mist hangs low over the half-sunk lantern skiffs of Fenshore. Smell the skiff wreck for salvage scents, then report to Bailiff Korin Fen right by the landing before setting north for Ridgemere's Wharf.",
+      "faction": "wharf_caravan_guild",
+      "factionName": "The Wharf & Caravan Guild",
+      "startingStanding": 12,
+      "hq": "Timberland Wharf Office (Ridgemere Wharf)"
+    },
+    {
+      "id": "normal_highmere_trapper",
+      "tier": "normal",
+      "warden": false,
+      "name": "Northern Trapper of Highmere",
+      "region": "Highmere \u2014 Northern Foothills",
+      "summary": "Begin in the crisp northern hills beneath the Whitefangs. Learn solo and pack hunting, nose-tracking game, and wilderness survival.",
+      "background": "Ran northern snare-lines and tracked mountain deer beneath the Whitefang snowline before descending toward the shires.",
+      "teaches": [
+        "Solo & pack hunting (Hunt)",
+        "Tracking game scents (Track & Smell)",
+        "Wilderness stamina & rest"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_6_1",
+          "x": 136.0,
+          "y": 108.0,
+          "label": "Highmere Northern Foothills"
+        }
+      ],
+      "welcome": "Cold pine air rolls off the Highmere ridges. Click Smell and Track on the map to read fresh game trails, try a solo or pack Hunt, and explore the hermitage before heading down toward Ridgemere.",
+      "faction": "wildwood_trackers",
+      "factionName": "The Wildwood Trackers",
+      "startingStanding": 12,
+      "hq": "Wildwood Trackers' Lodge (Greenholt)"
+    },
+    {
+      "id": "gifted_platoon_soldier",
+      "tier": "gifted",
+      "warden": false,
+      "name": "Specialized Combat Soldier (Platoon vs. Brigands)",
+      "region": "Forward Patrol Camp \u2014 Hollow Watchtower",
+      "summary": "Deploy with a specialized Ridgemere platoon preparing to strike a brigand stronghold. Learn how your Gifted abilities turn the tide of battle.",
+      "background": "Trained as a Gifted specialist attached to a Ridgemere forward platoon tasked with breaking highway brigands.",
+      "teaches": [
+        "Using Gifted abilities in combat",
+        "Coordinated fighting & RP Pace (P)",
+        "Tracking brigand trails by rumor & scent"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_2_6",
+          "x": 44.0,
+          "y": 34.0,
+          "label": "Hollow Watchtower Forward Patrol"
+        }
+      ],
+      "welcome": "Sergeant Bramwell Ashpaw and your forward platoon are poised right beside you outside the Hollow Watchtower. Speak with Bramwell, test your Gifted ability, and smell the ruins to prepare your assault on the brigands.",
+      "faction": "ridgemere_watch",
+      "factionName": "The Ridgemere Watch",
+      "startingStanding": 12,
+      "hq": "The Watch House (Ridgemere)"
+    },
+    {
+      "id": "gifted_port_merchant",
+      "tier": "gifted",
+      "warden": false,
+      "name": "Traveling Merchant at Ridgemere's Port",
+      "region": "Ridgemere Harbour Wharf",
+      "summary": "Step off a coastal coaster onto Ridgemere's rain-washed Wharf. Learn harbour trade, social networking, and using your Gift subtly at work.",
+      "background": "Arrived at Ridgemere's Wharf aboard a coastal trader with a sharp eye for cargo and a quiet, practical Gift.",
+      "teaches": [
+        "Harbour trade & pricing",
+        "Work & everyday Gifted abilities",
+        "Social introductions & Wharf rumors"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_0_1",
+          "x": 126.0,
+          "y": 122.0,
+          "label": "Ridgemere Harbour Wharf"
+        }
+      ],
+      "welcome": "Salt spray and wet timber welcome you onto Ridgemere's Wharf after a long coastal voyage. Speak with Wharf merchants like Theodora Ropemarsh, test your Gift cleanly at work, and click Smell to catch harbour scents.",
+      "faction": "wharf_caravan_guild",
+      "factionName": "The Wharf & Caravan Guild",
+      "startingStanding": 12,
+      "hq": "Timberland Wharf Office (Ridgemere Wharf)"
+    },
+    {
+      "id": "gifted_stone_scholar",
+      "tier": "gifted",
+      "warden": false,
+      "name": "Scholar of the Seven Stones",
+      "region": "Upper Mere \u2014 Ring of Seven Stones",
+      "summary": "Begin at the ancient Ring of Seven Stones in the eastern wilds. Learn landmark exploration, deep scent reading, and disciplined Gift channeling.",
+      "background": "An itinerant scholar drawn to ancient Concord stones, studying how wolf Gifts echo across old landmarks.",
+      "teaches": [
+        "Scenting & examining ancient POIs",
+        "Disciplined Gift channeling",
+        "Overland expedition travel"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_10_7",
+          "x": 26.0,
+          "y": 26.0,
+          "label": "The Ring of Seven Stones"
+        }
+      ],
+      "welcome": "Ancient runes hum softly around the Ring of Seven Stones. Click Smell and right-click Examine on the stones, channel your Gift once in measured study, and carry your findings west toward Ridgemere.",
+      "faction": "old_stones_circle",
+      "factionName": "Keepers of the Old Stones",
+      "startingStanding": 12,
+      "hq": "The Records Office & Ring of Seven Stones"
+    },
+    {
+      "id": "gifted_wildwood_scout",
+      "tier": "gifted",
+      "warden": false,
+      "name": "Wildwood Scent-Scout",
+      "region": "Greenholt \u2014 Rainwood Canopy",
+      "summary": "Start deep beneath the moss-roofed hunter's blind of Greenholt. Pair your Gift with keen wolf senses to stalk game and uncover hidden caches.",
+      "background": "Scouted the Rainwood timberlines with a quiet nose and a Gift honed for forest trails and stalking.",
+      "teaches": [
+        "Combining Gifts with Smell & Track",
+        "Stealth & wilderness hunting",
+        "Finding concealed forest POIs"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_6_5",
+          "x": 168.0,
+          "y": 76.0,
+          "label": "Greenholt Hunter's Blind"
+        }
+      ],
+      "welcome": "Rain patters softly on the mossy eaves of Greenholt's hunter's blind. Click Smell to sweep the bracken, test your Gift under the canopy, and follow fresh game or hidden caches through the Rainwood.",
+      "faction": "wildwood_trackers",
+      "factionName": "The Wildwood Trackers",
+      "startingStanding": 12,
+      "hq": "Wildwood Trackers' Lodge (Greenholt)"
+    },
+    {
+      "id": "gifted_caravan_outrider",
+      "tier": "gifted",
+      "warden": false,
+      "name": "Red-Waste Caravan Outrider",
+      "region": "Ochre Canyons \u2014 Caravan Crossing",
+      "summary": "Begin on the sun-baked eastern caravan rim. Learn desert stamina management, scenting oasis trails, and protecting trade routes with your Gift.",
+      "background": "Rode point for salt-and-spice caravans skirting the Red Waste, using a sharp Gift to keep raiders at bay.",
+      "teaches": [
+        "Desert endurance & rest",
+        "Using Gifts to guard roads",
+        "Scent-reading canyon trails"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_11_9",
+          "x": 42.0,
+          "y": 108.0,
+          "label": "Ochre Caravan Crossing"
+        }
+      ],
+      "welcome": "Dry ochre dust blows across the bleached caravan ribs of the eastern pass. Click Smell to check the wind, test your Gift against the canyon stillness, and chart the trade road west toward Ridgemere.",
+      "faction": "wharf_caravan_guild",
+      "factionName": "The Wharf & Caravan Guild",
+      "startingStanding": 12,
+      "hq": "Timberland Wharf Office (Ridgemere Wharf)"
+    },
+    {
+      "id": "warden_whitefang_outpost",
+      "tier": "quickened",
+      "warden": true,
+      "name": "Whitefang Outpost Initiate",
+      "region": "Whitefang Warden Outpost (Snowy Mountains)",
+      "summary": "Begin inside the snowbound Whitefang Warden Outpost. Study the Black-Wax Dispatch Board with Marshal Aldric Frosthem and master Quickened composure.",
+      "background": "Sworn beneath the silver hem and posted to the snowbound Whitefang Warden Outpost far from Upper Accord.",
+      "teaches": [
+        "Warden Dispatch Board (claim dossiers from HUD)",
+        "Quickened discipline & composure",
+        "Broad Concord jurisdiction"
+      ],
+      "spawns": [
+        {
+          "cell": "warden_outpost_hall",
+          "x": 10.5,
+          "y": 11.5,
+          "label": "Whitefang Warden Outpost Hall"
+        }
+      ],
+      "welcome": "Snow sleets past the stone slits of the Whitefang Warden Outpost. Speak with Marshal Aldric Frosthem, examine the Black-Wax Dispatch Board, and claim your first Maverick dossier directly from the prompt below your map.",
+      "faction": "warden_order",
+      "factionName": "The Warden Order",
+      "startingStanding": 25,
+      "hq": "Whitefang Warden Outpost (Northern Peaks)"
+    },
+    {
+      "id": "warden_coastal_envoy",
+      "tier": "quickened",
+      "warden": true,
+      "name": "Coastal Eye's Field Envoy",
+      "region": "Ridgemere \u2014 Sump & Wharf",
+      "summary": "Arrive directly in Ridgemere's rainy lower quarters as an Order envoy. Learn urban rumor questioning (right-click residents) and measured Quickened authority.",
+      "background": "Dispatched from the mountain passes straight into Ridgemere's rainy alleys to assist the Order's coastal Eye.",
+      "teaches": [
+        "Questioning locals for Maverick rumors (right-click)",
+        "Urban Concord jurisdiction",
+        "Measured Quickened power control"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_0_1",
+          "x": 122.0,
+          "y": 130.0,
+          "label": "Ridgemere Sump & Wharf"
+        }
+      ],
+      "welcome": "Rain slicks the silver hem of your black cloak in Ridgemere's Sump. Practice controlled Quickened power, meet Gorm Plankgate at the Sump Infirmary, and right-click residents to question them for Maverick rumors whenever you hold a dossier.",
+      "faction": "warden_order",
+      "factionName": "The Warden Order",
+      "startingStanding": 25,
+      "hq": "Whitefang Warden Outpost & Sump Infirmary"
+    },
+    {
+      "id": "warden_border_sentinel",
+      "tier": "quickened",
+      "warden": true,
+      "name": "Northern Pass Border Sentinel",
+      "region": "Whitefangs \u2014 Frostwatch Signal Tower",
+      "summary": "Stand watch along the frozen eastern ridge near the Outpost. Learn mountain scent-tracking, offering Candidateship, and consensual custody via right-click.",
+      "background": "Walked the high snow-passes around Frostwatch Signal Tower, watching for unbound Quickened trails crossing the peaks.",
+      "teaches": [
+        "High-pass scent & trail tracking",
+        "Offering Candidateship (right-click Mavericks)",
+        "Consensual Outpost custody (right-click Mavericks)"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_8_0",
+          "x": 224.0,
+          "y": 110.0,
+          "label": "Frostwatch Signal Tower"
+        }
+      ],
+      "welcome": "Biting snow whips past the Frostwatch Signal Tower east of the Whitefang Outpost. Click Smell to sweep the pass, test your Quickened Gift cleanly, and report west to Marshal Aldric at the Outpost.",
+      "faction": "warden_order",
+      "factionName": "The Warden Order",
+      "startingStanding": 25,
+      "hq": "Whitefang Warden Outpost (Northern Peaks)"
+    },
+    {
+      "id": "maverick_alley_spark",
+      "tier": "quickened",
+      "warden": false,
+      "name": "Sump Back-Alley Spark (Maverick)",
+      "region": "South Ridgemere Coast \u2014 Sea-Cave Edge",
+      "summary": "Awaken your Quickening along the hidden coves outside Ridgemere. Learn to use Quickened abilities OUT OF SIGHT of NPCs so no rumors reach the Wardens!",
+      "background": "Awakened a fierce Quickening in Ridgemere's shadows and swore never to wear the Order's silver hem.",
+      "teaches": [
+        "Using Quickened abilities without NPC witnesses",
+        "Hiding trails (crouching & hoods)",
+        "Watching live Maverick Alert heat notices"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_0_7",
+          "x": 184.0,
+          "y": 22.0,
+          "label": "Smugglers' Sea-Cave Coast"
+        }
+      ],
+      "welcome": "Salt wind hides your scent by the Sea-Cave south of Ridgemere. Remember: NPCs who witness your Quickening report you to the Whitefang Warden Outpost! Test your power here out of sight, watch for Maverick Alerts under your map, and stay crouched or hooded near crowds.",
+      "faction": "sump_syndicate",
+      "factionName": "The Sump Syndicate",
+      "startingStanding": 12,
+      "hq": "The Knucklebones (Ridgemere Sump)"
+    },
+    {
+      "id": "maverick_hermit_awakening",
+      "tier": "quickened",
+      "warden": false,
+      "name": "Highmere Hermit's Awakening (Maverick)",
+      "region": "Highmere \u2014 Mountain Hermitage",
+      "summary": "Discover your Quickening in mountain solitude uncomfortably close to the Warden Outpost. Master scent early-warning (click Smell) and keeping your name unknown.",
+      "background": "Taught yourself to channel Quickened power in mountain solitude, listening to every shift of pine-scent on the wind.",
+      "teaches": [
+        "Practicing Quickening safely in solitude",
+        "Using Smell to spot Wardens early",
+        "Keeping your name off NPC rumor chains"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_6_1",
+          "x": 135.0,
+          "y": 108.0,
+          "label": "The Highmere Hermitage"
+        }
+      ],
+      "welcome": "The Whitefang Warden Outpost lies just one ridge north-east\u2014stay sharp! Practice your Quickened Gift here away from town witnesses, click Smell to read the mountain wind, and guard your real name from strangers.",
+      "faction": "wildwood_trackers",
+      "factionName": "The Wildwood Trackers",
+      "startingStanding": 12,
+      "hq": "Wildwood Trackers' Lodge (Greenholt)"
+    },
+    {
+      "id": "maverick_waste_exile",
+      "tier": "quickened",
+      "warden": false,
+      "name": "Red-Waste Fugitive (Maverick)",
+      "region": "Red Waste \u2014 Shaded Willow Oasis",
+      "summary": "Start far off the Order's grid at a hidden desert oasis. Learn to control Quickened power in the wilds, approach towns discreetly, and slip Warden traps.",
+      "background": "Fled beyond the canyon rims after your Quickening flared, carving out an unbound life far from Upper Accord.",
+      "teaches": [
+        "Off-grid Quickened mastery",
+        "Evading NPC sightings near settlements",
+        "Handling Warden encounters (voluntary custody or slipping free)"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_13_7",
+          "x": 122.0,
+          "y": 122.0,
+          "label": "The Shaded Willow Oasis"
+        }
+      ],
+      "welcome": "Quiet willow shade shelters you far out in the Red Waste\u2014no Warden eyes reach here yet. Hone your Quickened Gift freely in the wilds, watch for warning notices near settlements, and remember custody is always voluntary.",
+      "faction": "old_stones_circle",
+      "factionName": "Keepers of the Old Stones",
+      "startingStanding": 12,
+      "hq": "The Records Office & Ring of Seven Stones"
+    }
+  ]
+}

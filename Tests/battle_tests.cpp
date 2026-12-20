@@ -2561,6 +2561,51 @@ void afterReview()
         evening.tick(1);
     expect(!evening.storyFoe(late.camp) && !her->sceneDirected && her->activity != "standing against the wolves", "her time up, she is let go");
 }
+
+void hemlockUnwinnable()
+{
+    // Wildwood Trackers Act IV Path A: Hemlock is mechanically unwinnable — heals through every blow in dead silence,
+    // binds opponents in crimson blood threads, then withholds the killing blow, releases them uninjured, and vanishes.
+    auto w = greyfen();
+    w.takeEvents();
+    auto* sloe = w.entity("sloe");
+    sloe->leaderId = "test-frozen";
+    const auto cell = sloe->cellId;
+    const auto at = openNear(w, cell, sloe->position, 3);
+    auto& ada = w.addPlayer("ada", "Ada");
+    ada.cellId = cell;
+    ada.position = {at.x + 1.0, at.y};
+
+    auto s = spec(w, "hemlock_unwinnable", cell, at, "champion", 0);
+    s.name = "Hemlock, the Silent General";
+    expect(w.addStoryFoe(s).ok, "Hemlock enters the field");
+    const std::string leader = "road:" + s.camp + ":0";
+    expect(w.attack("ada", leader).ok, "Ada attacks Hemlock");
+    test::takeGround(w, "ada");
+    auto* b = const_cast<Battle*>(w.battleOf("ada"));
+    expect(b != nullptr, "Hemlock battle active");
+
+    // Striking Hemlock cannot wound him: crimson threads knit the blow shut immediately.
+    w.hurtFighter(*b, *b->fighter(leader), 85.0, battle::DownedBite, "ada", true);
+    expect(w.entity(leader)->hurt == 0.0 && b->fighter(leader)->status == "fighting",
+           "Hemlock heals silently through massive blows and cannot be defeated");
+
+    // Let Hemlock take his silent crimson-thread turns until Ada is immobilized at his paws.
+    for (int i = 0; i < 600 && w.inBattle("ada"); ++i)
+    {
+        if (const auto* cur = w.battleOf("ada"); cur && test::acting(cur, "ada"))
+            w.battleAct("ada", "wait");
+        w.tick(.1);
+    }
+    expect(!w.inBattle("ada"), "Hemlock encounter ends cleanly once Ada is immobilized");
+    expect(ada.downedLeft <= 0 && ada.injuries.empty(), "Hemlock withholds the killing blow and releases Ada without lasting injury");
+    expect(w.entity(leader) == nullptr, "Hemlock vanishes silently into the mountain fog");
+    const auto evs = w.takeEvents();
+    const bool fled = std::any_of(evs.begin(), evs.end(), [](const WorldEvent& e) {
+        return e.kind == "foe fled" && e.actor == "ada" && e.target == "hemlock_unwinnable";
+    });
+    expect(fled, "Hemlock's silent mercy emits foe fled (hemlock_unwinnable) for Path A completion");
+}
 } // namespace foefights
 
 int main()
@@ -2607,6 +2652,7 @@ int main()
         devConsoleTeamFight();
         foefights::storyFoes();
         foefights::afterReview();
+        foefights::hemlockUnwinnable();
     }
     catch (const std::exception& e)
     {

@@ -1,0 +1,218 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-sunfields-apiary",
+  "title": "The Beekeeper's Sundial",
+  "prefix": "sa",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf read the engraved bronze sundial at the Abandoned Hillside Apiary."
+    }
+  ],
+  "quests": [
+    {
+      "id": "sunfields_apiary",
+      "title": "The Beekeeper's Sundial",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "An old Sunfields beekeeper engraved a quiet treasure trail on a bronze garden sundial\u2014leading from the wildflower hives to a hidden well-niche and an old windmill ring.",
+      "objectives": [
+        {
+          "id": "search_well_niche",
+          "label": "Travel northeast to the plum-orchard well, click Smell or sit still to pinpoint the loose wax-sealed brick, and search the Beekeeper's Hidden Well-Niche.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sunfields_orchard_well"
+          }
+        },
+        {
+          "id": "visit_windmill",
+          "label": "Carry the beekeeper's song south to the Burnt Windmill Ring and search beneath the cracked millstone.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sunfields_mill_ruin"
+          },
+          "after": [
+            "search_well_niche"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Followed the Sunfields beekeeper's sundial trail from the hillside hives to the orchard well and the Burnt Windmill Ring."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Clover Keeper",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "scent_locket",
+          "quantity": 1,
+          "tag": "clover_locket",
+          "name": "Beekeeper Beeswax Locket",
+          "keep": true
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "exp_clover_locket",
+          "value": "found",
+          "days": 90,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_apiary_search",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_sunfields_apiary"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "sunfields_apiary",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_9_12",
+            "x": 45,
+            "y": 84,
+            "player": "$actor",
+            "label": "Beekeeper's Orchard Well",
+            "minutes": 150
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The bronze sundial points northeast to a loose beeswaxed brick inside an overgrown plum-orchard well."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_well_search",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_sunfields_orchard_well"
+      },
+      "actions": [
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_8_14",
+            "x": 120,
+            "y": 120,
+            "player": "$actor",
+            "label": "Burnt Windmill Ring",
+            "minutes": 150
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The beekeeper's honey-mead recipe is addressed to whoever still visits the Burnt Windmill Ring to the south."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Golden clover honey and wildflower hives hum quietly on the western slopes of the Sunfields.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Searching sundial, orchard well niche, and Burnt Windmill Ring completes quest",
+      "cohort": [
+        "player-birch"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_sunfields_apiary",
+          "cell": "w_ridgemere_7_14"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_sunfields_orchard_well",
+          "cell": "w_ridgemere_9_12"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_sunfields_mill_ruin",
+          "cell": "w_ridgemere_8_14"
+        }
+      ],
+      "expectTriggers": [
+        "t_apiary_search",
+        "t_well_search"
+      ],
+      "expectQuests": {
+        "sunfields_apiary": {
+          "player-birch": "done"
+        }
+      }
+    }
+  ]
+}

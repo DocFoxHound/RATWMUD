@@ -1,0 +1,279 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-red-waste-caravan",
+  "title": "The Saltwell Ledger",
+  "prefix": "sl",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf found the copper seal-ring in the Ochre Hills caravan wreck."
+    },
+    {
+      "id": "vault_open",
+      "type": "switch",
+      "scope": "story",
+      "note": "Saltwell Cistern Vault door has been unsealed."
+    }
+  ],
+  "quests": [
+    {
+      "id": "saltwell_ledger",
+      "title": "The Saltwell Ledger",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A copper seal-ring and the scent of myrrh-resin link a wrecked Ochre Hills caravan to a sealed cistern at Saltwell and a buried chest on the Saltpan.",
+      "objectives": [
+        {
+          "id": "unseal_cistern",
+          "label": "Bring the copper seal-ring to the Half-Buried Cistern at Saltwell and search the bronze doorway.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_saltwell_cistern"
+          }
+        },
+        {
+          "id": "smell_frieze",
+          "label": "Enter the Saltwell Cistern Vault and click Smell or sit still to read the concealed Sandstone Frieze.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_salt_vault_frieze"
+          },
+          "after": [
+            "unseal_cistern"
+          ]
+        },
+        {
+          "id": "dig_strongbox",
+          "label": "Follow the myrrh-resin scent across the middle Saltpan flats and dig up the concealed Salt-Crusted Strongbox.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_saltpan_strongbox"
+          },
+          "after": [
+            "smell_frieze"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Unsealed the Saltwell Cistern Vault and unearthed the lost spice caravan's strongbox on the Saltpan."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Dune Tracker",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "brass_tail_ring",
+          "quantity": 1,
+          "tag": "saltwell_ring",
+          "name": "Copper Saltwell Cistern Seal-Ring",
+          "keep": true
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "exp_saltwell_vault",
+          "value": "opened",
+          "days": 90,
+          "keep": true,
+          "ifRefused": "skip"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_ribs_search",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_ochre_caravan_ribs"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "saltwell_ledger",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_12_11",
+            "x": 233,
+            "y": 154,
+            "player": "$actor",
+            "label": "Half-Buried Cistern",
+            "minutes": 150
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The copper seal-ring fits a cistern doorway at Saltwell to the southeast\u2014follow the lingering scent of myrrh-resin."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_cistern_unlock",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_saltwell_cistern"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "vault_open"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "door.unlock",
+            "door": "link_exp_door_salt_vault_a"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The bronze bolts grind back in the sandstone\u2014the Saltwell Cistern Vault stands open."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_frieze_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_salt_vault_frieze"
+      },
+      "actions": [
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_13_13",
+            "x": 71,
+            "y": 16,
+            "player": "$actor",
+            "label": "Salt-Crusted Strongbox",
+            "minutes": 150
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The waxed sandstone frieze points southeast into the middle Saltpan flats, where the caravan's strongbox lies beneath the crust."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Sun-bleached wagon ribs in the Ochre Hills point toward an ancient cistern at Saltwell.",
+      "effects": [
+        {
+          "kind": "door.lock",
+          "door": "link_exp_door_salt_vault_a"
+        }
+      ],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Finding seal-ring, unlocking Saltwell vault, reading frieze, and digging Saltpan box finishes quest",
+      "cohort": [
+        "player-elm"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_ochre_caravan_ribs",
+          "cell": "w_ridgemere_11_9"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_saltwell_cistern",
+          "cell": "w_ridgemere_12_11"
+        },
+        {
+          "id": "e3",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_salt_vault_frieze",
+          "cell": "exp_int_salt_vault"
+        },
+        {
+          "id": "e4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_saltpan_strongbox",
+          "cell": "w_ridgemere_13_13"
+        }
+      ],
+      "expectTriggers": [
+        "t_ribs_search",
+        "t_cistern_unlock",
+        "t_frieze_smell"
+      ],
+      "expectQuests": {
+        "saltwell_ledger": {
+          "player-elm": "done"
+        }
+      }
+    }
+  ]
+}

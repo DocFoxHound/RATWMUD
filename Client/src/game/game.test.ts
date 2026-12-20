@@ -246,6 +246,26 @@ test('scent: anonymous compass hints, merged and bounded; wind wording; developm
     assert.equal(scentLabel(s.scentCues), 'SCENT · no unseen scent detected');
 });
 
+test('unified scent-interest points: sneaking wolves and scent-only landmarks share ~◈ reveal and wheel', () => {
+    const {state: s} = testGame();
+    s.applySnapshot({
+        cell: {id: 'corridor', outdoors: true},
+        self: {id: 'self', name: 'Rowan', x: 10, y: 10, scentPulse: 14.5},
+        landmarks: [
+            {id: 'poi_hidden', name: 'Buried Cache', kind: 'clue', x: 14, y: 10, glyph: '◈', discovered: false, concealed: true, scentOnly: true, scentSummary: 'oiled iron', hasScent: true, hasLook: true, hasSearch: true},
+        ],
+        scentInterest: [
+            {id: 'scent_w_1', kind: 'wolf', x: 4, y: 10, strength: 2, windborne: true},
+        ],
+    });
+    assert.equal(s.landmarks.length, 1);
+    assert.equal(s.landmarks[0].scentOnly, true);
+    assert.equal(s.scentInterest.length, 1);
+    assert.equal(s.scentInterest[0].kind, 'wolf');
+    s.receiveEvent({type: 'discovery', id: 'poi_hidden', name: 'Buried Cache', kind: 'clue', glyph: '◈', scentSummary: 'oiled iron'});
+    assert.equal(s.discoveryBanner?.name, 'Buried Cache');
+});
+
 test('pace and known travel', () => {
     assert.deepEqual([0, 1, 2, 5, 6, 8, 9, 10].map(paceLabel), ['WALK', 'TROT', 'TROT', 'TROT', 'RUN', 'RUN', 'SPRINT', 'SPRINT']);
     const {state: s, commands, composer, painter} = testGame();

@@ -1,0 +1,304 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-whitefangs-bear",
+  "title": "The Ghost Bear of High Pass",
+  "prefix": "wb",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [
+    {
+      "id": "high_pass_boneyard",
+      "cell": "w_ridgemere_13_0",
+      "x1": 75,
+      "y1": 75,
+      "x2": 165,
+      "y2": 165
+    }
+  ],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf caught the Ghost Bear's heavy musk at the Avalanche Mail-Sled."
+    },
+    {
+      "id": "staged",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf staged the Ghost Bear hunt at the High-Pass Mammoth Ribs."
+    }
+  ],
+  "quests": [
+    {
+      "id": "whitefangs_bear",
+      "title": "The Ghost Bear of High Pass",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "A colossal silver-furred mountain bear tore open a northern mail-sled and left a thick scent trail east along the Whitefangs summit ridge.",
+      "objectives": [
+        {
+          "id": "check_crevasse",
+          "label": "Follow the bear musk east across the snowfields to the Frost-Crevasse Opening and smell the ice mouth.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_ice_crevasse"
+          }
+        },
+        {
+          "id": "track_boneyard",
+          "label": "Trace the bear's tracks east to the High-Pass Mammoth Ribs and smell the fresh claw-marks.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_frozen_boneyard"
+          },
+          "after": [
+            "check_crevasse"
+          ]
+        },
+        {
+          "id": "hunt_bear",
+          "label": "Hunt the great pale bear prowling the High-Pass Mammoth Ribs.",
+          "on": "hunted",
+          "match": {
+            "target": "bear"
+          },
+          "where": {
+            "cells": [
+              "w_ridgemere_13_0"
+            ]
+          },
+          "after": [
+            "track_boneyard"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Tracked the Ghost Bear across the high Whitefangs snowfields and brought it down among the Mammoth Ribs."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "High-Pass Hunter",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "fang_charm",
+          "quantity": 1,
+          "tag": "ghost_bear_claw",
+          "name": "Silver-Tipped Ghost Bear Charm",
+          "keep": true
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "exp_ghost_bear",
+          "value": "hunted",
+          "days": 90,
+          "keep": true,
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_rosamund_tarridge",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Couriers from the northern ridge say the Ghost Bear no longer haunts High Pass\u2014every drover in the inn owes you a toast."
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_sled_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_nw_avalanche_sled"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "whitefangs_bear",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_10_0",
+            "x": 120,
+            "y": 120,
+            "player": "$actor",
+            "label": "Frost-Crevasse Opening",
+            "minutes": 180
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Thick silver-bear musk drifts east along the high Whitefangs ridge toward the Frost-Crevasse Ice Cave."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_crevasse_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_ice_crevasse"
+      },
+      "actions": [
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_13_0",
+            "x": 120,
+            "y": 120,
+            "player": "$actor",
+            "label": "High-Pass Mammoth Ribs",
+            "minutes": 180
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The Frost-Crevasse holds both an ancient frozen altar inside and massive bear tracks continuing east to the High-Pass Mammoth Ribs."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_boneyard_stage",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_frozen_boneyard"
+      },
+      "if": {
+        "test": "switch",
+        "var": "staged",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "staged"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "hunt.stage",
+            "region": "high_pass_boneyard",
+            "species": "bear",
+            "count": 1,
+            "minutes": 90
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Rank bear-musk hangs hot between the giant ribs\u2014the Ghost Bear is right here on the high pass. Begin a hunt!"
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "A colossal pale bear is raiding mountain couriers across the northern Whitefangs.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Tracking from Avalanche Sled to Frost-Crevasse to Mammoth Ribs and hunting bear finishes quest",
+      "cohort": [
+        "player-birch"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_nw_avalanche_sled",
+          "cell": "w_ridgemere_5_0"
+        },
+        {
+          "id": "e2",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_ice_crevasse",
+          "cell": "w_ridgemere_10_0"
+        },
+        {
+          "id": "e3",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_frozen_boneyard",
+          "cell": "w_ridgemere_13_0"
+        },
+        {
+          "id": "e4",
+          "kind": "hunted",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "bear",
+          "cell": "w_ridgemere_13_0"
+        }
+      ],
+      "expectTriggers": [
+        "t_sled_smell",
+        "t_crevasse_smell",
+        "t_boneyard_stage"
+      ],
+      "expectQuests": {
+        "whitefangs_bear": {
+          "player-birch": "done"
+        }
+      }
+    }
+  ]
+}

@@ -400,6 +400,20 @@ export class MapRenderer {
             c.fillText(words.length > 46 ? words.slice(0, 45) + '…' : words, box.x + 4, box.y + box.h - 4);
             this.sceneMarks.push({x, y, text: words});
         }
+        // Discovered world landmarks: permanent gold diamond pins on the minimap & World Map.
+        for (const pin of s.discoveredLandmarks) {
+            const x = toX(pin.wx), y = toY(pin.wy);
+            if (x < box.x + 2 || x > box.x + box.w - 2 || y < box.y + 2 || y > box.y + box.h - 2) continue;
+            c.fillStyle = 'rgba(217,182,123,0.92)';
+            c.beginPath();
+            c.moveTo(x, y - 4);
+            c.lineTo(x + 3.5, y);
+            c.lineTo(x, y + 4);
+            c.lineTo(x - 3.5, y);
+            c.closePath();
+            c.fill();
+            this.sceneMarks.push({x, y, text: `${pin.glyph} ${pin.name} (${pin.kind})`});
+        }
         // Howls heard (doc 51, Phase 6), for their minute: a faint arrow at the map's edge, the way the sound came.
         if (s.howlMarks)
             for (const [, h] of s.howls) {

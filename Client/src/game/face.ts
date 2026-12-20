@@ -13,6 +13,7 @@
 // The moods are the server's closed list (Core: talk::Library::faceMoods): a node's `mood` tag, the resident's state
 // (asleep, grieving, hurt, worn out), the NPC Mind's emotion, or how they feel about the wolf. '' is the face at rest.
 import type {Dialogue, DialogueUi} from './dialogue.ts';
+import {moodToExpression, type ExpressionId} from './expressions.ts';
 
 export const FaceMoods = ['calm', 'warm', 'pleased', 'keen', 'formal', 'stern', 'wary', 'cross', 'sad', 'worried', 'tired',
     'sleepy', 'hurt'] as const;
@@ -78,8 +79,12 @@ export function facePose(state: FaceState, now: number, reduced = false): FacePo
     return {lift: .7 * energy * (breath + 1) / 2, tilt: 0, scale: 1 + .004 * (breath + 1) / 2};
 }
 
-/** The painting for a moment. Only 'face' exists (doc 81): a painted set would answer 'face.talk.N' while talking,
- *  'face.blink' now and then, and 'face.mood.<mood>' at rest, falling back to 'face' for any it lacks (`has`). */
+/** Map a FaceState to its painted expression id (default 'normal'). */
+export function faceExpression(state: FaceState): ExpressionId {
+    return moodToExpression(state.mood);
+}
+
+/** The painting for a moment: returns 'face.mood.<mood>' when the expression set exists, else 'face'. */
 export function faceFrame(state: FaceState, now: number, has: (view: string) => boolean = v => v === 'face'): string {
     const t = Math.max(0, now - state.since);
     const wanted: string[] = [];

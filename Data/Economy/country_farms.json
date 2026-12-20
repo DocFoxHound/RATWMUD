@@ -10,7 +10,7 @@
   {
    "id": "grain",
    "name": "grain and flour",
-   "house": "the Crown",
+   "house": "Grayrock",
    "goods": ["flour", "oats", "wheat", "straw", "hemp", "flax"],
    "farms": [
     {
@@ -92,7 +92,7 @@
   {
    "id": "fruit",
    "name": "orchards and vines",
-   "house": "Fell",
+   "house": "Grayrock",
    "goods": ["apples", "berries", "cider", "apple_brandy", "dried_apples", "fruit_preserves", "grapes", "wine", "brandy", "aqua_vitae"],
    "farms": [
     {
@@ -780,7 +780,7 @@
   {
    "id": "fish",
    "name": "fish and shellfish",
-   "house": "Grayrock",
+   "house": "Timberland",
    "goods": ["fish", "shellfish", "herbs", "wormwood", "willow_bark", "thyme", "garlic", "comfrey"],
    "farms": [
     {
@@ -1001,7 +1001,7 @@
   {
    "id": "honey",
    "name": "honey",
-   "house": "Fell",
+   "house": "Grayrock",
    "goods": ["honey", "beeswax"],
    "farms": [
     {
@@ -1345,13 +1345,13 @@
    "id": "iron",
    "name": "iron and charcoal",
    "works": true,
-   "house": "Timberland",
+   "house": "Fell",
    "goods": ["iron_ore", "iron_bar", "copper_ore", "tin_ore"],
    "farms": [
     {
      "id": "mine_frost_iron",
      "kind": "iron mine",
-     "region": "the Frosthollow iron mine (mine_frost_iron): the high valley's ore, House Timberland's, its crew from Frosthollow; its ore smelted in the city's Timberland Ironworks and foundry",
+     "region": "the Frosthollow iron mine (mine_frost_iron): the high valley's ore, House Fell's, its crew from Frosthollow; its ore smelted in the city's Fell Ironworks and foundry",
      "distance": "far (9 cells or more)",
      "crew": {
       "keepers": 1,

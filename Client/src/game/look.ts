@@ -44,6 +44,33 @@ export function lookAt(s: GameState, point: [number, number]): Look | null {
             return {key: `door:${str(door, 'id')}`, what: name, why: `${bool(door, 'open') ? 'Open' : 'Closed'} · click for what you can do`};
         }
     }
+    for (const lm of s.landmarks) {
+        const d = Math.hypot(ox + lm.x * tile - point[0], oy + lm.y * tile - point[1]);
+        if (d < 16) {
+            if (lm.scentOnly && !lm.discovered) {
+                return {
+                    key: `landmark:${lm.id}`,
+                    what: '~◈ Scent interest point',
+                    why: [lm.scentSummary ? `on the air: ${lm.scentSummary}` : 'something lingers here', 'move closer and Smell to investigate'].filter(Boolean).join(' · '),
+                };
+            }
+            return {
+                key: `landmark:${lm.id}`,
+                what: `${lm.glyph} ${lm.name}`,
+                why: [upperFirst(lm.kind), lm.scentSummary ? `scent: ${lm.scentSummary}` : '', 'click to Smell or Examine'].filter(Boolean).join(' · '),
+            };
+        }
+    }
+    for (const pt of s.scentInterest) {
+        const d = Math.hypot(ox + pt.x * tile - point[0], oy + pt.y * tile - point[1]);
+        if (d < 18) {
+            return {
+                key: `scent:${pt.id}`,
+                what: '~◈ Scent interest point',
+                why: `unseen wolf scent roughly here${pt.windborne ? ' (carried on the wind)' : ''} · move closer or /smell`,
+            };
+        }
+    }
     const resource = s.visibleResource();
     if (resource && Math.hypot(ox + num(resource, 'x') * tile - point[0], oy + num(resource, 'y') * tile - point[1]) < 15) {
         const left = Math.trunc(num(resource, 'remaining'));

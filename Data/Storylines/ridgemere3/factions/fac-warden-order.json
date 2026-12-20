@@ -1,0 +1,696 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "fac-warden-order",
+  "title": "The Silver Hem and the Concord Mandate",
+  "prefix": "fwo",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "dismissed",
+      "type": "switch",
+      "scope": "player",
+      "note": "An unquickened wolf was turned away by the Order's Eye."
+    },
+    {
+      "id": "assessed",
+      "type": "switch",
+      "scope": "player",
+      "note": "Quickened wolf was recognized by Gorm Plankgate, Eye of the Warden Order."
+    },
+    {
+      "id": "ruling_made",
+      "type": "switch",
+      "scope": "player",
+      "note": "Candidate exercised the Order's broad jurisdiction on their field case."
+    },
+    {
+      "id": "inducted",
+      "type": "switch",
+      "scope": "player",
+      "note": "Quickened wolf completed assessment and was named a Warden Candidate."
+    }
+  ],
+  "quests": [
+    {
+      "id": "warden_initiation",
+      "title": "The Silver Hem and the Concord Mandate",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Older than the Concord itself, the secretive Warden Order admits only Quickened wolves to uphold order and justice across the Hegemony—granting broad jurisdiction to those who prove composure, discipline, and decisive judgment.",
+      "objectives": [
+        {
+          "id": "read_concord_docket",
+          "label": "Enter the Royal Records Office in Ridgemere and speak with Soren Kelpcot to review the Concord Census and red-ribboned scroll docket.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_soren_kelpcot"
+          }
+        },
+        {
+          "id": "investigate_coastal_anomaly",
+          "label": "Investigate the unlogged resonance beneath the North Headland Sea-Grotto and search the concealed First Howl Stone.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_headland_grotto_stone"
+          },
+          "after": [
+            "read_concord_docket"
+          ]
+        },
+        {
+          "id": "prove_quickened_discipline",
+          "label": "Manifest your Quickened Gift in the field—proving you command your Tell, Limit, and Cost without losing composure.",
+          "on": "gift used",
+          "after": [
+            "investigate_coastal_anomaly"
+          ]
+        },
+        {
+          "id": "exercise_jurisdiction",
+          "label": "Exercise broad jurisdiction on the coastal case: bind Accord restraint at Seven Stones Hearth, or act unilaterally at the Smugglers' Sea-Cave or Dune Outpost.",
+          "on": "poi searched",
+          "match": {
+            "target": {
+              "in": [
+                "poi_sea_cave_cove",
+                "poi_red_raider_outpost",
+                "poi_seven_stones_hearth"
+              ]
+            }
+          },
+          "after": [
+            "prove_quickened_discipline"
+          ]
+        },
+        {
+          "id": "receive_black_cloak",
+          "label": "Return to Gorm Plankgate at the Sump Infirmary to seal your black-wax dossier for Upper Accord and claim your Warden Candidate's cloak.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_gorm_plankgate"
+          },
+          "after": [
+            "exercise_jurisdiction"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 10,
+          "reason": "Completed Concord field assessment as a Warden Candidate.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "warden_cloak",
+          "quantity": 1,
+          "tag": "candidate_cloak",
+          "name": "Black Cloak with Silver Hemming",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Answered the Concord's assessment as a Quickened wolf, exercised broad jurisdiction in the field, and earned the black cloak with silver hemming of a Warden Candidate."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Warden Candidate",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "pair",
+          "npc": "rm_gorm_plankgate",
+          "player": "$actor",
+          "key": "warden_candidate",
+          "value": "sworn",
+          "days": 365,
+          "keep": true,
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_gorm_plankgate",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "The Eye inclines his head precisely—never speaking the Bright One's name. 'Upper Accord holds your dossier, Candidate. Wear the silver hem cleanly; the Order watches how you wield your jurisdiction.'"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_eye_dismiss_unquickened",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_gorm_plankgate"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "dismissed",
+            "is": false
+          },
+          {
+            "test": "any",
+            "conditions": [
+              {
+                "test": "wolf has",
+                "what": "tier",
+                "value": "normal"
+              },
+              {
+                "test": "wolf has",
+                "what": "tier",
+                "value": "gifted"
+              }
+            ]
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "dismissed"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Gorm Plankgate measures you with cold, detached eyes before turning back to his bandages. 'This infirmary tends ordinary wounds. The black cloak and silver hem are solely for the Quickened—the Warden Order has no business with the unsworn.'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_eye_accept_quickened",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_gorm_plankgate"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "assessed",
+            "is": false
+          },
+          {
+            "test": "wolf has",
+            "what": "tier",
+            "value": "quickened"
+          },
+          {
+            "test": "carries",
+            "who": "$actor",
+            "op": "<",
+            "value": 1,
+            "item": "warden_cloak"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "assessed"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "warden_initiation",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Gorm stills the instant he senses your Quickening. 'A maverick Quickened cannot walk unchecked—society is a danger to our kind, and we to it. The Order upholds Concord justice with broad jurisdiction, and speaks only through its Eye. Begin at the Royal Records Office with Soren Kelpcot.'"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Ridgemere's Eye has opened your Concord assessment for candidacy in the Warden Order."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_records_docket",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_soren_kelpcot"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "assessed",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "ruling_made",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_0_0",
+            "x": 156,
+            "y": 146,
+            "player": "$actor",
+            "label": "North Headland Sea-Grotto (Concord Case)",
+            "minutes": 240
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Beneath the Royal and Clerical banner, Soren quietly slides across a red-ribboned Concord census docket: unlogged coastal activity beneath the North Headland Sea-Grotto."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_ruling_protocol",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_seven_stones_hearth"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "assessed",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "ruling_made",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "ruling_made"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "town",
+            "town": "ridgemere",
+            "key": "warden_case_method",
+            "value": "ritual_restraint",
+            "days": 120,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "You close the docket quietly through ancient Accord precedent—order upheld without burning down a single roof. Return to Gorm Plankgate at the Sump Infirmary."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_ruling_direct",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": {
+          "in": [
+            "poi_sea_cave_cove",
+            "poi_red_raider_outpost"
+          ]
+        }
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "assessed",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "ruling_made",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "ruling_made"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "talk.remember",
+            "scope": "town",
+            "town": "ridgemere",
+            "key": "warden_case_method",
+            "value": "direct_judgment",
+            "days": 120,
+            "keep": true,
+            "ifRefused": "skip"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "You settle the case directly under Concord jurisdiction—asking no city Watch's leave and leaving no loose ends. Return to Gorm Plankgate at the Sump Infirmary."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_inducted_candidate",
+      "audience": "participant",
+      "on": "conversation",
+      "match": {
+        "target": "rm_gorm_plankgate"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "ruling_made",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "inducted",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "inducted"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Gorm drapes a long black cloak with silver hemming across your shoulders and seals his letter to Upper Accord in black wax. 'You are named Warden Candidate. The Order gives safety, purpose, and authority—see that you keep its discipline.'"
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "At the Sump Infirmary, Gorm Plankgate watches Ridgemere as the Warden Order's Eye—seeking only the rarest Quickened wolves worthy of the black cloak and silver hem.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Normal and Gifted wolves are dismissed by Gorm Plankgate and cannot become Warden Candidates",
+      "cohort": [
+        "player-norm",
+        "player-gift"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-norm",
+          "target": "rm_gorm_plankgate",
+          "cell": "rm_the_sump_infirmary",
+          "facts": {
+            "wolves": {
+              "player-norm": {
+                "gift": {
+                  "tier": "normal",
+                  "family": ""
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-gift",
+          "target": "rm_gorm_plankgate",
+          "cell": "rm_the_sump_infirmary",
+          "facts": {
+            "wolves": {
+              "player-gift": {
+                "gift": {
+                  "tier": "gifted",
+                  "family": "seer"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expectTriggers": [
+        "t_eye_dismiss_unquickened",
+        "t_eye_dismiss_unquickened"
+      ],
+      "expectQuests": {
+        "warden_initiation": {
+          "player-norm": "none",
+          "player-gift": "none"
+        }
+      },
+      "expectVariables": {
+        "player": {
+          "player-norm": {
+            "dismissed": true
+          },
+          "player-gift": {
+            "dismissed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "Quickened wolf closing case by Accord restraint earns Black Cloak and Warden Candidate title",
+      "cohort": [
+        "player-quick"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-quick",
+          "target": "rm_gorm_plankgate",
+          "cell": "rm_the_sump_infirmary",
+          "facts": {
+            "wolves": {
+              "player-quick": {
+                "gift": {
+                  "tier": "quickened",
+                  "family": "fire"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-quick",
+          "target": "rm_soren_kelpcot",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-quick",
+          "target": "poi_headland_grotto_stone",
+          "cell": "exp_int_sea_grotto"
+        },
+        {
+          "id": "e4",
+          "kind": "gift used",
+          "day": 1,
+          "actor": "player-quick",
+          "target": "flamethrower",
+          "cell": "w_ridgemere_0_0"
+        },
+        {
+          "id": "e5",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-quick",
+          "target": "poi_seven_stones_hearth",
+          "cell": "w_ridgemere_10_7"
+        },
+        {
+          "id": "e6",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-quick",
+          "target": "rm_gorm_plankgate",
+          "cell": "rm_the_sump_infirmary"
+        }
+      ],
+      "expectTriggers": [
+        "t_eye_accept_quickened",
+        "t_records_docket",
+        "t_ruling_protocol",
+        "t_inducted_candidate"
+      ],
+      "expectQuests": {
+        "warden_initiation": {
+          "player-quick": "done"
+        }
+      }
+    },
+    {
+      "name": "Quickened wolf closing case by direct judgment at Sea-Cave also earns Warden Candidate",
+      "cohort": [
+        "player-blinker"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-blinker",
+          "target": "rm_gorm_plankgate",
+          "cell": "rm_the_sump_infirmary",
+          "facts": {
+            "wolves": {
+              "player-blinker": {
+                "gift": {
+                  "tier": "quickened",
+                  "family": "blinker"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "e2",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-blinker",
+          "target": "rm_soren_kelpcot",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-blinker",
+          "target": "poi_headland_grotto_stone",
+          "cell": "exp_int_sea_grotto"
+        },
+        {
+          "id": "e4",
+          "kind": "gift used",
+          "day": 1,
+          "actor": "player-blinker",
+          "target": "blink",
+          "cell": "w_ridgemere_0_0"
+        },
+        {
+          "id": "e5",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-blinker",
+          "target": "poi_sea_cave_cove",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "e6",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "player-blinker",
+          "target": "rm_gorm_plankgate",
+          "cell": "rm_the_sump_infirmary"
+        }
+      ],
+      "expectTriggers": [
+        "t_eye_accept_quickened",
+        "t_records_docket",
+        "t_ruling_direct",
+        "t_inducted_candidate"
+      ],
+      "expectQuests": {
+        "warden_initiation": {
+          "player-blinker": "done"
+        }
+      }
+    }
+  ]
+}

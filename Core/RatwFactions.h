@@ -57,12 +57,17 @@ struct Expulsion                                 // Sent from a Chapter; the fac
 
 struct Mission
 {
-    std::string id, faction, kind;               // kind: "deliver", "message", "guard".
-    int tier = 1;
+    std::string id, faction, kind;               // kind: deliver, message, guard, patrol, survey, scent_sweep, inquire, hunt, cache_drop.
+    std::string templateId, category, title, briefing, objective;
+    int tier = 1;                                // 1 = Known (+10), 2 = Trusted (+40), 3 = Sworn (+75).
     std::string item;                            // deliver: what, and how many.
     int quantity = 0;
-    std::string official, to, cell, place;       // Who gives it; message: to whom; guard: where.
-    double seconds = 0, held = 0;                // guard: how long, and how long so far.
+    std::string official, to, cell, place, landmark; // Who gives it; message: to whom; field: where / which landmark.
+    double seconds = 0, held = 0;                // guard / patrol: how long, and how long so far.
+    int targetCount = 1, progress = 0;           // inquire / hunt / survey / scent_sweep / cache_drop / patrol progress.
+    bool readyToTurnIn = false;                  // Field work complete; report to official to claim reward.
+    bool requiresSworn = false;                  // E.g. Warden Order Tier 2/3 clearance.
+    std::set<std::string> visited;               // inquire: distinct residents consulted.
     std::int64_t coins = 0;
     double standing = 0;
     int renown = 0;

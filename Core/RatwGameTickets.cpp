@@ -404,7 +404,7 @@ bool Game::arrive(Connection* c, const Value& j)
         return true;
     }
     for (const auto& [key, v] : j.fields())
-        if (key != "type" && key != "commandId" && key != "start" && key != "tie" && key != "tier" && key != "build")
+        if (key != "type" && key != "commandId" && key != "start" && key != "tie" && key != "tier" && key != "build" && key != "warden")
         {
             ticketLobby(c, false, "The arrival contains unsupported fields.", "invalid");
             return true;
@@ -435,6 +435,16 @@ bool Game::arrive(Connection* c, const Value& j)
                                                  : "Your wolf is Quickened, as they were made.", "invalid");
         return true;
     }
+    bool warden = false;
+    if (const auto* wv = j.find("warden"))
+    {
+        if (!wv->isBool() || (wv->asBool() && tier != "quickened"))
+        {
+            ticketLobby(c, false, "Only Quickened wolves may arrive in the Warden Order.", "invalid");
+            return true;
+        }
+        warden = wv->asBool();
+    }
     std::string start, tie;
     practice::Build build;
     if (!arrivalChoices(c, j, tier, start, tie, build))
@@ -442,6 +452,8 @@ bool Game::arrive(Connection* c, const Value& j)
     auto canonical = Value::object();
     canonical.add("wolf", wolf);
     canonical.add("tier", tier);
+    if (warden)
+        canonical.add("warden", true);
     auto grades = Value::object();
     for (const auto& [attribute, grade] : build.grades)
         grades.add(attribute, grade);
@@ -502,6 +514,7 @@ bool Game::arrive(Connection* c, const Value& j)
     w.build = build;
     w.start = start.empty() ? suggestedStart() : start;
     w.tie = tie;
+    w.warden = warden;
     w.commandId = commandId;
     w.print = print;
     if (!makeWolf(c, w))

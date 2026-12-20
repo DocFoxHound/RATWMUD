@@ -55,7 +55,7 @@ test('the layered doll renderer: resolves 5-shade coat, claws, overrides, blends
     assert.equal(layerColour(fur, 'belly'), 'silver');
 
     const lut = dollColours(fur);
-    assert.equal(lut.length, 47 * 3);
+    assert.equal(lut.length, 50 * 3);
     // 5 test pixels: (0) pure belly (layer 8), (1) 50/50 belly + back_accent (layers 8 & 12), (2) belly with full shadow,
     // (3) belly with opaque black lineart, (4) empty background.
     const idx = new Uint8ClampedArray([
@@ -198,6 +198,9 @@ test('the doll assets: six sex/size dolls in one shared ground-aligned frame, pl
         const face = size(`${faceName}-idx`);
         assert.deepEqual(size(`${faceName}-wt`), face, `${faceName}-wt matches idx`);
         assert.deepEqual(size(`${faceName}-ink`), face, `${faceName}-ink matches idx`);
-        assert.ok(face[1] > face[0], `${faceName} is taller than wide`);
+        assert.ok(face[0] >= 400 && face[1] >= 400, `${faceName} is packed at crisp union resolution`);
+        // Verify lazy-loaded expressions share the exact same union frame as the normal face
+        const angerBytes = readFileSync(new URL(`../../public/wolves/expressions/${faceName}-anger-idx.png`, import.meta.url));
+        assert.deepEqual([angerBytes.readUInt32BE(16), angerBytes.readUInt32BE(20)], face, `${faceName}-anger matches normal face union frame`);
     }
 });

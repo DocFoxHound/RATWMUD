@@ -1,0 +1,299 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-hollow-watchtower",
+  "title": "Secret of the Hollow Watchtower",
+  "prefix": "hw",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf picked up the Alder Wren oil trail toward the Hollow Watchtower."
+    },
+    {
+      "id": "door_opened",
+      "type": "switch",
+      "scope": "story",
+      "note": "The watchtower cellar door has been unlocked with the concealed flagstone key."
+    }
+  ],
+  "quests": [
+    {
+      "id": "hollow_watchtower",
+      "title": "Secret of the Hollow Watchtower",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Fresh linseed oil leads from the wrecked ketch Alder Wren to a barred cellar beneath a ruined Rainwood watchtower.",
+      "objectives": [
+        {
+          "id": "find_key",
+          "label": "Use your nose near the Hollow Watchtower to uncover the concealed oiled flagstone and search it for the cellar key.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_watchtower_keystone"
+          }
+        },
+        {
+          "id": "read_mural",
+          "label": "Enter the Watchtower Cellar, pause to smell the concealed chalk tally on the north wall, and search behind the casks.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_watchtower_mural"
+          },
+          "after": [
+            "find_key"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Unlocked the Hollow Watchtower cellar by nose and recovered the Alder Wren's log-box."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Watchtower Delver",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "key",
+          "quantity": 1,
+          "tag": "watchtower_iron_key",
+          "name": "Watchtower Cellar Key",
+          "keep": true
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_bettany_nailley",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "Heard you cracked the sealed cellar beneath the Hollow Watchtower. The Old Keep could use a nose like yours."
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_wreck_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_alder_wren_wreck"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "hollow_watchtower",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_2_6",
+            "x": 37,
+            "y": 24,
+            "player": "$actor",
+            "label": "Hollow Watchtower",
+            "minutes": 120
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Fresh linseed oil and oiled iron trail south off the shingle toward a ruined watchtower in the northern Rainwood."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_tower_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_hollow_watchtower"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "hollow_watchtower",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "A sharp thread of oiled brass drifts from a loose flagstone just south of the tower archway\u2014pause and click Smell to pinpoint it."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_keystone_unlock",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_watchtower_keystone"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "door_opened"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "door.unlock",
+            "door": "link_exp_door_watchtower_cellar_a"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The oiled iron key turns smoothly\u2014the barred cellar door beneath the Hollow Watchtower is now unlocked."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Found the watchtower cellar key beneath a concealed flagstone and unbarred the cellar door."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "A wrecked ketch on Cedar Sound and a barred Rainwood watchtower share the scent of linseed oil.",
+      "effects": [
+        {
+          "kind": "door.lock",
+          "door": "link_exp_door_watchtower_cellar_a"
+        }
+      ],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Smelling wreck, unlocking cellar via concealed flagstone, and searching mural completes quest",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_alder_wren_wreck",
+          "cell": "w_ridgemere_1_4"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_watchtower_keystone",
+          "cell": "w_ridgemere_2_6"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_watchtower_mural",
+          "cell": "exp_int_smuggler_cellar"
+        }
+      ],
+      "expectTriggers": [
+        "t_wreck_smell",
+        "t_keystone_unlock"
+      ],
+      "expectQuests": {
+        "hollow_watchtower": {
+          "player-ash": "done"
+        }
+      }
+    },
+    {
+      "name": "Smelling the Hollow Watchtower directly also starts the mystery",
+      "cohort": [
+        "player-elm"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_hollow_watchtower",
+          "cell": "w_ridgemere_2_6"
+        }
+      ],
+      "expectTriggers": [
+        "t_tower_smell"
+      ],
+      "expectQuests": {
+        "hollow_watchtower": {
+          "player-elm": "active"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,229 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "rp-wharf-tug-of-war",
+  "title": "Contraband at Midnight: Watch vs. Sump",
+  "prefix": "rwt",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "watch_score",
+      "type": "number",
+      "scope": "story",
+      "initial": 0,
+      "note": "How strongly player actions have tipped Ridgemere's Wharf toward the Old Keep Watch."
+    },
+    {
+      "id": "sump_score",
+      "type": "number",
+      "scope": "story",
+      "initial": 0,
+      "note": "How strongly player actions have tipped Ridgemere's Wharf toward the Sump smuggling syndicate."
+    },
+    {
+      "id": "sided_watch",
+      "type": "switch",
+      "scope": "player",
+      "note": "This wolf aided the Ridgemere Watch during the Wharf tug-of-war."
+    },
+    {
+      "id": "sided_sump",
+      "type": "switch",
+      "scope": "player",
+      "note": "This wolf aided the Sump brokers during the Wharf tug-of-war."
+    }
+  ],
+  "quests": [],
+  "triggers": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Every night between the Wharf and the Sump, players tip the balance between the Old Keep Watch and the hidden smugglers' network.",
+      "effects": [],
+      "exits": [],
+      "triggers": [
+        {
+          "id": "t_back_watch",
+          "audience": "participant",
+          "on": "told the wardens",
+          "if": {
+            "test": "switch",
+            "var": "sided_watch",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "sided_watch"
+            },
+            {
+              "do": "add",
+              "var": "watch_score",
+              "value": 1
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "standing.adjust",
+                "player": "$actor",
+                "faction": "ridgemere_watch",
+                "points": 10,
+                "reason": "Tipped off the Ridgemere Watch during the midnight Wharf struggle.",
+                "ifRefused": "skip"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "talk.remember",
+                "scope": "town",
+                "town": "ridgemere",
+                "key": "wharf_balance",
+                "value": "watch",
+                "days": 30,
+                "keep": true,
+                "ifRefused": "skip"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "player": "$actor",
+                "text": "Your report tightens the Old Keep's grip on the Wharf tonight (Watch {watch_score} vs. Sump {sump_score}). Sump brokers will take notice."
+              }
+            }
+          ]
+        },
+        {
+          "id": "t_back_sump",
+          "audience": "participant",
+          "on": "paid off bandits",
+          "if": {
+            "test": "switch",
+            "var": "sided_sump",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "sided_sump"
+            },
+            {
+              "do": "add",
+              "var": "sump_score",
+              "value": 1
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "talk.remember",
+                "scope": "town",
+                "town": "ridgemere",
+                "key": "wharf_balance",
+                "value": "sump",
+                "days": 30,
+                "keep": true,
+                "ifRefused": "skip"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "deed.award",
+                "player": "$actor",
+                "detail": "Cut a quiet deal with outlaws along the Ridgemere coast, tipping the Wharf balance toward the Sump."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "player": "$actor",
+                "text": "Silver changes paws in the dark\u2014hooded lanterns blink back along the Wharf piers (Watch {watch_score} vs. Sump {sump_score})."
+              }
+            }
+          ]
+        },
+        {
+          "id": "t_covert_letter",
+          "audience": "participant",
+          "on": "letter sent",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "journal.note",
+                "player": "$actor",
+                "text": "Dispatched a sealed note into Ridgemere's tangled web of Old Keep informants, House clerks, and Sump Syndicate fixers (Wharf balance: Watch {watch_score} vs. Sump {sump_score})."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Opposing players backing the Watch vs the Sump shift world scores and covert letters log the st",
+      "cohort": [
+        "player-ash",
+        "player-elm"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "told the wardens",
+          "day": 1,
+          "actor": "player-ash",
+          "cell": "r2_the_keep"
+        },
+        {
+          "id": "e2",
+          "kind": "paid off bandits",
+          "day": 1,
+          "actor": "player-elm",
+          "cell": "w_ridgemere_0_7"
+        },
+        {
+          "id": "e3",
+          "kind": "letter sent",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "player-ash",
+          "cell": "rm_the_sailors_rest"
+        }
+      ],
+      "expectTriggers": [
+        "t_back_watch",
+        "t_back_sump",
+        "t_covert_letter"
+      ],
+      "expectVariables": {
+        "story": {
+          "watch_score": 1,
+          "sump_score": 1
+        },
+        "player": {
+          "player-ash": {
+            "sided_watch": true
+          },
+          "player-elm": {
+            "sided_sump": true
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,278 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-greyteeth-boar",
+  "title": "The Iron-Bristle of Greytarn",
+  "prefix": "gb",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [
+    {
+      "id": "greytarn_crags",
+      "cell": "w_ridgemere_13_2",
+      "x1": 80,
+      "y1": 80,
+      "x2": 165,
+      "y2": 165
+    }
+  ],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf smelled the rank boar musk at the Slate Tarn supply sled."
+    },
+    {
+      "id": "staged",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf found the Greytarn Tusker Den and staged the boar hunt."
+    }
+  ],
+  "quests": [
+    {
+      "id": "greyteeth_boar",
+      "title": "The Iron-Bristle of Greytarn",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "An enormous mountain boar smashed a supply sled by Slate Tarn and left a heavy musk trail east into the Greyteeth.",
+      "objectives": [
+        {
+          "id": "check_wallow",
+          "label": "Follow the boar musk east to Kestrel Tarn and smell the Gouged Tarn Wallow.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_kestrel_wallow"
+          }
+        },
+        {
+          "id": "find_den",
+          "label": "Track the scent into the Greyteeth and smell the Greytarn Tusker Den.",
+          "on": "poi smelled",
+          "match": {
+            "target": "poi_greytarn_den"
+          },
+          "after": [
+            "check_wallow"
+          ]
+        },
+        {
+          "id": "hunt_boar",
+          "label": "Hunt the great mountain boar in the crags around Greytarn.",
+          "on": "hunted",
+          "match": {
+            "target": "boar"
+          },
+          "where": {
+            "cells": [
+              "w_ridgemere_13_2"
+            ]
+          },
+          "after": [
+            "find_den"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Tracked the Iron-Bristle boar across the Whitefangs and brought it down at Greytarn."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Crag Stalker",
+          "known": "realm",
+          "days": 0
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_sled_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_slate_tarn_sled"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "greyteeth_boar",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_9_2",
+            "x": 44,
+            "y": 199,
+            "player": "$actor",
+            "label": "Boar musk trail",
+            "minutes": 120
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The monstrous tusker's musk leads east across the ridges toward Kestrel Tarn."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_wallow_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_kestrel_wallow"
+      },
+      "actions": [
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_13_2",
+            "x": 120,
+            "y": 120,
+            "player": "$actor",
+            "label": "Greytarn Tusker Den",
+            "minutes": 120
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "Fresh mud and pine-pitch lead east from Kestrel Tarn into the high scree of Greytarn."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_den_stage",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_greytarn_den"
+      },
+      "if": {
+        "test": "switch",
+        "var": "staged",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "staged"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "hunt.stage",
+            "region": "greytarn_crags",
+            "species": "boar",
+            "count": 1,
+            "minutes": 90
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Warm bristle-musk hangs over the shale hollow—the Iron-Bristle is right here in the Greytarn crags. Begin a hunt!"
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "A giant mountain boar is tearing through highland tracks between Slate Tarn and the Greyteeth.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Tracking from Slate Tarn sled to Kestrel wallow to Greytarn den and hunting boar completes quest",
+      "cohort": [
+        "player-birch"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_slate_tarn_sled",
+          "cell": "w_ridgemere_4_1"
+        },
+        {
+          "id": "e2",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_kestrel_wallow",
+          "cell": "w_ridgemere_9_2"
+        },
+        {
+          "id": "e3",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "poi_greytarn_den",
+          "cell": "w_ridgemere_13_2"
+        },
+        {
+          "id": "e4",
+          "kind": "hunted",
+          "day": 1,
+          "actor": "player-birch",
+          "target": "boar",
+          "cell": "w_ridgemere_13_2"
+        }
+      ],
+      "expectTriggers": [
+        "t_sled_smell",
+        "t_wallow_smell",
+        "t_den_stage"
+      ],
+      "expectQuests": {
+        "greyteeth_boar": {
+          "player-birch": "done"
+        }
+      }
+    }
+  ]
+}

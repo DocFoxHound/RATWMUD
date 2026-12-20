@@ -188,6 +188,7 @@ export function MapCanvas() {
                 ox + x * s + 4, oy + (y + h) * s + 4);
         }
         if (tool === 'road') drawRoad(g, camera, roadPlan, roadPoints, road.glyph);
+        drawLandmarkRings(g, project, surface, camera, selection);
         drawMarkers(g, markers, camera, hover);
         drawOthers(g, surface, camera, editors, marks);
         if (st.pending?.kind === 'link' && st.pending.a) {
@@ -313,6 +314,11 @@ export function MapCanvas() {
             }
             case 'spawn': if (place) commit('Moved the player spawn.', p => M.setSpawn(p, place)); return;
             case 'herb': if (place) commit('Placed the herb patch.', p => M.setHerbPatch(p, place)); return;
+            case 'landmark': if (place) {
+                let added: M.Landmark | null = null;
+                commit('Placed a landmark.', p => { added = M.addLandmark(p, place, {kind: 'landmark'}); });
+                if (added) setState({selection: {kind: 'landmark', id: (added as M.Landmark).id}, tool: 'select'});
+            } return;
             case 'building': {
                 const g = preview.ghost, t2 = buildingById(st.building);
                 if (!g || !t2) { if (surface.kind === 'room') toast('Buildings are placed on the world canvas or a world cell, not inside interiors.', 'error'); return; }
@@ -594,11 +600,41 @@ function drawRoutes(g: CanvasRenderingContext2D, project: Project, surface: Surf
     }
 }
 
+function drawLandmarkRings(g: CanvasRenderingContext2D, project: Project, surface: Surface, cam: Camera, selection: EditorState['selection']) {
+    const lms = project.landmarks ?? [];
+    if (!lms.length) return;
+    g.save();
+    for (const lm of lms) {
+        const at = surface.fromPlace({cell: lm.cell, x: lm.x, y: lm.y});
+        if (!at) continue;
+        const active = selection?.kind === 'landmark' && selection.id === lm.id;
+        const cx = cam.x + (at[0] + .5) * cam.s, cy = cam.y + (at[1] + .5) * cam.s;
+        if (lm.scentRange > 0 && (active || cam.s >= 2)) {
+            g.beginPath();
+            g.setLineDash([6, 5]);
+            g.strokeStyle = active ? 'rgba(217, 182, 123, 0.55)' : 'rgba(217, 182, 123, 0.22)';
+            g.lineWidth = active ? 1.8 : 1;
+            g.arc(cx, cy, lm.scentRange * cam.s, 0, Math.PI * 2);
+            g.stroke();
+        }
+        if (lm.radius > 0 && (active || cam.s >= 4)) {
+            g.beginPath();
+            g.setLineDash([2, 3]);
+            g.strokeStyle = active ? 'rgba(168, 194, 166, 0.75)' : 'rgba(168, 194, 166, 0.32)';
+            g.lineWidth = active ? 1.5 : 1;
+            g.arc(cx, cy, lm.radius * cam.s, 0, Math.PI * 2);
+            g.stroke();
+        }
+    }
+    g.setLineDash([]);
+    g.restore();
+}
+
 function buildMarkers(project: Project, surface: Surface, selection: EditorState['selection'], overlays: EditorState['overlays'], workspace: EditorState['workspace'],
     camps: EditorState['camps']): Marker[] {
     const out: Marker[] = [];
     // Each workspace edits its own markers and shows the others' faintly for context.
-    const owners: Record<string, EditorState['workspace'][]> = {link: ['map', 'interiors'], spawn: ['map'], herb: ['map']};
+    const owners: Record<string, EditorState['workspace'][]> = {link: ['map', 'interiors'], spawn: ['map'], herb: ['map'], landmark: ['map', 'interiors']};
     const add = (p: Place | null, m: Omit<Marker, 'x' | 'y'>) => {
         const at = p && surface.fromPlace(p);
         if (at) out.push({...m, x: at[0] + .5, y: at[1] + .5, faint: !(owners[m.kind] ?? ['people']).includes(workspace)});
@@ -608,6 +644,16 @@ function buildMarkers(project: Project, surface: Surface, selection: EditorState
             select: () => setState({selection: {kind: 'link', id: l.id}})});
     if (overlays.links || selection?.kind === 'spawn') add(project.spawn, {kind: 'spawn', ref: {kind: 'spawn'}, label: 'player spawn', color: '#e6c481', glyph: '★', r: .6, select: () => setState({selection: {kind: 'spawn'}})});
     if (overlays.links || selection?.kind === 'herb') add(project.herbPatch, {kind: 'herb', ref: {kind: 'herbPatch'}, label: 'herb patch', color: '#8fb56f', glyph: '❦', r: .6, select: () => setState({selection: {kind: 'herb'}})});
+    for (const lm of project.landmarks ?? []) {
+        const active = selection?.kind === 'landmark' && selection.id === lm.id;
+        add({cell: lm.cell, x: lm.x, y: lm.y}, {
+            kind: 'landmark', ref: {kind: 'landmark', id: lm.id},
+            label: `${lm.name} (${lm.kind}${lm.scentSummary ? ` · scent: ${lm.scentSummary}` : ''}${lm.storyHint ? ` · story: ${lm.storyHint}` : ''})`,
+            color: active ? '#ffd277' : lm.storyHint ? '#d9b67b' : '#a8c2a6',
+            glyph: lm.glyph || '◈', r: active ? .85 : .68,
+            select: () => setState({selection: {kind: 'landmark', id: lm.id}}),
+        });
+    }
     for (const r of project.routes) {
         const active = selection?.kind === 'route' && selection.id === r.id;
         if ((!overlays.routes && !active) || workspace !== 'people') continue;

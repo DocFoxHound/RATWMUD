@@ -1,0 +1,285 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-red-waste-raiders",
+  "title": "The Singing Salt-Arch",
+  "prefix": "rw",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf caught Red-Fang's spiced boot-oil trail at the Shaded Willow Oasis."
+    },
+    {
+      "id": "raiders_sprung",
+      "type": "switch",
+      "scope": "story",
+      "note": "Red-Fang's desert raiders appeared at the Dune Outpost."
+    }
+  ],
+  "quests": [
+    {
+      "id": "red_waste_raiders",
+      "title": "The Singing Salt-Arch",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Desert raiders led by Red-Fang watered their pack-mules at the Shaded Willow Oasis before hauling a stolen caravan sun-lens southeast across the Red Waste.",
+      "objectives": [
+        {
+          "id": "search_outpost",
+          "label": "Follow the spiced boot-oil trail southeast to Red-Fang's Dune Outpost and search the looted cargo crates.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_red_raider_outpost"
+          }
+        },
+        {
+          "id": "recover_sun_lens",
+          "label": "Travel south to the eastern Saltpan and search the crystal hollow of the Singing Salt-Crystal Arch.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_singing_salt_arch"
+          },
+          "after": [
+            "search_outpost"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Tracked Red-Fang's raiders across the Red Waste and recovered the stolen caravan sun-lens from the Singing Salt-Crystal Arch."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Sun-Strider",
+          "known": "realm",
+          "days": 0
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "scent_locket",
+          "quantity": 1,
+          "tag": "salt_sun_lens",
+          "name": "Salt-Arch Brass Sun-Lens",
+          "keep": true
+        },
+        {
+          "kind": "talk.remember",
+          "scope": "realm",
+          "key": "exp_red_fang",
+          "value": "broken",
+          "days": 90,
+          "keep": true,
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "npc.greet",
+          "npc": "rm_tobias_grayrock_",
+          "player": "$actor",
+          "days": 28,
+          "ifRefused": "skip",
+          "text": "If you really lifted the Salt-Arch sun-lens out from under Red-Fang's nose, House Grayrock has plenty of road-work for you."
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_oasis_start",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_red_north_oasis"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "red_waste_raiders",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_15_9",
+            "x": 120,
+            "y": 120,
+            "player": "$actor",
+            "label": "Red-Fang's Dune Outpost",
+            "minutes": 180
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Spiced boot-oil and kicked-out campfire ash mark Red-Fang's desert raiders heading southeast toward the high eastern dunes."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_outpost_ambush",
+      "audience": "participant",
+      "on": "poi discovered",
+      "match": {
+        "target": "poi_red_raider_outpost"
+      },
+      "if": {
+        "test": "switch",
+        "var": "raiders_sprung",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "raiders_sprung"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "red_fang",
+            "name": "Red-Fang the Raider",
+            "cell": "w_ridgemere_15_9",
+            "x": 118,
+            "y": 122,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 60,
+            "description": "A dust-cloaked desert outlaw wolf guarding stolen Saltpan water-casks and caravan crates."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "Sand-dusted silhouettes rise behind the red canvas windbreak\u2014Red-Fang and two raiders are watching the crates!"
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_outpost_search",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_red_raider_outpost"
+      },
+      "actions": [
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_14_13",
+            "x": 120,
+            "y": 120,
+            "player": "$actor",
+            "label": "Singing Salt-Crystal Arch",
+            "minutes": 180
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "journal.note",
+            "player": "$actor",
+            "text": "The raiders' bearing-note names the Singing Salt-Crystal Arch on the eastern Saltpan as the hiding spot for the stolen sun-lens."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Fresh raider boot-oil at the Shaded Willow Oasis leads deep into the eastern Red Waste.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Smelling oasis, confronting Red-Fang at outpost, and searching Singing Salt-Arch finishes quest",
+      "cohort": [
+        "player-elm"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_red_north_oasis",
+          "cell": "w_ridgemere_13_7"
+        },
+        {
+          "id": "e2",
+          "kind": "poi discovered",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_red_raider_outpost",
+          "cell": "w_ridgemere_15_9"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_red_raider_outpost",
+          "cell": "w_ridgemere_15_9"
+        },
+        {
+          "id": "e4",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-elm",
+          "target": "poi_singing_salt_arch",
+          "cell": "w_ridgemere_14_13"
+        }
+      ],
+      "expectTriggers": [
+        "t_oasis_start",
+        "t_outpost_ambush",
+        "t_outpost_search"
+      ],
+      "expectQuests": {
+        "red_waste_raiders": {
+          "player-elm": "done"
+        }
+      }
+    }
+  ]
+}

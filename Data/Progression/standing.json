@@ -12,11 +12,11 @@
   ],
   "socialReasons": ["qualified_session_settlement", "gold_star", "story_star", "story_closure", "npc_dialogue"],
   "dailyCap": 150,
-  "storyQuests": {"about": "A world story's closure quest (Docs/Design/86-quests-and-the-ninth-howl.md, J3: a quest line's last chapter or a campaign's side story) counts as a finished Story: a story_closure receipt of this much social XP, at most closuresMost for one wolf from one story.", "closure": 3, "closuresMost": 4},
+  "storyQuests": {"about": "A world story's closure quest (Docs/Design/86-quests-and-the-ninth-howl.md, J3: a quest line's last chapter or a campaign's side story) counts as a finished Story: a story_closure receipt of this much social XP, at most closuresMost for one wolf from one story.", "closure": 25, "closuresMost": 4},
   "unlocks": {
-    "about": "Earned Gift tiers, per account (doc 49, 9; the user's measures, 2026-10-06). Kept once earned.",
-    "gifted": {"socialLevel": 3, "normalScenes": 10},
-    "quickened": {"socialLevel": 8, "stars": 100, "starGivers": 30, "closedStories": 2, "reportDays": 30},
+    "about": "Earned Gift tiers, per account (playtime-based, kept once earned; any optional social/star measure set > 0 is also enforced).",
+    "gifted": {"hours": 3, "socialLevel": 0, "normalScenes": 0},
+    "quickened": {"hours": 10, "socialLevel": 0, "stars": 0, "starGivers": 0, "closedStories": 0, "reportDays": 30},
     "givers": 64
   }
 }

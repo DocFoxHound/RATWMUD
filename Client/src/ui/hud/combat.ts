@@ -7,6 +7,7 @@ import {lawLabel} from '../../game/labels.ts';
 import {arr, bool, isObject, num, obj, str, type Json} from '../../game/json.ts';
 import type {GameState} from '../../game/state.ts';
 import {drawPortrait, type Portraits, type PortraitView} from '../portrait.ts';
+import type {ExpressionId} from '../../game/expressions.ts';
 import {icon} from '../icons.ts';
 import {button, el, setClass, setStyle, setText, show} from './dom.ts';
 import {noRect} from './story.ts';
@@ -56,7 +57,9 @@ class Face {
         this.canvas.height = h;
     }
     draw(portraits: Portraits, f: FighterView) {
-        const key = JSON.stringify([f.appearance, f.animal?.species ?? '', portraits.version]);
+        const hurt = f.status === 'downed' || f.status === 'dead' || f.label === 'Badly hurt' || f.label === 'Limping';
+        const expr: ExpressionId = hurt ? 'pain' : f.acting ? 'anger' : 'stern';
+        const key = JSON.stringify([f.appearance, f.animal?.species ?? '', this.view === 'face' ? expr : '', portraits.version]);
         if (key === this.drawn) return;
         const c = this.canvas.getContext('2d');
         if (!c) return;
@@ -73,8 +76,8 @@ class Face {
             return;
         }
         // The round chip is cut to a circle (styles.css), the face kept inside it, over the chip's own colour.
-        if (this.view === 'face') drawPortrait(c, portraits, f.appearance, 0, 0, w, h, undefined, {view: 'face', radius: 0, pad: 0.1});
-        else drawPortrait(c, portraits, f.appearance, 0, 0, w, h, undefined, {view: 'profile', pad: 0.05, flip: this.flip});
+        if (this.view === 'face') drawPortrait(c, portraits, f.appearance, 0, 0, w, h, undefined, {view: 'face', expression: expr, radius: 0, pad: 0.06});
+        else drawPortrait(c, portraits, f.appearance, 0, 0, w, h, undefined, {view: 'profile', pad: 0.04, flip: this.flip});
     }
 }
 
@@ -708,6 +711,11 @@ export class CombatScreen {
         if (planning && plan)
             out.push({id: 'unplan', key: '', icon: 'no', label: 'Clear plan', sub: '', tip: 'Take back what you planned for your turn', enabled: true,
                 kind: 'small', run: () => s.sendBattle('unplan', {part: ''})});
+        out.push({id: 'rppace', key: 'P', icon: 'watch', label: b.rpPace ? 'RP Pace: ON' : 'RP Pace', sub: b.rpPace ? 'slow' : 'brisk',
+            tip: b.rpPace
+                ? 'Roleplay Pace is ON (P): 90s turns and gentle initiative bars so you can write IC scenes between blows. Click to return to brisk pace'
+                : 'Roleplay Pace (P): optional slower pace (90s turns, gentle bars) if you want to roleplay through the fight. Speaking in chat also adds a free RP breath without costing your turn',
+            enabled: true, kind: b.rpPace ? 'go' : 'small', run: () => s.sendBattle('rppace')});
         out.push(end);
         return out;
     }

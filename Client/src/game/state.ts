@@ -31,7 +31,9 @@ import {readRealm, type RealmMap} from './realm.ts';
 import {wolfInWorld} from './minimap.ts';
 import {bubbleSeconds, bubbleText, spokenWords} from './bubbles.ts';
 import {askText} from '../ui/dialog.ts';
-import {commandToRun, runCommand, slashSuggestions, wheelCommands} from './commands.ts';
+import {commandToRun, runCommand, slashSuggestions, wheelCommands, type SlashCommand} from './commands.ts';
+import {activeSlashAtCaret, buildExpressionTimeline, expressionAtTime, expressionSuggestions, isExpressionId, parseExpressionTags, resolveExpression,
+    type ExpressionBeat, type ExpressionId, type ExpressionSpec, type ExpressionTimeline} from './expressions.ts';
 import {FlatWheel, wheelEntries, wheelInGroup} from './wheel.ts';
 import {basketKey, shopOf} from './shop.ts';
 import {chooseMessage, dialogueKey, dialogueReach, moveSelection, newDialogueUi, readDialogue, roleEntry, sayMessage, workEntry, type Dialogue} from './dialogue.ts';
@@ -62,10 +64,62 @@ export interface Post {
     sequence?: number;          // The line's number, for muting, blocking or reporting its author (doc 50): never their id.
     speakerId?: string;         // Who said it, only when this wolf could see them say it (doc 80); absent otherwise.
     face?: {appearance: Json | null; artwork: string};   // The speaker's look when it was said: its face beside the line.
+    /** Ordered facial-expression beats parsed from inline /emotion tags, with reading-pace playback timing. */
+    expressions?: ExpressionBeat[];
+    expressionTimeline?: ExpressionTimeline;
+    /** Optional override start clock when the reader clicks a post's portrait to replay its expression sequence. */
+    replayAt?: number;
 }
 
 /** The ground's wheel (a right-click on the map, on no one): its menu's target. */
 export const GroundTarget = '@here';
+
+export interface LandmarkView {
+    id: string;
+    name: string;
+    kind: string;
+    x: number;
+    y: number;
+    glyph: string;
+    discovered: boolean;
+    concealed?: boolean;
+    scentOnly?: boolean;
+    scentSummary: string;
+    hasScent: boolean;
+    hasLook: boolean;
+    hasListen: boolean;
+    hasSearch: boolean;
+}
+
+export interface ScentInterestPoint {
+    id: string;
+    kind: string; // 'wolf'
+    x: number;
+    y: number;
+    strength: number;
+    windborne: boolean;
+}
+
+export interface DiscoveredLandmarkPin {
+    id: string;
+    name: string;
+    kind: string;
+    cell: string;
+    x: number;
+    y: number;
+    wx: number;
+    wy: number;
+    glyph: string;
+}
+
+export interface DiscoveryBanner {
+    id: string;
+    name: string;
+    kind: string;
+    glyph: string;
+    scentSummary: string;
+    until: number;
+}
 
 export interface Hit {
     rect: Rect;
@@ -116,14 +170,37 @@ export interface EntityView {
     saidAt?: number;
     saidUntil?: number;
     saidColor?: number;
+    /** Live facial-expression timeline playing on this wolf (resets cleanly to 'normal' once finished). */
+    expressionTimeline?: ExpressionTimeline;
+    expressionStartedAt?: number;
 }
+
+/** The live expression currently worn by a wolf on the map, Stage, or In Sight (defaults & resets to 'normal'). */
+export function entityExpression(view: EntityView | undefined, clock: number): ExpressionId {
+    if (!view?.expressionTimeline || view.expressionStartedAt === undefined) return 'normal';
+    return expressionAtTime(view.expressionTimeline, Math.max(0, clock - view.expressionStartedAt), false).emotion;
+}
+
+/** The expression currently displayed on a Story Feed post card (plays beats at reading pace, rests on final). */
+export function postExpression(post: Post, clock: number): {emotion: ExpressionId; beatIndex: number; active: boolean} {
+    if (!post.expressionTimeline || !post.expressionTimeline.beats.length) return {emotion: 'normal', beatIndex: -1, active: false};
+    const start = post.replayAt ?? post.postedAt;
+    return expressionAtTime(post.expressionTimeline, Math.max(0, clock - start), true);
+}
+
+/** A single item in the unified composer autocomplete popup: either a game slash command or an inline expression. */
+export type ComposerSuggestion =
+    | {kind: 'command'; command: SlashCommand}
+    | {kind: 'expression'; spec: ExpressionSpec; replaceStart: number; replaceEnd: number};
 
 /** The composer, a real text box on the page (or a stand-in in tests). */
 export interface Composer {
     text: string;
+    caret?: number;
     focus(): void;
     blur(): void;
     insertNewline(): void;
+    replaceRange?(start: number, end: number, insert: string): void;
 }
 
 export interface KeyInput {
@@ -201,6 +278,12 @@ export class GameState {
     motionClockReady = false;
     cellGeneration = -1;
     scentCues: ScentCue[] = [];
+    landmarks: LandmarkView[] = [];
+    scentInterest: ScentInterestPoint[] = [];
+    scentSweepAt = -99;
+    private lastScentPulse = 0;
+    discoveredLandmarks: DiscoveredLandmarkPin[] = [];
+    discoveryBanner: DiscoveryBanner | null = null;
     seenPosts = new Set<string>();
     pendingDrafts = new Map<string, string>();
     failedDraft = '';
@@ -283,7 +366,9 @@ export class GameState {
     shopVersion = 0;
     /** Trade chosen on a keeper out of reach: walking there, the window opening on arrival (until the clock passes). */
     pendingTrade: {target: string; until: number} | null = null;
-    slashPick = 0;                          // The command chosen in the list under the box (commands.ts).
+    slashPick = 0;                          // The command/expression chosen in the popup above the box.
+    slashDismissedAt = '';                  // Draft text at which the user hit Esc to hide the inline popup.
+    stageCollapsed = false;                 // Whether the Scene Stage portrait strip at the foot of the map is tucked away.
     tileRows: string[] = [];
     visibilityRows: string[] = [];
     tileHeights: Float32Array = new Float32Array(0);
@@ -529,13 +614,37 @@ export class GameState {
             const sector = num(cue, 'sector', -1), intensity = num(cue, 'strength', -1);
             if (!Number.isInteger(sector) || sector < 0 || sector > 7 || !Number.isInteger(intensity) || intensity < 1 || intensity > 3) continue;
             const windborne = this.outdoors && this.windStrength > 0.01 && bool(cue, 'windborne');
-            const existing = cues.find(c => c.sector === sector);
+            const landmark = bool(cue, 'landmark');
+            const existing = cues.find(c => c.sector === sector && !!c.landmark === landmark);
             if (existing) {
                 existing.strength = Math.max(existing.strength, intensity);
                 existing.windborne ||= windborne;
-            } else cues.push({sector, strength: intensity, windborne});
+            } else cues.push({sector, strength: intensity, windborne, ...(landmark ? {landmark: true} : {})});
         }
-        this.scentCues = cues.sort((a, b) => a.sector - b.sector);
+        this.scentCues = cues.sort((a, b) => a.sector - b.sector || (a.landmark ? 1 : 0) - (b.landmark ? 1 : 0));
+        this.landmarks = objects(s, 'landmarks').map(lm => ({
+            id: str(lm, 'id'), name: str(lm, 'name'), kind: str(lm, 'kind', 'landmark'),
+            x: num(lm, 'x'), y: num(lm, 'y'), glyph: str(lm, 'glyph', '◈'),
+            discovered: bool(lm, 'discovered'), concealed: bool(lm, 'concealed'), scentOnly: bool(lm, 'scentOnly'),
+            scentSummary: str(lm, 'scentSummary'),
+            hasScent: bool(lm, 'hasScent', true), hasLook: bool(lm, 'hasLook', true),
+            hasListen: bool(lm, 'hasListen'), hasSearch: bool(lm, 'hasSearch'),
+        })).filter(lm => !!lm.id);
+        this.scentInterest = objects(s, 'scentInterest').map(pt => ({
+            id: str(pt, 'id'), kind: str(pt, 'kind', 'wolf'),
+            x: num(pt, 'x'), y: num(pt, 'y'),
+            strength: Math.max(1, Math.min(3, Math.trunc(num(pt, 'strength', 1)))),
+            windborne: bool(pt, 'windborne'),
+        })).filter(pt => !!pt.id);
+        const pulse = num(obj(s, 'self'), 'scentPulse');
+        if (pulse > this.lastScentPulse + 1.0) this.scentSweepAt = this.clock;
+        this.lastScentPulse = pulse;
+        this.discoveredLandmarks = objects(s, 'discoveredLandmarks').map(p => ({
+            id: str(p, 'id'), name: str(p, 'name'), kind: str(p, 'kind', 'landmark'),
+            cell: str(p, 'cell'), x: num(p, 'x'), y: num(p, 'y'),
+            wx: num(p, 'wx', num(p, 'x')), wy: num(p, 'wy', num(p, 'y')),
+            glyph: str(p, 'glyph', '◈'),
+        })).filter(p => !!p.id);
         this.selfId = str(s, 'selfId', str(s, 'playerId', this.selfId));
         const self = obj(s, 'self');
         if (self) {
@@ -1401,6 +1510,17 @@ export class GameState {
                 .map(c => [c[0], c[1]] as [string, string]);
             return;
         }
+        if (type === 'discovery') {
+            this.discoveryBanner = {
+                id: str(e, 'id'),
+                name: str(e, 'name'),
+                kind: str(e, 'kind', 'landmark'),
+                glyph: str(e, 'glyph', '◈'),
+                scentSummary: str(e, 'scentSummary'),
+                until: this.clock + 6.5,
+            };
+            return;
+        }
         if (type === 'talkTarget') {
             this.addTarget(str(e, 'id'));
             return;
@@ -1440,7 +1560,35 @@ export class GameState {
             }).filter(Boolean);
             post.text = parts.join(' ');
         }
+        // Parse structured expression beats from the server (or strip inline tags as fallback for older servers).
+        const rawExprs = objects(e, 'expressions');
+        let beats: ExpressionBeat[] = [];
+        for (const b of rawExprs) {
+            const em = str(b, 'emotion');
+            if (isExpressionId(em)) beats.push({offset: Math.max(0, Math.trunc(num(b, 'offset'))), emotion: em});
+        }
+        const bareExpression = bool(e, 'bareExpression');
+        if (!beats.length && post.channel === 'ic' && type === 'roleplay' && post.text) {
+            const parsed = parseExpressionTags(post.text);
+            if (parsed.beats.length) {
+                beats = parsed.beats;
+                post.text = parsed.text;
+            }
+        }
+        if (bareExpression) {
+            // Silent expression cue: update the speaker's live portrait on the map / Stage / In Sight without adding an empty feed row.
+            const view = this.entities.get(str(e, 'speakerId', str(e, 'entityId')));
+            if (view && beats.length) {
+                view.expressionTimeline = buildExpressionTimeline('', beats);
+                view.expressionStartedAt = this.clock;
+            }
+            return;
+        }
         if (!post.text) return;
+        if (beats.length) {
+            post.expressions = beats;
+            post.expressionTimeline = buildExpressionTimeline(post.text, beats);
+        }
         // A voice too far off to make out a word of: said so once, not a row of "...".
         if (bool(e, 'anonymous') && /^"?(\.\.\.|…|\s)+"?$/.test(post.text)) {
             const last = this.posts.at(-1);
@@ -1480,14 +1628,19 @@ export class GameState {
         const view = this.entities.get(str(e, 'speakerId', str(e, 'entityId')));
         if (view) {
             view.spokenAt = this.clock;
+            if (post.expressionTimeline?.beats.length) {
+                view.expressionTimeline = post.expressionTimeline;
+                view.expressionStartedAt = this.clock;
+            }
             // Its bubble (the user, 2026-11-14): what was said, as far as this wolf heard it (the server sends only
             // that, and the speaker's id only when this wolf's screen shows them), trailing off past a length.
             const words = post.channel === 'ic' && !post.faint && post.kind === 'roleplay'
                 ? bubbleText(spokenWords(segments.map(part => ({kind: str(part, 'kind'), text: str(part, 'text')})), post.text)) : '';
             if (words) {
+                const dur = Math.max(bubbleSeconds(words), post.expressionTimeline?.duration ?? 0);
                 view.said = words;
                 view.saidAt = this.clock;
-                view.saidUntil = this.clock + bubbleSeconds(words);
+                view.saidUntil = this.clock + dur;
                 view.saidColor = post.color;
             }
         }
@@ -1921,12 +2074,15 @@ export class GameState {
             return;
         }
         if (text.startsWith('/') && this.isDungeonMaster()) {
-            // A Dungeon Master's slash command goes to the Dev Console, never into the world as words.
-            this.composer.text = '';
-            this.runDevCommand(text);
-            this.setChat(false);
-            this.toggleDevConsole(true);          // Where the answer is.
-            return;
+            const firstWord = /^\/([a-zA-Z]+)/.exec(text)?.[1] ?? '';
+            if (!resolveExpression(firstWord)) {
+                // A Dungeon Master's slash command goes to the Dev Console, never into the world as words.
+                this.composer.text = '';
+                this.runDevCommand(text);
+                this.setChat(false);
+                this.toggleDevConsole(true);          // Where the answer is.
+                return;
+            }
         }
         const story = storyCommand(text);
         if (story) {
@@ -1961,26 +2117,107 @@ export class GameState {
 
     composerChanged() {
         if (!this.chat) return;
+        this.slashDismissedAt = '';
         this.lastTyping = this.clock;
         if (this.channel === 'ic' || this.channel === 'party' || this.channel === 'chapter') this.setTyping(true);
     }
 
+    /** Current caret position inside the composer (defaults to end of text for FakeComposer when not moved). */
+    composerCaret(): number {
+        const len = this.composer.text.length;
+        if (this.composer.caret === undefined) return len;
+        return Math.max(0, Math.min(this.composer.caret, len));
+    }
+
+    /** Unified autocomplete list for the composer: game commands at line start + inline `/emotion` cues anywhere. */
+    composerSuggestions(): ComposerSuggestion[] {
+        if (!this.chat) return [];
+        const text = this.composer.text;
+        if (this.slashDismissedAt && this.slashDismissedAt === text) return [];
+        const caret = this.composerCaret();
+        const trigger = activeSlashAtCaret(text, caret);
+        if (!trigger) return [];
+        const out: ComposerSuggestion[] = [];
+        if (trigger.atLineStart) {
+            for (const command of slashSuggestions(this, text)) out.push({kind: 'command', command});
+        }
+        const icLike = this.channel === 'ic' || this.channel === 'party' || this.channel === 'chapter';
+        if (icLike) {
+            for (const spec of expressionSuggestions(trigger.prefix))
+                out.push({kind: 'expression', spec, replaceStart: trigger.start, replaceEnd: trigger.end});
+        }
+        return out;
+    }
+
+    /** Apply one suggestion from the autocomplete popup (used by Tab, Enter and mouse click). */
+    applySuggestion(item: ComposerSuggestion, fromEnter = false): boolean {
+        if (item.kind === 'command') {
+            const c = item.command;
+            this.composer.text = `/${c.name}${c.args ? ' ' : ''}`;
+            this.slashPick = 0;
+            if (!fromEnter || c.args) return true;
+            this.submitPost();
+            return true;
+        }
+        const insert = `/${item.spec.id} `;
+        if (this.composer.replaceRange) this.composer.replaceRange(item.replaceStart, item.replaceEnd, insert);
+        else this.composer.text = this.composer.text.slice(0, item.replaceStart) + insert + this.composer.text.slice(item.replaceEnd);
+        this.slashPick = 0;
+        return true;
+    }
+
+    /** Insert an `/emotion ` token at the current caret position (used by the visual Expression Grid). */
+    insertExpression(id: ExpressionId) {
+        if (!this.chat) this.setChat(true);
+        const text = this.composer.text;
+        const caret = this.composerCaret();
+        const trigger = activeSlashAtCaret(text, caret);
+        if (trigger) {
+            const insert = `/${id} `;
+            if (this.composer.replaceRange) this.composer.replaceRange(trigger.start, trigger.end, insert);
+            else this.composer.text = text.slice(0, trigger.start) + insert + text.slice(trigger.end);
+        } else {
+            const needsSpaceBefore = caret > 0 && !/[\s("'*]/.test(text[caret - 1]);
+            const insert = `${needsSpaceBefore ? ' ' : ''}/${id} `;
+            if (this.composer.replaceRange) this.composer.replaceRange(caret, caret, insert);
+            else this.composer.text = text.slice(0, caret) + insert + text.slice(caret);
+        }
+        this.slashPick = 0;
+        this.composer.focus();
+        this.composerChanged();
+    }
+
     /** A key in the composer; true when the game took it. */
     composerKey(k: KeyInput): boolean {
-        // The command list under the box (commands.ts): Up and Down choose, Tab completes, Enter runs a bare one.
-        const suggestions = this.chat ? slashSuggestions(this, this.composer.text) : [];
+        // The command / expression popup above the box: Up and Down choose, Tab completes, Enter completes or sends.
+        const suggestions = this.composerSuggestions();
         if (suggestions.length) {
             if (k.code === 'ArrowUp' || k.code === 'ArrowDown') {
                 this.slashPick = (this.slashPick + (k.code === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length;
                 return true;
             }
+            if (k.code === 'Escape') {
+                this.slashDismissedAt = this.composer.text;
+                this.slashPick = 0;
+                return true;
+            }
             const picked = suggestions[Math.min(this.slashPick, suggestions.length - 1)];
             const typed = this.composer.text.trim().toLowerCase();
-            const exact = suggestions.some(c => `/${c.name}` === typed);
-            if (k.code === 'Tab' || ((k.code === 'Enter' || k.code === 'NumpadEnter') && !k.shift && !exact && typed.length > 1)) {
-                this.composer.text = `/${picked.name}${picked.args ? ' ' : ''}`;
-                this.slashPick = 0;
-                if (k.code === 'Tab' || picked.args) return true;
+            if (k.code === 'Tab') return this.applySuggestion(picked, false);
+            if ((k.code === 'Enter' || k.code === 'NumpadEnter') && !k.shift) {
+                if (picked.kind === 'command') {
+                    const exactCmd = suggestions.some(s => s.kind === 'command' && `/${s.command.name}` === typed);
+                    if (!exactCmd && typed.length > 1) {
+                        this.composer.text = `/${picked.command.name}${picked.command.args ? ' ' : ''}`;
+                        this.slashPick = 0;
+                        if (picked.command.args) return true;
+                    }
+                } else {
+                    // Mid-sentence or partial `/emo`: complete the tag and keep typing; exact bare `/angry` at start sends.
+                    const trigger = activeSlashAtCaret(this.composer.text, this.composerCaret());
+                    const exactBare = trigger && trigger.atLineStart && trigger.end === this.composer.text.trim().length && !!resolveExpression(trigger.prefix);
+                    if (!exactBare) return this.applySuggestion(picked, true);
+                }
             }
         } else this.slashPick = 0;
         if (k.code === 'Escape') {
@@ -2757,6 +2994,17 @@ export class GameState {
                 this.contextName = 'Cooking herbs';
                 this.contextKind = 'resource';
                 this.contextActions = ['gather'];
+            }
+            const lm = this.landmarks.find(l => l.id === h.target);
+            if (lm) {
+                this.contextName = lm.name;
+                this.contextKind = 'landmark';
+                const acts: string[] = [];
+                if (lm.hasScent) acts.push('smell_poi');
+                acts.push('examine_poi');
+                if (lm.hasSearch) acts.push('search_poi');
+                if (lm.hasListen) acts.push('listen_poi');
+                this.contextActions = acts;
             }
         } else if (a === 'fighter') {
             if (this.aiming) {

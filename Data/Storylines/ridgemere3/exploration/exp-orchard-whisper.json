@@ -1,0 +1,156 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-orchard-whisper",
+  "title": "Windfalls of Northgate",
+  "prefix": "ow",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "orchard_read",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf found the orchard-keeper's harvest letter beyond Northgate."
+    },
+    {
+      "id": "crossroads_read",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf read the courier warning carved on the Old Boundary Crossroads post."
+    }
+  ],
+  "quests": [],
+  "triggers": [],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "Sweet windfall apples and weathered courier posts welcome wolves stepping north beyond Ridgemere's walls.",
+      "effects": [],
+      "exits": [],
+      "triggers": [
+        {
+          "id": "t_orchard_letter",
+          "audience": "participant",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_northgate_orchard"
+          },
+          "if": {
+            "test": "switch",
+            "var": "orchard_read",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "orchard_read"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "deed.award",
+                "player": "$actor",
+                "detail": "Found the old Northgate orchard-keeper's ribbon-tied blessing beneath the mossy well-stone."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "journal.note",
+                "player": "$actor",
+                "text": "The old orchard-keeper's letter outside Northgate thanks the Bright One for sixty good harvests and wishes safe footing to every wolf walking out of Ridgemere."
+              }
+            }
+          ]
+        },
+        {
+          "id": "t_crossroads_hint",
+          "audience": "participant",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_rainward_gallows"
+          },
+          "if": {
+            "test": "switch",
+            "var": "crossroads_read",
+            "is": false
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "crossroads_read"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.ping",
+                "cell": "w_ridgemere_0_0",
+                "x": 156,
+                "y": 146,
+                "player": "$actor",
+                "label": "North Headland Sea-Grotto",
+                "minutes": 120
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "player": "$actor",
+                "text": "The carved courier warning on the boundary post points west to a tidal grotto below the North Headland cliffs."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Searching Northgate orchard and boundary crossroads awards blessing deed and pings headland grotto",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_northgate_orchard",
+          "cell": "w_ridgemere_1_0"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_rainward_gallows",
+          "cell": "w_ridgemere_2_0"
+        }
+      ],
+      "expectTriggers": [
+        "t_orchard_letter",
+        "t_crossroads_hint"
+      ],
+      "expectVariables": {
+        "player": {
+          "player-ash": {
+            "orchard_read": true,
+            "crossroads_read": true
+          }
+        }
+      }
+    }
+  ]
+}

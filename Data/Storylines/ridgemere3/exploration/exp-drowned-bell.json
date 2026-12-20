@@ -1,0 +1,201 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "exp-drowned-bell",
+  "title": "The Sunken Bell of Sallow Fens",
+  "prefix": "db",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "open",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Wolf caught the verdigris bronze scent at the Mossy Bell-Causeway."
+    }
+  ],
+  "quests": [
+    {
+      "id": "drowned_bell",
+      "title": "The Sunken Bell of Sallow Fens",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Verdigris bronze and bog-myrtle incense drift from a sunken bell-tower in the middle Sallow Fens.",
+      "objectives": [
+        {
+          "id": "search_vault",
+          "label": "Enter the Sunken Bell-Tower Vault in the middle Sallow Fens and search the Bell-Ringer's Alcove.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_fen_vault_ledger"
+          }
+        },
+        {
+          "id": "recover_clapper",
+          "label": "Follow the bronze-and-wheat scent to the northern Sunfields and click Smell to locate and dig up the buried bell clapper.",
+          "on": "poi searched",
+          "match": {
+            "target": "poi_sunfields_clapper_cache"
+          },
+          "after": [
+            "search_vault"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Followed the scent of verdigris bronze out of the Sallow Fens and recovered the stolen bell clapper."
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Fen Seeker",
+          "known": "realm",
+          "days": 0
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_causeway_smell",
+      "audience": "participant",
+      "on": "poi smelled",
+      "match": {
+        "target": "poi_mossy_causeway"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "drowned_bell",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_4_13",
+            "x": 97,
+            "y": 122,
+            "player": "$actor",
+            "label": "Sunken Bell-Tower",
+            "minutes": 120
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The rich scent of verdigris bronze and bog-myrtle incense pulls you deeper south into the middle Sallow Fens."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_vault_clue",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_fen_vault_ledger"
+      },
+      "actions": [
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.ping",
+            "cell": "w_ridgemere_7_12",
+            "x": 55,
+            "y": 136,
+            "player": "$actor",
+            "label": "Buried bell clapper?",
+            "minutes": 120
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "player": "$actor",
+            "text": "The thieves hid the heavy bronze clapper in a mossy ditch north of Southmeadow—stop and click Smell when you reach the bank."
+          }
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "open",
+      "journal": "An ancient marsh bell's clapper was pried free and hidden beyond the Sallow Fens.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "tests": [
+    {
+      "name": "Following verdigris scent from causeway to bell-tower vault to concealed ditch cache finishes quest",
+      "cohort": [
+        "player-ash"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "poi smelled",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_mossy_causeway",
+          "cell": "w_ridgemere_4_10"
+        },
+        {
+          "id": "e2",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_fen_vault_ledger",
+          "cell": "exp_int_fen_hideout"
+        },
+        {
+          "id": "e3",
+          "kind": "poi searched",
+          "day": 1,
+          "actor": "player-ash",
+          "target": "poi_sunfields_clapper_cache",
+          "cell": "w_ridgemere_7_12"
+        }
+      ],
+      "expectTriggers": [
+        "t_causeway_smell",
+        "t_vault_clue"
+      ],
+      "expectQuests": {
+        "drowned_bell": {
+          "player-ash": "done"
+        }
+      }
+    }
+  ]
+}
