@@ -2271,8 +2271,8 @@ def main() -> int:
     story_env = child_env('RATW_DM_PASSWORD', RATW_WORLDS_FILE=str(ADMIN / 'worlds.json'),
                           RATW_WORLDS_LOCAL=str(ADMIN / 'worlds.local.json'), HOME=str(ADMIN))
     story_cmd = [sys.executable, str(TOOLS / 'story_runner.py'), '--world', KEY]
-    if (PACKAGE / 'stories.json.gz').is_file():
-        story_cmd += ['--seed-stories', str(PACKAGE / 'stories.json.gz')]
+    if (PACKAGE / 'world' / 'stories.json.gz').is_file():
+        story_cmd += ['--seed-stories', str(PACKAGE / 'world' / 'stories.json.gz')]
     world.stories = Helper('Story runner', lambda: subprocess.Popen(
         story_cmd, cwd=ADMIN, env=story_env, **run_as(EDITOR_USER)))
     world.stories.run()
