@@ -881,7 +881,7 @@ export class FrontDoor {
             go = enter;
         } else if (c) {
             below.push(el('p', {className: 'muted roster-choices'}, this.choicesLine(obj(c, 'choices'))));
-            const choices = this.button('STRENGTHS & TIE', () => this.editChoices(c), true);
+            const choices = this.button(this.origins.length ? 'STRENGTHS & OPENING QUEST' : 'STRENGTHS & TIE', () => this.editChoices(c), true);
             choices.dataset.action = 'choices';
             const remove = this.button('Delete this wolf…', () => void this.deleteWolf(c));
             remove.dataset.action = 'delete-wolf';
@@ -901,9 +901,14 @@ export class FrontDoor {
         return el('div', {className: 'door-row'}, slots, detail);
     }
 
-    /** "Strong: Smell, Hearing · Weak: Wisdom · Tie: a cart on the road", for a wolf's own choices. */
+    /** "Strong: Smell, Hearing · Weak: Wisdom · Opening Quest: Street Urchin (Ridgemere)", for a wolf's own choices. */
     private choicesLine(choices: Json | null): string {
         const grades = gradesOf(obj(choices, 'grades'));
+        if (this.origins.length) {
+            const orig = this.origins.find(o => str(o, 'id') === str(choices, 'origin'));
+            const label = orig ? `${str(orig, 'name')} (${str(orig, 'region')})` : 'none';
+            return `${this.gradesWords(grades)} · Opening Quest: ${label}`;
+        }
         const tie = str(choices, 'tie');
         return `${this.gradesWords(grades)} · Tie: ${tie ? this.tieLine(tie) : 'none'}`;
     }
@@ -1693,7 +1698,7 @@ export class FrontDoor {
         const panel = el('div', {className: 'creator-panel'});
         const tabNames: Array<[string, string]> = this.mode === 'central'
             ? [['body', 'Body'], ['coat', 'Coat'], ['markings', 'Layers'], ['eyes', 'Eyes'], ['gift', 'Gift'], ['strengths', 'Strengths'],
-                ['tie', 'Tie'], ['name', 'Name & age']]
+                (this.origins.length ? ['origin', 'Opening Quest'] : ['tie', 'Tie']) as [string, string], ['name', 'Name & age']]
             : [['body', 'Body'], ['coat', 'Coat'], ['markings', 'Layers'], ['eyes', 'Eyes'], ['gift', 'Gift'],
                 ['strengths', 'Strengths'], ...(this.origins.length ? [['origin', 'Opening Quest'] as [string, string]] : []),
                 ...(this.starts.length && !this.origins.length ? [['arrival', 'Arrival'] as [string, string]] : []),
