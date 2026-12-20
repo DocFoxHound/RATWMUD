@@ -2,14 +2,45 @@
   "icon": "icon.png",
   "thumbnail": "thumbnail.png",
   "gallery": [
-    { "image": "screenshots/greyfen-square.png", "caption": "Greyfen Crossing at noon: the market square, its fountain and the wolves who work there" },
-    { "image": "screenshots/square-talk.png", "caption": "Players and townsfolk talking in the square, each line in the story log" },
-    { "image": "screenshots/duel-begins.png", "caption": "A duel begins: each side takes its ground" },
-    { "image": "screenshots/duel-your-turn.png", "caption": "Your turn: a bite to the throat, with fire Gifts to call on" },
-    { "image": "screenshots/ridgemere-commons.png", "caption": "Ridgemere, the Commons and the Rise: the city's residents at their trades" },
-    { "image": "screenshots/creator-fur-zones.png", "caption": "The character creator: a painted wolf in your own colours, zone by zone" },
-    { "image": "screenshots/editor-live-map.png", "caption": "Hosting your own world: the Editor's live map" },
-    { "image": "screenshots/editor-npc-life.png", "caption": "The Editor's NPC Life: the world's residents, places and calendar" },
-    { "image": "screenshots/editor-atlas.png", "caption": "Atlas in the Editor: the world's map, its cells and markers" }
+    {
+      "image": "screenshots/character-creator.png",
+      "caption": "Create your wolf: six hand-inked builds, layered coat colours, starting origins and a live 21-expression preview"
+    },
+    {
+      "image": "screenshots/emotive-roleplay.png",
+      "caption": "Emotive roleplay chat: inline /happy and /angry slash tags shift portraits across speech cards, map bubbles and the scene stage"
+    },
+    {
+      "image": "screenshots/npc-dialogue.png",
+      "caption": "Living NPC dialogue: speak with Ridgemere's 800+ residents for local rumours, trades, apprenticeships and work"
+    },
+    {
+      "image": "screenshots/quest-journal.png",
+      "caption": "Multi-act storylines and quests: track faction campaigns, exploration mysteries and lore discoveries in your Journal"
+    },
+    {
+      "image": "screenshots/faction-missions.png",
+      "caption": "Factions and standing: take recurring contracts across three standing tiers for Ridgemere's Houses, guilds and orders"
+    },
+    {
+      "image": "screenshots/scent-exploration.png",
+      "caption": "Follow your nose: use active scent to uncover hidden landmarks, inspect clues and pick up trails across the wilds"
+    },
+    {
+      "image": "screenshots/tactical-combat.png",
+      "caption": "Turn-based duels and Gifts: aim hit zones, call on elemental Fire powers and toggle roleplay pacing mid-fight"
+    },
+    {
+      "image": "screenshots/character-loadout.png",
+      "caption": "Character sheet and loadout: full painted wolf portrait, gear slots, fur jewellery, senses, Gifts and standing"
+    },
+    {
+      "image": "screenshots/ridgemere-city.png",
+      "caption": "Ridgemere, the Commons and the Rise: a bustling city where residents keep schedules, shops and lives of their own"
+    },
+    {
+      "image": "screenshots/editor-atlas.png",
+      "caption": "Host your own world: built-in Atlas and Story Maker tools for mapping cells, landmarks, factions and campaigns"
+    }
   ]
 }
