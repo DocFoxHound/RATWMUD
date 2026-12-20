@@ -13,8 +13,8 @@ import {Expressions, expressionAtCaret, expressionSpec, parseExpressionTags, typ
 
 const MaxShown = 300;
 const PlaceOpenFor = 8;                 // Seconds the place's description stays open on arriving, before it folds to one line.
-const FaceSize = 128;                   // Emotive IC face beside a post (60px CSS @ 2x Retina for sharp expression detail).
-const CompactFaceSize = 72;             // Compact OOC/private face (34px CSS @ 2x).
+const FaceSize = 168;                   // Emotive IC face beside a post (80px CSS @ 2x Retina for sharp expression detail).
+const CompactFaceSize = 96;             // Compact OOC/private face (46px CSS @ 2x).
 
 export class StoryPanel {
     readonly root: HTMLElement;
@@ -394,10 +394,8 @@ export class StoryPanel {
         // Stars this wolf gave that it may still tag (doc 51): their ids only in the key, so the countdown doesn't rebuild it.
         const given = arr(social, 'starsGiven').filter(isObject);
         const nearby = arr(social, 'nearby').filter(isObject);
-        // Howls one may still join (doc 51): their direction and distance, never who.
-        const calls = [...s.howls.entries()].filter(([, h]) => h.canJoin && h.until > s.clock);
         const key = JSON.stringify([shown, ended, stories.map(st => [str(st, 'id'), str(st, 'state'), bool(st, 'mine')]),
-            given.map(g => str(g, 'id')), nearby, calls.map(([id, h]) => [id, h.wolves]), this.adding, s.shelf.open, this.portraits?.version ?? 0, [...this.openLogs].map(id => [id, s.fightLogs.get(id)?.length ?? -1])]);
+            given.map(g => str(g, 'id')), nearby, this.adding, s.shelf.open, this.portraits?.version ?? 0, [...this.openLogs].map(id => [id, s.fightLogs.get(id)?.length ?? -1])]);
         if (key === this.sceneKey) return;
         this.sceneKey = key;
         this.sceneBar.replaceChildren();
@@ -448,13 +446,6 @@ export class StoryPanel {
                     button('NOT NOW', 'small', knock, () => s.sendSocial({verb: 'refuse', session: str(scene, 'id'), who: str(k, 'id')}));
                 }
             }
-        }
-        for (const [, h] of calls) {
-            const row = el('div', 'scene-row howl-call', this.sceneBar);
-            const toward = ['NORTH', 'NORTH-EAST', 'EAST', 'SOUTH-EAST', 'SOUTH', 'SOUTH-WEST', 'WEST', 'NORTH-WEST'][Math.floor(((h.bearing + 22.5) % 360) / 45)];
-            el('span', 'label gold', row, `A HOWL TO THE ${toward} · ${h.band.toUpperCase()}${h.wolves > 1 ? ` · ${h.wolves} WOLVES` : ''}`);
-            if (h.status) el('span', 'muted small', row, ` ${h.status}`);
-            button('JOIN THE HOWL', 'small', row, () => s.activate({rect: noRect, action: 'howl', target: ''})).title = 'Howl with them: a chorus carries further';
         }
         for (const n of nearby) {
             // A scene here one could join, or knock on (doc 51): how many wolves, never who.
@@ -540,7 +531,7 @@ export class StoryPanel {
                 });
             }
         }
-        show(this.sceneBar, scenes.length > 0 || !!ended || nearby.length > 0 || given.length > 0 || calls.length > 0);
+        show(this.sceneBar, scenes.length > 0 || !!ended || nearby.length > 0 || given.length > 0);
     }
 
     private warned = new Set<string>();

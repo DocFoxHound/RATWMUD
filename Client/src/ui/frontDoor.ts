@@ -12,6 +12,7 @@
 // there). A host's account also has the Host page (3.2). In central mode its commands go to the client (client.ts),
 // which answers with lobby events of the same shape.
 import {lifeStage, Portraits, readAppearance, shoulderHeightCm, drawPortrait} from './portrait.ts';
+import {resolveEquipmentOverlays} from './wolfPaint.ts';
 import {baseLayerColour, buildOf, BuildNames, Builds, BuildStature, clawColour, coatShades, dollOf, DollLayerGroups, DollLayers, EyeColours, eyeName, faceExpressionKey, faceOf, FurColours, furHex, furName, furOf, layerName, olderLook, ReadyCoats, sexOf, ShadeNames,
     type Build, type DollKey, type Fur, type FurCoat5, type ReadyCoat, type Sex} from './fur.ts';
 import {Expressions, type ExpressionId} from '../game/expressions.ts';
@@ -2424,12 +2425,22 @@ export class FrontDoor {
         // A player's own picture where there is one to show (doc 29, phase 9); else the painted wolf (doc 81): its
         // profile, in its fur, on nothing. (Nothing until the paintings have arrived: they draw this again.)
         const look = readAppearance(appearance);
+        const wornList: unknown[] = [];
+        if (creating) {
+            wornList.push('satchel');
+            if (this.draftTier === 'quickened' && this.draftWarden) wornList.push('warden_cloak');
+        } else if (wolf) {
+            wornList.push('satchel');
+            if (obj(wolf, 'worn')) wornList.push(obj(wolf, 'worn'));
+            if (bool(wolf, 'warden') || bool(obj(wolf, 'choices'), 'warden')) wornList.push('warden_cloak');
+        }
+        const overlays = resolveEquipmentOverlays(wornList);
         if (artwork && artCache.get(artwork)) drawPortrait(c, this.portraits, appearance, 0, 0, canvas.width, canvas.height, artwork);
         else if (!look) {
             c.fillStyle = '#a6a699';
             c.font = '32px sans-serif';
             c.fillText('Portrait unavailable', 24, 48);
-        } else this.wolves.draw(c, dollOf(look), furOf(look), 0, 0, canvas.width, canvas.height);
+        } else this.wolves.draw(c, dollOf(look), furOf(look), 0, 0, canvas.width, canvas.height, overlays);
         canvas.dataset.stage = lifeStage(age);
         // The face, where the page shows it as its own portrait (with the chosen preview expression in the creator).
         const face = this.faceCanvas, f = face?.getContext('2d');

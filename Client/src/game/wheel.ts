@@ -29,7 +29,7 @@ export const FlatWheel = '*';
 
 const Exact: Record<string, WheelGroup> = {
     trade: 'trade', 'pay fine': 'action', pay: 'action',
-    talk: 'social', introduce: 'social', groom: 'social', 'ask to lodge': 'social', vouch: 'social',
+    talk: 'social', introduce: 'social', 'ask to lodge': 'social', vouch: 'social',
     'tell the wardens': 'social', 'vouch to the wardens': 'social',
     invite: 'party', 'ask to join': 'party', 'follow me': 'party', 'wait here': 'party', 'go home': 'party', dismiss: 'party',
     'ask for work': 'work', apprentice: 'work', 'lend a paw': 'work', 'ask to lend a paw': 'work', 'ask for missions': 'work',
@@ -47,9 +47,9 @@ const Exact: Record<string, WheelGroup> = {
 // The ground's commands (commands.ts), by kind.
 const Ground: Record<string, WheelGroup> = {
     listen: 'senses', look: 'senses', smell: 'senses', track: 'senses',
-    wait: 'rest', sit: 'rest', lay: 'rest', stand: 'rest', groom: 'rest',
+    wait: 'rest', sit: 'rest', lay: 'rest', stand: 'rest',
     forage: 'wild', hunt: 'wild', giveup: 'wild',
-    howl: 'social', perform: 'social',
+    perform: 'social',
     practise: 'work', board: 'work', archive: 'work', copy: 'work',
 };
 

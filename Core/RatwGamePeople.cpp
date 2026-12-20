@@ -114,7 +114,7 @@ bool Game::profileCommand(Connection* c, const json::Value& j, Result& result)
         if (people::validStatus(status, approvedStoryteller(accountKey(c)), why))
         {
             profile.status = status;
-            result = {true, "Status: " + status + ".", {}};
+            result = {true, {}, {}};
         }
         else
             result = {false, why, {}};
@@ -122,7 +122,7 @@ bool Game::profileCommand(Connection* c, const json::Value& j, Result& result)
     else if (verb == "walkup")
     {
         profile.walkup = j.boolean("on");
-        result = {true, profile.walkup ? "Others may approach you unannounced." : "Walk-up friendly is off.", {}};
+        result = {true, {}, {}};
     }
     else if (verb == "handle")
         result = setHandle(account, c->accountUsername, j.string("handle"));

@@ -3,7 +3,7 @@
 import {actorPoint} from './cinematic.ts';
 import {css, lerp, rgb, scale, transparent, withAlpha, type Color} from '../ui/color.ts';
 import {contains, rect, type Painter, type Point, type Rect} from '../ui/painter.ts';
-import {Amber, Blue, Ink, Line, Muted, Panel, Paper, Raised, Sage, Scent, speakingColor, font} from '../ui/theme.ts';
+import {Amber, Blue, Ink, Line, Muted, Panel, Paper, Raised, Sage, speakingColor, font} from '../ui/theme.ts';
 import {arr, bool, boundedNum, clamp, isObject, num, obj, objects, str, wholeCount, wrapCoordinate, type Json} from './json.ts';
 import {elevationLabel, windLabel} from './labels.ts';
 import {Size as SheetSize, type Art, type Sheets} from './weatherArt.ts';
@@ -643,8 +643,8 @@ export class GamePainter {
         // Newest last, so the newest stays nearest its wolf; at most six at once.
         bubbles.sort((a, b) => (a.typing ? 1e9 : a.view.saidAt ?? a.view.expressionStartedAt ?? 0) - (b.typing ? 1e9 : b.view.saidAt ?? b.view.expressionStartedAt ?? 0));
         const shown = bubbles.slice(-6);
-        const medallion = 46, pad = 8, textSize = 10, lineHeight = 14.5, maxText = 244;
-        const inset = medallion * 0.62;
+        const medallion = 64, pad = 10, textSize = 11.5, lineHeight = 16, maxText = 264;
+        const inset = medallion * 0.66;
         c.save();
         c.font = font(textSize);
         const wanted: BubbleBox[] = shown.map(b => {
@@ -749,112 +749,136 @@ export class GamePainter {
     }
 
     private drawScent(sx: number, sy: number) {
-        // Fixed-radius compass hints: violet for unseen wolves, warm amber-gold for scented landmarks off the road.
-        const s = this.s, p = this.p;
-        if (s.worldMap || !contains(s.mapRect, sx, sy)) return;
+        // Gentle directional scent shimmer around the wolf (no harsh icon boxes):
+        // soft lavender mist arc for scented landmarks, misty blue-violet for unseen wolves.
+        const s = this.s, c = this.p.ctx;
+        if (s.worldMap || !contains(s.mapRect, sx, sy) || !s.scentCues.length) return;
+        const focus = s.scentFocus();
+        c.save();
         for (const cue of s.scentCues) {
             const angle = cue.sector * Math.PI / 4;
-            const alpha = (0.28 + cue.strength * 0.14) * 1.15;
-            const tone = cue.landmark ? Amber : Scent;
+            const alpha = clamp((0.12 + cue.strength * 0.08) * (0.55 + 0.65 * focus.clarity), 0.08, 0.52);
+            const col = cue.landmark ? rgb(0xb892ec) : rgb(0x88b4cc);
             const baseR = cue.landmark ? 46 : 38;
-            for (let ring = 0; ring < 2; ++ring) {
-                const arc: Point[] = [];
-                for (let step = 0; step <= 12; ++step) {
-                    const theta = angle - Math.PI / 8 + step * (Math.PI / 4) / 12;
-                    arc.push([sx + Math.cos(theta) * (baseR + ring * 5), sy + Math.sin(theta) * (baseR + ring * 5)]);
-                }
-                p.lines(arc, withAlpha(tone, alpha * (ring ? 0.45 : 1)), cue.landmark ? 1.5 : 1.2);
+            const spread = (Math.PI / 5) * (1.25 - 0.55 * focus.clarity);
+            for (let ring = 0; ring < 3; ++ring) {
+                c.beginPath();
+                c.arc(sx, sy, baseR + ring * 5, angle - spread, angle + spread);
+                c.strokeStyle = css(withAlpha(col, alpha * (1 - ring * 0.3)));
+                c.lineWidth = 5 - ring * 1.4;
+                c.lineCap = 'round';
+                c.stroke();
             }
-            const x = sx + Math.cos(angle) * (baseR + 2), y = sy + Math.sin(angle) * (baseR + 2);
-            p.box(x - 9, y - 6, 18, 12, withAlpha(Ink, 0.82));
-            p.text(x - 8, y - 8, cue.landmark ? '~◈' : '~~', 10.5, withAlpha(tone, alpha), true);
         }
-    }
-
-    /** Unified scent-interest point symbol (`~◈` inside soft concentric amber scent ripples) shared by BOTH
-     *  unseen sneaking wolves detected by nose AND uninspected / concealed POIs revealed via `/smell` or stillness. */
-    private drawScentInterestGlyph(x: number, y: number, tile: number, strength: number, pulse: number, fuzzy: boolean) {
-        const c = this.p.ctx;
-        const r = clamp(tile * (fuzzy ? 0.56 : 0.46), 10, 17);
-        const outer = r + (fuzzy ? 6 : 3.5) * pulse;
-        c.save();
-        // Soft outer scent ripple
-        c.beginPath();
-        c.arc(x, y, outer, 0, Math.PI * 2);
-        c.strokeStyle = css(withAlpha(Amber, (0.22 + 0.08 * strength) * (1.18 - 0.35 * pulse)));
-        c.lineWidth = fuzzy ? 1.25 : 1.1;
-        c.setLineDash(fuzzy ? [3, 4] : [2, 3]);
-        c.stroke();
-        c.setLineDash([]);
-        // Warm dark core disc
-        c.beginPath();
-        c.arc(x, y, r * 0.86, 0, Math.PI * 2);
-        c.fillStyle = 'rgba(20, 26, 26, 0.82)';
-        c.fill();
-        c.strokeStyle = css(withAlpha(Amber, (0.58 + 0.1 * strength) * pulse));
-        c.lineWidth = 1.4;
-        c.stroke();
-        // Unified `~◈` scent-interest mark
-        c.font = font(clamp(Math.round(tile * 0.44), 10, 13), true);
-        c.fillStyle = css(withAlpha(Amber, 0.94));
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText('~◈', x, y + 0.5);
         c.restore();
     }
 
-    /** Visible inspectable world landmarks / POIs + unified scent-interest markers (sneaking wolves & scent-revealed POIs)
-     *  + expanding amber nose-sweep wave when the wolf actively runs `/smell`. */
+    /** Soft, drifting misty scent haze rendered over scented POIs, sneaking wolves, and trails.
+     *  Accuracy, radius, and opacity scale smoothly with the wolf's Scent skill and how long they stand still scenting. */
+    private drawScentMist(cx: number, cy: number, tile: number, kind: 'poi' | 'wolf' | 'track', seed: string,
+        strength: number, clarity: number, hovered: boolean) {
+        const c = this.p.ctx, t = this.s.clock, reduced = this.s.reducedMotion;
+        // Deterministic per-target jitter offset that shrinks toward 0 as skill + stillness clarity climbs.
+        let h = 2166136261;
+        for (let i = 0; i < seed.length; ++i) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+        const ang = ((h >>> 0) % 360) * Math.PI / 180;
+        const spreadTiles = kind === 'wolf' ? 1.85 : kind === 'poi' ? 1.15 : 0.65;
+        const inaccuracy = (1 - clarity) * spreadTiles * tile;
+        const x = cx + Math.cos(ang) * inaccuracy;
+        const y = cy + Math.sin(ang) * inaccuracy;
+
+        // Radius shrinks and tightens onto the true source as clarity grows; low skill = broader, fainter cloud.
+        const baseTiles = kind === 'wolf' ? 2.55 - 1.15 * clarity : kind === 'poi' ? 1.85 - 0.72 * clarity : 1.05 - 0.38 * clarity;
+        const radius = clamp(tile * baseTiles * (0.9 + strength * 0.08), 18, tile * 3.4);
+        const breathe = reduced ? 1 : 0.88 + 0.12 * Math.sin(t * 1.5 + ang);
+        const baseAlpha = clamp((kind === 'wolf' ? 0.16 : kind === 'poi' ? 0.22 : 0.18) + clarity * 0.44 + (hovered ? 0.16 : 0), 0.14, 0.78) * breathe;
+
+        // Distinct atmospheric mist palettes:
+        // - POI: soft light-purplish / lavender haze
+        // - Sneaking wolf: diffused faded teal-amber cloud
+        // - Hunting trail: warm golden-ochre wisp
+        const inner = kind === 'poi' ? '202, 168, 248' : kind === 'wolf' ? '156, 206, 198' : '228, 186, 118';
+        const outer = kind === 'poi' ? '152, 110, 218' : kind === 'wolf' ? '216, 174, 112' : '188, 140, 82';
+
+        c.save();
+        // Overlapping drifting lobes create an organic misty cloud rather than a hard geometric circle.
+        const lobes = kind === 'track' ? 2 : 3;
+        for (let i = 0; i < lobes; ++i) {
+            const driftA = ang + i * 2.1 + (reduced ? 0 : t * (0.28 + i * 0.07));
+            const driftR = radius * (0.14 + 0.14 * (1 - clarity));
+            const lx = x + Math.cos(driftA) * driftR;
+            const ly = y + Math.sin(driftA * 0.85) * driftR;
+            const lr = radius * (i === 0 ? 1.0 : 0.78);
+            const g = c.createRadialGradient(lx, ly, lr * 0.08, lx, ly, lr);
+            g.addColorStop(0, `rgba(${inner}, ${(baseAlpha * (i === 0 ? 0.78 : 0.52)).toFixed(3)})`);
+            g.addColorStop(0.52, `rgba(${outer}, ${(baseAlpha * 0.34).toFixed(3)})`);
+            g.addColorStop(1, `rgba(${outer}, 0)`);
+            c.fillStyle = g;
+            c.beginPath();
+            c.arc(lx, ly, lr, 0, Math.PI * 2);
+            c.fill();
+        }
+        // Subtle floating mist motes when skill + stillness focus brings the scent into sharper clarity.
+        if (clarity > 0.48 && !reduced) {
+            const motes = kind === 'track' ? 2 : 4;
+            c.fillStyle = `rgba(${inner}, ${(baseAlpha * 0.65).toFixed(3)})`;
+            for (let m = 0; m < motes; ++m) {
+                const ma = ang + m * 1.57 + t * 0.45;
+                const mr = radius * (0.22 + 0.28 * ((m + 1) / motes));
+                const mx = x + Math.cos(ma) * mr;
+                const my = y + Math.sin(ma) * mr * 0.75 - ((t * 5 + m * 7) % 10);
+                c.beginPath();
+                c.arc(mx, my, 1.5 + clarity * 1.1, 0, Math.PI * 2);
+                c.fill();
+            }
+        }
+        if (hovered) {
+            c.beginPath();
+            c.arc(cx, cy, clamp(tile * 0.58, 12, 20), 0, Math.PI * 2);
+            c.strokeStyle = `rgba(${inner}, 0.72)`;
+            c.lineWidth = 1.4;
+            c.setLineDash([4, 4]);
+            c.stroke();
+        }
+        c.restore();
+    }
+
+    /** Misty atmospheric scent hazes over POIs and sneaking wolves, scaled by Scent skill + stillness focus,
+     *  plus a gentle expanding lavender-amber scent wave when actively smelling. */
     private drawLandmarks(ox: number, oy: number, tile: number) {
-        const s = this.s, p = this.p, c = p.ctx;
+        const s = this.s, c = this.p.ctx;
         if (s.battle) return;
-        const pulse = s.reducedMotion ? 1 : 0.78 + 0.22 * Math.sin(s.clock * 2.4);
-        // Active /smell expanding nose-sweep wave centered on the wolf.
+        const focus = s.scentFocus();
+        // Active /smell expanding soft mist wave centered on the wolf.
         const sweepAge = s.clock - s.scentSweepAt;
-        if (!s.reducedMotion && sweepAge >= 0 && sweepAge < 1.35) {
+        if (!s.reducedMotion && sweepAge >= 0 && sweepAge < 1.5) {
             const me = s.entities.get(s.selfId);
             if (me) {
                 const mx = ox + me.x * tile, my = oy + me.y * tile;
-                const t = sweepAge / 1.35;
-                const radius = tile * (1.2 + t * 14.0);
+                const t = sweepAge / 1.5;
+                const radius = tile * (1.0 + t * (10.0 + focus.skill * 6.0));
                 c.save();
                 c.beginPath();
                 c.arc(mx, my, radius, 0, Math.PI * 2);
-                c.strokeStyle = css(withAlpha(Amber, (1 - t) * 0.55));
-                c.lineWidth = 2.0 - t * 1.1;
+                c.strokeStyle = `rgba(196, 164, 240, ${((1 - t) * 0.42).toFixed(3)})`;
+                c.lineWidth = 4.0 - t * 2.6;
                 c.stroke();
                 c.restore();
             }
         }
-        // 1. Rough scent-interest points for unseen/sneaking wolves (same ~◈ visual symbol as uninspected POIs!).
+        // 1. Diffused scent clouds for unseen / sneaking wolves (wider & fainter at low skill; tightens when standing still).
         for (const pt of s.scentInterest) {
             const x = ox + pt.x * tile, y = oy + pt.y * tile;
-            this.drawScentInterestGlyph(x, y, tile, pt.strength, pulse, true);
+            this.drawScentMist(x, y, tile, 'wolf', `wolf:${Math.round(pt.x)}:${Math.round(pt.y)}`, pt.strength, focus.clarity, false);
         }
-        // 2. World landmarks / POIs: scent-only POIs share the unified ~◈ scent-interest symbol; discovered/close ones show their medallion.
+        // 2. World landmarks / POIs: light-purplish misty haze over the POI instead of a hard marker icon.
         for (const lm of s.landmarks) {
             const x = ox + lm.x * tile, y = oy + lm.y * tile;
-            const r = clamp(tile * 0.48, 10, 15);
-            if (lm.scentOnly && !lm.discovered) {
-                this.drawScentInterestGlyph(x, y, tile, 2, pulse, false);
-            } else {
-                const ringColor = lm.kind === 'trace' ? rgb(0xc8dcff) : lm.discovered ? Amber : Sage;
-                c.save();
-                c.beginPath();
-                c.arc(x, y, r, 0, Math.PI * 2);
-                c.fillStyle = 'rgba(17, 25, 27, 0.88)';
-                c.fill();
-                c.strokeStyle = css(withAlpha(ringColor, (lm.discovered ? 0.85 : 0.72) * pulse));
-                c.lineWidth = lm.discovered ? 1.6 : 1.4;
-                c.stroke();
-                c.font = font(clamp(Math.round(tile * 0.56), 11, 15), true);
-                c.fillStyle = css(withAlpha(ringColor, 0.96));
-                c.textAlign = 'center';
-                c.textBaseline = 'middle';
-                c.fillText(lm.glyph || '◈', x, y + 0.5);
-                c.restore();
-            }
-            s.hits.push({rect: rect(x - r - 3, y - r - 3, x + r + 3, y + r + 3), action: 'target', target: lm.id});
+            const hovered = s.hoveredEntity === lm.id;
+            const lmClarity = lm.discovered ? Math.max(focus.clarity, 0.72) : focus.clarity;
+            this.drawScentMist(x, y, tile, 'poi', lm.id, lm.discovered ? 2.6 : 1.8, lmClarity, hovered);
+            const hitR = clamp(tile * 0.75, 16, 26);
+            s.hits.push({rect: rect(x - hitR, y - hitR, x + hitR, y + hitR), action: 'target', target: lm.id});
         }
     }
 
@@ -1654,20 +1678,17 @@ export class GamePainter {
                 p.text(x + 15, y - 5, label, 9, Paper);
             }
         }
-        // Game's trails one has smelt out (doc 41): faint marks on their tiles in the animal's colour, fainter when old;
-        // pointing at one names it.
+        // Game's trails one has smelt out (doc 41): soft warm drifting mist wisps scaled by Scent skill & stillness.
+        const trackFocus = s.scentFocus();
         for (const track of objects(obj(s.snapshot, 'wild'), 'tracks')) {
-            const tint = rgb(parseInt(str(track, 'color', '#b89a74').replace('#', ''), 16) || 0xb89a74);
             const fresh = bool(track, 'fresh');
+            const clarity = clamp(trackFocus.clarity * (s.tracking ? 1.15 : 0.72) * (fresh ? 1.0 : 0.65), 0.16, 1);
             let named = false;
             for (const t of arr(track, 'tiles')) {
                 if (!Array.isArray(t) || t.length < 2) continue;
                 const tx = Number(t[0]), ty = Number(t[1]);
                 const x = ox + tx * tile, y = oy + ty * tile;
-                p.box(x + 1, y + 1, tile - 2, tile - 2, withAlpha(tint, s.tracking ? fresh ? 0.35 : 0.2 : fresh ? 0.16 : 0.08));
-                const size = clamp(Math.round(tile * 0.45), 8, 12);
-                const [gw, gh] = p.measure('∴', size, true);
-                p.text(x + tile / 2 - gw / 2, y + tile / 2 - gh / 2, '∴', size, withAlpha(tint, s.tracking ? fresh ? 0.95 : 0.7 : fresh ? 0.55 : 0.3), true);
+                this.drawScentMist(x + tile / 2, y + tile / 2, tile, 'track', `${str(track, 'name', 'game')}:${tx}:${ty}`, fresh ? 2.2 : 1.2, clarity, false);
                 if (!named && s.hover[0] >= x && s.hover[0] < x + tile && s.hover[1] >= y && s.hover[1] < y + tile) {
                     named = true;
                     const label = `${str(track, 'name', 'game')}'s trail · ${fresh ? 'fresh' : 'old'}`;

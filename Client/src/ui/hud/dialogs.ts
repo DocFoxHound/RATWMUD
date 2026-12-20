@@ -91,6 +91,29 @@ const FurSpotNames: Record<string, string> = {
     tail: 'TAIL',
 };
 
+function stableSelfKey(self: Json | null, includeVitals: boolean): unknown {
+    if (!self) return null;
+    // Strip 20 Hz volatile motion/recovery floats so open Character and Equipment sheets do not
+    // rebuild their DOM under the mouse cursor several times a second (fixing button hover-flash).
+    const out: Record<string, unknown> = {};
+    const skip = new Set([
+        'x', 'y', 'facing', 'moving', 'vx', 'vy', 'paceSpeed', 'topSpeed', 'staminaRecovery',
+        'postureRemaining', 'scentCues', 'scentInterest', 'landmarks', 'heard', 'seen',
+        'journal', 'clock', 'day', 'time', 'stamina', 'health', 'mana', 'manaMax',
+    ]);
+    for (const [k, v] of Object.entries(self)) {
+        if (skip.has(k)) continue;
+        out[k] = v;
+    }
+    if (includeVitals) {
+        out.health = Math.round(num(self, 'health', 100));
+        out.stamina = Math.round(num(self, 'stamina', 100) / 5) * 5;
+        out.mana = Math.round(num(self, 'mana', 0));
+        out.manaMax = Math.round(num(self, 'manaMax', 0));
+    }
+    return out;
+}
+
 export class Dialogs {
     private s: GameState;
     private portraits: Portraits;
@@ -137,7 +160,7 @@ export class Dialogs {
             m === 'people' ? [s.friends, s.friendRequestsIn, s.friendRequestsOut, s.account, s.peopleTab, s.knownWolves, s.knownOpen, this.knownFilter,
                 s.circles, s.circleInvites] : '',
             m === 'stories' ? [s.shelf] : '', m === 'book' ? [s.bookOpen, s.circles] : '',
-            m === 'inspect' ? s.safetyMarks : '', m === 'their_equipment' ? [s.inspectedCharacter, this.spot] : '', m === 'character' ? [self, s.reputation] : '',
+            m === 'inspect' ? s.safetyMarks : '', m === 'their_equipment' ? [s.inspectedCharacter, this.spot] : '', m === 'character' ? [stableSelfKey(self, false), s.reputation] : '',
             m === 'missions' ? s.missionBoard : '', m === 'mission_offer' ? s.missionOffer : '',
             m === 'letters' ? [s.lettersCase, s.letterDraftVersion, obj(self, 'names'), arr(s.snapshot, 'inventory')] : '',
             m === 'give' || m === 'lend' ? [s.giveTarget, arr(s.snapshot, 'inventory'), countText(self, 'cash')] : '',
@@ -148,9 +171,9 @@ export class Dialogs {
             m === 'inventory' || m === 'trade' || m === 'status' ? [arr(s.snapshot, 'inventory'), obj(s.snapshot, 'merchant'), countText(self, 'cash'), arr(self, 'loans'),
                 obj(s.snapshot, 'resource')] : '',
             m === 'trade' ? [s.shopVersion, s.shopStall, obj(obj(self, 'stall'), 'here'), s.dialogue?.inShop ? [s.dialogue.line, s.dialogue.name] : null] : '',
-            m === 'status' ? [self, s.battle && !s.battle.observer ? [s.battle.fighters.find(f => f.id === s.selfId), s.battle.acted, s.battle.turn] : null] : '',
+            m === 'status' ? [stableSelfKey(self, true), this.chosen, this.spot, s.battle && !s.battle.observer ? [s.battle.fighters.find(f => f.id === s.selfId), s.battle.acted, s.battle.turn] : null] : '',
             m === 'settings' ? [s.selectedColor, s.revealSpeed, s.reducedMotion, s.flatWorld, s.plainGlyphs, s.perfOverlay, s.storyWidth,
-                bool(s.snapshot, 'devTools'), s.environment.phase, s.hoverTooltips, s.soundVolume, s.mapScenes, s.howlMarks] : '']);
+                bool(s.snapshot, 'devTools'), s.environment.phase, s.hoverTooltips, s.soundVolume, s.mapScenes] : '']);
         if (key === this.key) return;
         this.key = key;
         const typing = document.activeElement === this.aliasInput;      // (Kept, and kept focused, as the sheet is rebuilt.)
@@ -199,7 +222,7 @@ export class Dialogs {
 
     /** A wolf as character select shows one (doc 81): its painted face beside a line or two, its profile below, both in
      *  its own fur; or, where there is one to show, its uploaded picture in place of both, the lines under it. */
-    private portrait(parent: HTMLElement, appearance: Json | null, artwork: string, lines: string[]) {
+    private portrait(parent: HTMLElement, appearance: Json | null, artwork: string, lines: string[], worn?: unknown) {
         if (artwork && artCache.get(artwork)) {
             const canvas = el('canvas', 'portrait', parent);
             canvas.width = 500;
@@ -238,7 +261,7 @@ export class Dialogs {
         canvas.width = 720;
         canvas.height = 572;
         const c = canvas.getContext('2d');
-        if (c) drawPortrait(c, this.portraits, appearance, 0, 0, canvas.width, canvas.height);
+        if (c) drawPortrait(c, this.portraits, appearance, 0, 0, canvas.width, canvas.height, undefined, {worn});
     }
 
     /** Its size and its height at the shoulder, as beside a portrait in the creator ("LARGE · 85 CM AT SHOULDER"):
@@ -249,8 +272,26 @@ export class Dialogs {
             .filter(Boolean).join(' · ');
     }
 
+    private sheetTabs(active: 'character' | 'status' | 'inventory') {
+        const tabs = el('div', 'sheet-tabs', this.panel);
+        const tab = (id: 'character' | 'status' | 'inventory', label: string) => {
+            const b = button(label, active === id ? 'sheet-tab active' : 'sheet-tab', tabs, () => {
+                if (this.s.modal !== id) {
+                    this.s.modal = id;
+                    this.key = '';
+                    this.update();
+                }
+            });
+            b.dataset.tab = id;
+        };
+        tab('character', 'CHARACTER');
+        tab('status', 'EQUIPMENT & LOADOUT');
+        tab('inventory', 'INVENTORY');
+    }
+
     private character(self: Json | null) {
         this.heading('CHARACTER / APPEARANCE', str(self, 'name', 'Your character'));
+        this.sheetTabs('character');
         el('div', 'label muted', this.panel, `AGE ${wholeCount(self, 'age', 18, 10000)}  ·  A STORY STILL UNFOLDING`);
         this.titles(self);
         // Storytellers (doc 58, 4): one's standing, or applying.
@@ -269,8 +310,10 @@ export class Dialogs {
             `(${envNumber(self, 'effectiveDexterity', 0, 100, dex).toFixed(1)} effective)   WISDOM ${envNumber(self, 'wisdom', 0, 100, 50).toFixed(0)}`);
         const cols = el('div', 'sheet-cols', this.panel);
         const left = el('div', 'sheet-col', cols);
+        const ownWorn = this.ownDoll(self, null);
         this.portrait(left, this.s.portraitAppearance(), str(self, 'artwork'),
-            [this.sizeLine(this.s.portraitAppearance(), num(self, 'shoulderHeightCm')) || 'YOUR SAVED APPEARANCE']);
+            [this.sizeLine(this.s.portraitAppearance(), num(self, 'shoulderHeightCm')) || 'YOUR SAVED APPEARANCE'],
+            [ownWorn.worn, ownWorn.starterName || 'starter_satchel']);
         if (str(self, 'artworkStatus') === 'pending')
             el('div', 'label gold', left, 'YOUR PORTRAIT IS WAITING FOR A DUNGEON MASTER · ONLY YOU SEE IT');
         const right = el('div', 'sheet-col', cols);
@@ -315,7 +358,8 @@ export class Dialogs {
             'Lore read at archives, beasts brought down, plants found, places been (doc 54)';
         button('YOUR PROFILE', 'secondary', actions, () => this.act('profile')).title =
             'What others see of your wolf (a description, what you are doing, glances), your status, and your OOC notes, lines and veils.';
-        button('CHARACTER SELECTION', 'primary', actions, () => this.act('leave_character'));
+        button('EQUIPMENT & LOADOUT', 'primary', actions, () => this.act('status')).title =
+            'View your body slots, worn equipment, vitals, attributes, and skills';
     }
 
     /** Injuries that outlast a fight (doc 38): acute ones with how bad and how much rest is left, lasting ones with when
@@ -920,18 +964,20 @@ export class Dialogs {
     }
 
     private inventory(self: Json | null) {
-        this.heading('BELONGINGS / EQUIPMENT', 'What you carry');
+        this.heading('BELONGINGS / INVENTORY', 'What you carry');
+        this.sheetTabs('inventory');
         this.belongings(self);
     }
 
     /** One's status (doc 33), laid out as an equipment screen: vitals, attributes, senses and skills on the left; the
      * wolf and what it wears (doc 35's slots) in the middle; what is wrong and where one stands on the right; and
-     * belongings below, a click on one showing it and what can be done with it. Opened from one's own card in a fight,
-     * or one's health and stamina out of one. */
+     * belongings below, a click on one showing it and what can be done with it. Opened from the Character menu,
+     * Inventory, one's own card in a fight, or one's health and stamina out of one. */
     private status(self: Json | null) {
         const s = this.s, b = s.battle && !s.battle.observer ? s.battle : null;
         const me = b?.fighters.find(f => f.id === s.selfId);
-        this.heading(b ? 'STATUS / EQUIPMENT · IN A FIGHT' : 'STATUS / EQUIPMENT', str(self, 'name', 'You'));
+        this.heading(b ? 'EQUIPMENT & LOADOUT · IN A FIGHT' : 'EQUIPMENT & LOADOUT', str(self, 'name', 'You'));
+        this.sheetTabs('status');
         el('div', 'label muted', this.panel, `AGE ${wholeCount(self, 'age', 18, 10000)}  ·  SOCIAL LEVEL ${Math.trunc(num(self, 'socialLevel', 1))} ` +
             `${str(obj(self, 'social'), 'title', 'Stranger').toUpperCase()}  ·  ${postureLabel(self).toUpperCase()}`);
         const screen = el('div', 'rpg', this.panel);
@@ -1053,11 +1099,6 @@ export class Dialogs {
         }
         if (num(self, 'fedHours') > 0) condition(`Fed · ${num(self, 'fedHours').toFixed(1)} h`,
             'Stamina comes back a tenth faster and rest heals a little faster. A meal shared with another lasts twice as long.');
-        const groomed = obj(self, 'groomed');
-        if (groomed) condition(`Well-groomed, by ${str(groomed, 'by')} · ${num(groomed, 'hours').toFixed(1)} h`,
-            bool(groomed, 'half') ? 'Self-groomed: half of a grooming\'s good, for two hours.'
-                : 'Until a day is out or your next full rest: wounds heal a tenth faster and set into lasting ones less often, residents who ' +
-                  'hardly know you warm to you sooner' + (bool(groomed, 'scent') ? ', and for now your scent carries less far.' : '.'));
         const downs = num(self, 'downsSinceRest');
         if (downs > 0) condition(`Down ${downs}× without a full rest`, 'Each time you go down you stay down longer, until you sleep six hours in a bed.');
         const rest = restLabel(self).replace(/^\s*·\s*/, '');
@@ -1132,6 +1173,7 @@ export class Dialogs {
         const nameOf = (id: string) => str(inventory.find(i => str(i, 'id') === id), 'name', id);
         const worn: Record<string, string> = {};
         for (const [slot, item] of Object.entries(obj(self, 'worn') ?? {})) if (typeof item === 'string') worn[slot] = nameOf(item);
+        if (worn.shoulders && !worn.back) worn.back = worn.shoulders;
         // The everyday satchel every wolf has sits on a free side of the chest.
         const starter = inventory.find(i => str(i, 'id') === 'starter_satchel');
         const starterSide = !starter ? '' : !worn.chest_left ? 'chest_left' : !worn.chest_right ? 'chest_right' : '';
@@ -1171,7 +1213,8 @@ export class Dialogs {
         canvas.width = own ? 420 : 516;
         canvas.height = own ? 420 : 410;
         const c = canvas.getContext('2d');
-        if (c) drawPortrait(c, this.portraits, doll.appearance, 0, 0, canvas.width, canvas.height, doll.artwork || undefined, {pad: 0.03});
+        const wornVisual = [doll.worn, doll.starterName || (doll.editable ? 'starter_satchel' : '')];
+        if (c) drawPortrait(c, this.portraits, doll.appearance, 0, 0, canvas.width, canvas.height, doll.artwork || undefined, {pad: 0.03, worn: wornVisual});
         const rightSlots = el('div', 'rpg-slots', sides);
         const slot = (parent: HTMLElement, name: string, holds: string, filled = '', onClick?: () => void, disabled = false, hint = '') => {
             const box = el(onClick ? 'button' : 'div', `rpg-slot${filled ? ' filled' : ''}`, parent) as HTMLElement;
@@ -1222,7 +1265,8 @@ export class Dialogs {
         canvas.width = 480;
         canvas.height = 382;
         const c = canvas.getContext('2d');
-        if (c) drawPortrait(c, this.portraits, doll.appearance, 0, 0, canvas.width, canvas.height, undefined, {pad: 0, radius: 6});
+        const wornVisual = [doll.worn, doll.starterName || (doll.editable ? 'starter_satchel' : '')];
+        if (c) drawPortrait(c, this.portraits, doll.appearance, 0, 0, canvas.width, canvas.height, undefined, {pad: 0, radius: 6, worn: wornVisual});
         const ns = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(ns, 'svg');
         svg.setAttribute('viewBox', '0 0 1033 821');
@@ -1497,8 +1541,6 @@ export class Dialogs {
         toggle(s.flatWorld ? 'World: Always flat' : 'World: Automatic', 'projection');
         toggle(s.plainGlyphs ? 'Map: Plain ASCII' : 'Map: Unicode', 'glyphs');
         toggle(s.hoverTooltips ? 'Pointer labels: On' : 'Pointer labels: Off', 'tooltips');
-        toggle(s.howlMarks ? 'Howl marks: On' : 'Howl marks: Off', 'howl_marks').title =
-            'Mark the way howls come from on the map for a minute (you still hear them)';
         toggle(s.mapScenes ? 'Scenes on the map: On · open ones near you' : 'Scenes on the map: Off', 'map_scenes').title =
             'Show open scenes near you on the minimap and World Map (and knock-to-join ones with a friend in them)';
         toggle(s.fightTips ? 'Fight tips: On' : 'Fight tips: Off', 'fighttips');
@@ -1506,10 +1548,13 @@ export class Dialogs {
         toggle(bool(obj(s.snapshot, 'self'), 'noHuntPartners') ? 'Hunting partners: Only those I invite' : 'Hunting partners: Anyone may join', 'huntpartners').title =
             'Whether anyone may join a hunt you start (your party and Chapter always may; you can invite anyone near)';
         toggle(bool(obj(s.snapshot, 'self'), 'noWorkPartners') ? 'Work partners: Only those I invite' : 'Work partners: Anyone may join', 'workpartners');
-        toggle(`Combat sound: ${s.soundVolume === 0 ? 'Off' : s.soundVolume < 0.45 ? 'Quiet' : s.soundVolume < 0.8 ? 'Normal' : 'Loud'}`, 'sound');
+        toggle(`Sound & ambience: ${s.soundVolume === 0 ? 'Off' : s.soundVolume < 0.45 ? 'Quiet' : s.soundVolume < 0.8 ? 'Normal' : 'Loud'}`, 'sound');
         toggle(s.perfOverlay ? 'Performance overlay: On' : 'Performance overlay: Off', 'perf');
         const width = s.storyWidth <= 360 ? 'Compact' : s.storyWidth <= 460 ? 'Balanced' : s.storyWidth <= 600 ? 'Wide' : 'Text-first';
         toggle(`Story column: ${width} (or drag its edge)`, 'split');
+        const sessionActions = el('div', 'sheet-actions', this.panel);
+        button('SWITCH CHARACTER', 'secondary', sessionActions, () => this.act('leave_character')).title =
+            'Leave this wolf and return to Character Selection';
         if (bool(s.snapshot, 'devTools')) {
             const dev = el('div', 'dev', this.panel);
             const group = (label: string, values: string[], action: string, names = values, active = '') => {
@@ -1553,7 +1598,8 @@ export class Dialogs {
             const left = el('div', 'sheet-col', cols);
             const inspected = s.inspectedCharacter;
             this.portrait(left, s.portraitAppearance(), str(inspected, 'artwork'), [str(inspected, 'lifeStage', 'adult').toUpperCase(),
-                this.sizeLine(s.portraitAppearance(), num(inspected, 'shoulderHeightCm'))].filter(Boolean));
+                this.sizeLine(s.portraitAppearance(), num(inspected, 'shoulderHeightCm'))].filter(Boolean),
+                [obj(obj(inspected, 'equipment'), 'worn'), obj(inspected, 'worn'), !bool(inspected, 'npc') ? 'starter_satchel' : '']);
             if (str(inspected, 'artwork')) {
                 const report = button('Report this portrait', 'secondary', left, () => s.reportPortrait(str(inspected, 'artwork')));
                 report.title = 'If a picture is not fit to be seen, a Dungeon Master will look at it again.';

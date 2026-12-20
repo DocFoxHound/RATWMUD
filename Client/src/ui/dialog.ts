@@ -49,6 +49,9 @@ function show<T>(build: (box: HTMLElement, done: (value: T) => void) => HTMLElem
             resolve(value);
         };
         const cancel = () => done(cancelled);
+        veil.addEventListener('mousedown', e => {
+            if (e.target === veil) cancel();
+        });
         // Enter confirms (from the text box or the confirming button; on Cancel it cancels, as a button does) and Escape
         // cancels; Tab stays in the dialog; no key reaches the game while it is open (typing still types). An IME's Enter
         // finishes the word, not the dialog.

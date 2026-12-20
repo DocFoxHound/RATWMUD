@@ -80,10 +80,22 @@ std::vector<OriginSpec> loadCatalog()
         spec.firstActionLabel = item.string("firstActionLabel");
         for (const auto& beat : item.array("intro"))
             if (beat.isObject() && !beat.string("text").empty())
-                spec.intro.push_back({beat.string("kicker"), beat.string("speaker"), beat.string("text")});
+            {
+                IntroBeat parsed{beat.string("kicker"), beat.string("speaker"), beat.string("text"), {}};
+                for (const auto& ch : beat.array("choices"))
+                    if (ch.isObject() && !ch.string("label").empty() && !ch.string("replyText").empty())
+                        parsed.choices.push_back({ch.string("label"), ch.string("replySpeaker"), ch.string("replyText")});
+                spec.intro.push_back(std::move(parsed));
+            }
         for (const auto& t : item.array("teaches"))
             if (t.isString() && !t.asString().empty())
                 spec.teaches.push_back(t.asString());
+        for (const auto& l : item.array("lessons"))
+            if (l.isString() && !l.asString().empty())
+                spec.lessons.push_back(l.asString());
+        for (const auto& k : item.array("starterKit"))
+            if (k.isString() && !k.asString().empty())
+                spec.starterKit.push_back(k.asString());
         for (const auto& sp : item.array("spawns"))
             if (sp.isObject())
                 spec.spawns.push_back({sp.string("cell"), sp.number("x", 0), sp.number("y", 0), sp.string("label")});
@@ -152,6 +164,8 @@ json::Value introEvent(const OriginSpec& spec)
     auto e = json::Value::object();
     e.add("type", "origin_intro");
     e.add("origin", spec.id);
+    e.add("tier", spec.tier);
+    e.add("warden", spec.warden);
     e.add("name", spec.name);
     e.add("region", spec.region);
     e.add("factionName", spec.factionName);
@@ -159,6 +173,14 @@ json::Value introEvent(const OriginSpec& spec)
     e.add("firstObjective", spec.firstObjective.empty() ? spec.welcome : spec.firstObjective);
     e.add("firstAction", spec.firstAction);
     e.add("firstActionLabel", spec.firstActionLabel);
+    auto lessons = json::Value::array();
+    for (const auto& l : spec.lessons)
+        lessons.push(l);
+    e.add("lessons", std::move(lessons));
+    auto kit = json::Value::array();
+    for (const auto& k : spec.starterKit)
+        kit.push(k);
+    e.add("starterKit", std::move(kit));
     auto beats = json::Value::array();
     for (const auto& b : spec.intro)
     {
@@ -166,6 +188,19 @@ json::Value introEvent(const OriginSpec& spec)
         o.add("kicker", b.kicker);
         o.add("speaker", b.speaker);
         o.add("text", b.text);
+        if (!b.choices.empty())
+        {
+            auto choices = json::Value::array();
+            for (const auto& ch : b.choices)
+            {
+                auto co = json::Value::object();
+                co.add("label", ch.label);
+                co.add("replySpeaker", ch.replySpeaker);
+                co.add("replyText", ch.replyText);
+                choices.push(std::move(co));
+            }
+            o.add("choices", std::move(choices));
+        }
         beats.push(std::move(o));
     }
     if (beats.items().empty() && !spec.welcome.empty())

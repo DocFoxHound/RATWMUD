@@ -3023,6 +3023,13 @@ void Game::lobby(Connection* c, bool ok, const std::string& message)
             item.add("name", character.name);
             item.add("age", character.age);
             item.add("appearance", wire::appearance(character.appearance));
+            if (!character.worn.empty())
+            {
+                auto worn = Value::object();
+                for (const auto& [slot, wornItem] : character.worn)
+                    worn.add(slot, wornItem);
+                item.add("worn", std::move(worn));
+            }
             if (!character.gift.empty())
             {
                 item.add("gift", character.gift);
@@ -3195,7 +3202,7 @@ bool Game::enterCharacter(Connection* c, const std::string& actor, const std::st
     sendSnapshot(c);
     sendProfile(c);                                // Their profile and account as a person (doc 50).
     tiesOnEnter(actor);                            // A tie made while they were away (doc 52, 4).
-    if (!player.origin.empty() && !player.skipTutorial && !player.originStarted)
+    if (!player.origin.empty() && !player.originStarted)
     {
         player.originStarted = true;
         if (auto* live = world_.entity(actor))
@@ -3203,13 +3210,23 @@ bool Game::enterCharacter(Connection* c, const std::string& actor, const std::st
         if (characters_.count(actor))
             characters_[actor].originStarted = true;
         record(Character, actor);
-        if (const auto* spec = origins::find(player.origin))
+        if (player.skipTutorial)
         {
-            send(c, origins::introEvent(*spec));
-            system(c, "Opening Questline — " + spec->name + " (" + spec->region + "):\n" + spec->welcome +
-                          "\n(Check the Active Quests tracker on the right, or open your Journal anytime.)");
+            if (const auto* spec = origins::find(player.origin))
+                system(c, "Skipped opening tutorial for " + spec->name + ". Your starting kit (" +
+                              std::string(spec->warden ? "Black Cloak with Silver Hemming, " : "") +
+                              "Satchel, Leg guards & paw boots, and 2 Prepared meals) is already equipped and packed.");
         }
-        world_.recordEvent({"welcome", actor, player.origin, player.cellId, 0, 0, player.origin, 0, 0, player.origin});
+        else
+        {
+            if (const auto* spec = origins::find(player.origin))
+            {
+                send(c, origins::introEvent(*spec));
+                system(c, "Opening Questline — " + spec->name + " (" + spec->region + "):\n" + spec->welcome +
+                              "\n(Check the Active Quests tracker on the right, or open your Journal anytime.)");
+            }
+            world_.recordEvent({"welcome", actor, player.origin, player.cellId, 0, 0, player.origin, 0, 0, player.origin});
+        }
     }
     for (const auto& words : hostNotes)
         system(c, "While you were away: " + words);
@@ -3709,6 +3726,19 @@ bool Game::makeWolf(Connection* c, const NewWolf& w)
         // Warm starting personal standing (+12) with the origin's matching faction (never forced membership!).
         if (!spec->faction.empty() && !(w.warden && w.tier == "quickened"))
             player.factionStanding[spec->faction] = spec->startingStanding;
+        // Every fresh wolf starts with basic non-weapon travel gear (both when playing the tutorial AND when skipping it).
+        if (world_.society().canCreate(newId, "satchel", 1))
+        {
+            world_.society().create(newId, "satchel", 1, "starting travel kit");
+            player.worn["chest_left"] = "satchel";
+        }
+        if (world_.society().canCreate(newId, "leg_guards", 1))
+        {
+            world_.society().create(newId, "leg_guards", 1, "starting travel kit");
+            player.worn["paws"] = "leg_guards";
+        }
+        if (world_.society().canCreate(newId, "meal", 2))
+            world_.society().create(newId, "meal", 2, "starting travel kit");
     }
     World::applyBuild(player, w.build);
     if (auto& person = personOf(c->accountUsername); person.firstCharacter.empty())
@@ -3723,7 +3753,7 @@ bool Game::makeWolf(Connection* c, const NewWolf& w)
         if (world_.society().canCreate(newId, "warden_cloak", 1))
         {
             world_.society().create(newId, "warden_cloak", 1, "warden order issue");
-            player.worn["shoulders"] = "warden_cloak";
+            player.worn["back"] = "warden_cloak";
         }
         player.titles.push_back(StoryTitle{"Warden", "realm", "warden_order", "warden_order", world_.calendarDays(), -1.0});
     }
@@ -5329,9 +5359,6 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
         if (e.npc && !e.dead && apart <= 3 && !lodgingOf(view.self.id))
             if (const auto* life = world_.society().resident(e.id); life && !life->homeCell.empty())
                 actions.push("ask to lodge");
-        // Grooming (doc 55, 7): a wolf within 1.5 tiles, both out of a fight.
-        if (e.id != view.self.id && !e.dead && apart <= 1.5 && !world_.inBattle(view.self.id) && !world_.inBattle(e.id) && !e.transient)
-            actions.push("groom");
         // Giving (doc 55, 3): to any wolf within 2 tiles, both out of a fight; lending, to a player.
         if (e.id != view.self.id && !e.dead && apart <= 2 && !world_.inBattle(view.self.id) && !world_.inBattle(e.id) && !e.transient)
         {
@@ -7364,34 +7391,21 @@ void Game::command(Connection* c, const std::string& raw)
                 system(c, world_.cell(player->cellId)->description + "\n" +
                               wire::environmentDescription(*world_.cell(player->cellId), world_.environmentAt(player->cellId)));
             else if (action == "listen")
-                system(c, "You pause to listen. Hearing skill, ear health, distance and barriers shape what you hear. Weather and "
-                          "wind can mask sound. Sneaking quiets pawsteps; voices keep their selected volume.");
+            {
+                // Listening updates auditory awareness visually without dumping tutorial chatter into chat.
+            }
             else if (action == "smell")
             {
-                // Active /smell sweep lights up nearby POI scent-interest icons and rough locations of sneaking wolves for 15s!
-                scentPulseUntil_[id] = world_.time() + 15.0;
-                const auto cues = world_.scentCues(id);
+                // Active /smell sweep intensifies misty scent hazes for POIs, trails, and sneaking wolves for 18s.
+                scentPulseUntil_[id] = world_.time() + 18.0;
                 const auto lmHits = world_.landmarkScentHits(id);
                 if (player->smell <= 0 || player->noseHealth <= 0)
                     system(c, "You cannot distinguish scents with your nose in its current condition.");
                 else
                 {
-                    static const char* bearings[] = {"east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"};
-                    bool anyWolfCue = false;
-                    std::string message;
-                    for (const auto& cue : cues)
-                    {
-                        if (cue.landmark)
-                            continue;
-                        anyWolfCue = true;
-                        if (!message.empty())
-                            message += ' ';
-                        message += std::string(cue.strength == 1 ? "Faint" : "A distinct") + " wolf scent reaches you from roughly " +
-                                   bearings[cue.sector] + (cue.windborne ? ", carried on the wind." : " through the nearby air.");
-                    }
-                    // Landmark scents: if standing right beside a landmark, give its deep nose reading and emit `poi smelled`!
+                    // Close landmark: give its rich atmospheric scent reading and emit `poi smelled` for quests.
+                    // Distant landmarks and sneaking wolves are conveyed visually via skill-scaled misty hazes on the map.
                     bool toldCloseLandmark = false;
-                    int toldFarLandmarks = 0;
                     for (const auto& hit : lmHits)
                     {
                         const auto* lm = world_.landmark(hit.id);
@@ -7407,30 +7421,10 @@ void Game::command(Connection* c, const std::string& raw)
                             world_.recordEvent({"poi smelled", id, lm->id, lm->cellId, 0, 0, {}, int(lm->x), int(lm->y), lm->kind});
                             sharePoiActionWithParty(*player, *lm, "poi smelled", "scents", body);
                         }
-                        else if (hit.distance > 3.0 && toldFarLandmarks++ < 3)
-                        {
-                            if (!message.empty())
-                                message += '\n';
-                            const std::string strengthWord = hit.strength >= 3 ? "Strong" : hit.strength == 2 ? "Distinct" : "Faint";
-                            message += strengthWord + " scent from roughly " + bearings[hit.sector] +
-                                       (hit.windborne ? " (carried on the wind): " : ": ") + hit.summary + ".";
-                        }
-                    }
-                    if (!message.empty())
-                        system(c, message);
-                    else if (!toldCloseLandmark)
-                    {
-                        bool visibleScent = false;
-                        for (const auto& [other, e] : world_.entities())
-                            if (other != id && world_.shown(id, other) && world_.scentClarity(id, other) > 0)
-                                visibleScent = true;
-                        system(c, visibleScent ? "You catch the scent of nearby wolves you can already see. No additional unseen scent reaches you."
-                                               : "No distinct unseen scent reaches you right now. That does not mean you are alone.");
                     }
                 }
-                // Out in the wild the nose finds game's trails too (doc 41), marked faintly on the map for a while.
-                if (const auto tracks = world_.smellTracks(id); tracks.ok)
-                    system(c, tracks.message);
+                // Out in the wild the nose finds game trails (drawn as misty trails on the map).
+                world_.smellTracks(id);
                 // Active social & scent NPC investigation trails (shared across your whole party!).
                 if (const auto trail = world_.sniffTrailCase(id, true, partyMemberIds(id)); trail.ok)
                 {
@@ -7439,12 +7433,6 @@ void Game::command(Connection* c, const std::string& raw)
                 }
                 // Faction scent-sweep / hidden cache checks in the current cell.
                 onFactionMissionPoi(id, {}, player->cellId, "smell");
-                // Whose work the masterworks near by are, by the maker's scent on them (doc 35, Part 4).
-                int told = 0;
-                for (const auto& mark : world_.marksSmelt(id))
-                    if (told++ < 3)
-                        system(c, "A maker's scent reaches you from something " + labelFor(id, mark.holder) + " carries: " +
-                                      itemLabel(id, mark.item) + ".");
                 world_.trainNose(id);                   // The nose sharpens with use.
             }
             else if (action == "session_end")
@@ -7456,7 +7444,6 @@ void Game::command(Connection* c, const std::string& raw)
             else if (action == "wait")
             {
                 world_.stop(id);
-                system(c, "You settle and let the scene unfold.");
             }
             else
             {
@@ -8852,24 +8839,8 @@ void Game::landmarkTick(double real)
             if (dist <= lm->radius)
                 discoverLandmark(c, *player, *lm);
         }
-        // 2. Ambient downwind scent drift: pulls wolves off the road toward nearby scented landmarks!
-        for (const auto& hit : world_.landmarkScentHits(player->id))
-        {
-            if (hit.distance <= 5.0 || hit.clarity < 0.35)
-                continue;
-            const std::string key = player->id + "|" + hit.id;
-            if (landmarkWhispered_.count(key) && t - landmarkWhispered_[key] < 180.0)
-                continue;
-            landmarkWhispered_[key] = t;
-            const bool known = player->discoveredLandmarks.count(hit.id) > 0;
-            if (!known || hit.windborne)
-            {
-                system(c, std::string("Your nose catches a drift of ") + hit.summary +
-                              (hit.windborne ? " carried on the wind from the " : " from roughly ") +
-                              bearings[hit.sector] + ".");
-            }
-            break; // At most one ambient scent whisper per tick per wolf.
-        }
+        // 2. Ambient downwind landmark scents are now rendered visually as misty lavender hazes on the map
+        //    (rather than flooding the roleplay chat window with repetitive scent drift notices).
     }
 }
 

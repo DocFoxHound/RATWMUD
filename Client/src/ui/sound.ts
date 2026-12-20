@@ -1,28 +1,127 @@
-// The fight's sounds (Docs/Design/37-combat-feel.md, phase 3), the game's first: short and soft, made in the browser
-// from noise and tones as they are needed, so there are no sound files to fetch. A bite is a snap and a thump; a sword's
-// cut a swish; a miss a whiff; fire a roar that swells and fades; a fall a low thud; one's own turn a two-note chime.
-// Volume 0 is silent (Settings: Combat sound). Browsers start sound only after the player has done something on the
-// page; until then nothing plays, and nothing fails.
+// Game & UI audio engine (Web Audio API, 100% procedural — zero external audio assets to fail or block):
+//  - Menu & UI feedback: soft parchment/wood clicks, sheet open/close, leather & buckle equip clink, quest chimes.
+//  - Combat cues: bite, graze, blade cut, guard block, body shove, miss, fire/burn, charge, fall, rise, turn, truce, over.
+//  - Magic / Gift cues: crystalline Gift shimmer ('magic') and resonant Quickened surge ('quickened').
+//  - Exploration cues: wolf inhale/sniff ('smell'), meal ('eat'), rest exhale ('rest').
+//  - Continuous weather & environment ambience: rain patter (muffled indoors), storm wind + distant rolling thunder,
+//    snow/sandstorm wind gusts, and quiet outdoor breeze — smoothly cross-faded with zero clicks or pops.
+// Volume 0 is silent (Settings: Sound & ambience). Browsers unlock audio only after the first user gesture;
+// until then nothing plays, and nothing fails.
 
 type Ctx = AudioContext;
+
+interface AmbienceNodes {
+    rainSrc: AudioBufferSourceNode;
+    rainFilter: BiquadFilterNode;
+    rainGain: GainNode;
+    windSrc: AudioBufferSourceNode;
+    windFilter: BiquadFilterNode;
+    windLfo: OscillatorNode;
+    windLfoDepth: GainNode;
+    windGain: GainNode;
+}
 
 export class Sound {
     private ctx: Ctx | null = null;
     private noise: AudioBuffer | null = null;
+    private pinkNoise: AudioBuffer | null = null;
     private out: GainNode | null = null;
-    private last = new Map<string, number>();           // When each cue last played: a burst of the same is played once.
+    private amb: AmbienceNodes | null = null;
+    private last = new Map<string, number>();           // Debounce bursts of the same cue.
+    private nextThunderAt = 0;
+    private disposed = false;
 
-    /** Plays a cue (a fight line's kind: see fightFx.ts Cues) at a volume 0..1. */
+    /** Plays a cue (UI, combat, magic, exploration, quest) at a volume 0..1. */
     play(cue: string, volume: number) {
-        if (volume <= 0) return;
+        if (this.disposed || volume <= 0) return;
         const ctx = this.context();
         if (!ctx || !this.out) return;
         const now = ctx.currentTime;
-        if (now - (this.last.get(cue) ?? -1) < 0.06) return;
+        const minGap = cue === 'uiClick' ? 0.05 : 0.06;
+        if (now - (this.last.get(cue) ?? -1) < minGap) return;
         this.last.set(cue, now);
-        this.out.gain.setValueAtTime(volume * 0.8, now);
+        this.out.gain.setTargetAtTime(Math.max(0, Math.min(1, volume)) * 0.8, now, 0.015);
         const recipe = Recipes[cue];
         if (recipe) recipe(this, ctx, now);
+    }
+
+    /** Updates the continuous weather & outdoor ambience bed smoothly each frame. */
+    setAmbience(weather: string, intensity: number, outdoors: boolean, volume: number) {
+        if (this.disposed) return;
+        if (volume <= 0) {
+            if (this.amb && this.ctx) {
+                const now = this.ctx.currentTime;
+                this.amb.rainGain.gain.setTargetAtTime(0, now, 0.25);
+                this.amb.windGain.gain.setTargetAtTime(0, now, 0.25);
+            }
+            return;
+        }
+        // Only spin up continuous loops once AudioContext already exists and is running (after a user gesture).
+        if (!this.ctx || this.ctx.state !== 'running') return;
+        const amb = this.ensureAmbience(this.ctx);
+        if (!amb) return;
+
+        const now = this.ctx.currentTime;
+        const w = (weather || 'clear').toLowerCase();
+        const strength = Math.max(0.25, Math.min(1.5, Number.isFinite(intensity) ? intensity : 1));
+        const master = Math.max(0, Math.min(1, volume));
+        const indoorMuffle = outdoors ? 1 : 0.36;
+
+        let rainTarget = 0;
+        let rainFreq = outdoors ? 2200 : 720;
+        let windTarget = 0;
+        let windFreq = outdoors ? 420 : 210;
+
+        if (w === 'rain') {
+            rainTarget = 0.055 * strength * indoorMuffle * master;
+            rainFreq = outdoors ? 2400 : 680;
+            windTarget = 0.015 * strength * indoorMuffle * master;
+            windFreq = outdoors ? 360 : 180;
+        } else if (w === 'storm') {
+            rainTarget = 0.085 * strength * indoorMuffle * master;
+            rainFreq = outdoors ? 2800 : 740;
+            windTarget = 0.045 * strength * indoorMuffle * master;
+            windFreq = outdoors ? 520 : 240;
+            if (this.nextThunderAt === 0) {
+                this.nextThunderAt = now + 5 + Math.random() * 8;
+            } else if (now >= this.nextThunderAt) {
+                this.nextThunderAt = now + 11 + Math.random() * 14;
+                this.distantThunder(this.ctx, now, master * (outdoors ? 0.26 : 0.14));
+            }
+        } else if (w === 'snow' || w === 'sandstorm') {
+            windTarget = (w === 'sandstorm' ? 0.055 : 0.036) * strength * indoorMuffle * master;
+            windFreq = w === 'sandstorm' ? (outdoors ? 680 : 260) : (outdoors ? 480 : 210);
+        } else if (w === 'fog' || w === 'overcast') {
+            windTarget = outdoors ? 0.014 * strength * master : 0;
+            windFreq = 300;
+        } else {
+            // Clear: subtle open-air breeze outdoors, quiet shelter indoors.
+            windTarget = outdoors ? 0.009 * strength * master : 0;
+            windFreq = 260;
+        }
+
+        if (w !== 'storm') this.nextThunderAt = 0;
+
+        amb.rainFilter.frequency.setTargetAtTime(rainFreq, now, 0.4);
+        amb.rainGain.gain.setTargetAtTime(rainTarget, now, 0.45);
+        amb.windFilter.frequency.setTargetAtTime(windFreq, now, 0.5);
+        amb.windGain.gain.setTargetAtTime(windTarget, now, 0.5);
+    }
+
+    /** Cleanly stops ambient audio loops and closes the context when leaving the game view. */
+    dispose() {
+        this.disposed = true;
+        if (this.amb) {
+            try { this.amb.rainSrc.stop(); } catch { /* already stopped */ }
+            try { this.amb.windSrc.stop(); } catch { /* already stopped */ }
+            try { this.amb.windLfo.stop(); } catch { /* already stopped */ }
+            this.amb = null;
+        }
+        if (this.ctx) {
+            void this.ctx.close().catch(() => undefined);
+            this.ctx = null;
+        }
+        this.out = null;
     }
 
     private context(): Ctx | null {
@@ -40,12 +139,87 @@ export class Sound {
         }
         this.out = this.ctx.createGain();
         this.out.connect(this.ctx.destination);
-        // A second of white noise, shared by everything that hisses.
-        const length = this.ctx.sampleRate;
+        // Two seconds of white noise (crisp transients) and pink-ish noise (warm wind/rain beds).
+        const length = this.ctx.sampleRate * 2;
         this.noise = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
-        const data = this.noise.getChannelData(0);
-        for (let i = 0; i < length; ++i) data[i] = Math.random() * 2 - 1;
+        this.pinkNoise = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+        const white = this.noise.getChannelData(0);
+        const pink = this.pinkNoise.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < length; ++i) {
+            const w = Math.random() * 2 - 1;
+            white[i] = w;
+            b0 = 0.99886 * b0 + w * 0.0555179;
+            b1 = 0.99332 * b1 + w * 0.0750759;
+            b2 = 0.96900 * b2 + w * 0.1538520;
+            b3 = 0.86650 * b3 + w * 0.3104856;
+            b4 = 0.55000 * b4 + w * 0.5329522;
+            b5 = -0.7616 * b5 - w * 0.0168980;
+            pink[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11));
+            b6 = w * 0.115926;
+        }
         return this.ctx;
+    }
+
+    private ensureAmbience(ctx: Ctx): AmbienceNodes | null {
+        if (this.amb) return this.amb;
+        if (!this.pinkNoise || !this.noise) return null;
+        try {
+            const rainSrc = ctx.createBufferSource();
+            rainSrc.buffer = this.pinkNoise;
+            rainSrc.loop = true;
+            const rainFilter = ctx.createBiquadFilter();
+            rainFilter.type = 'lowpass';
+            rainFilter.frequency.value = 1800;
+            rainFilter.Q.value = 0.7;
+            const rainGain = ctx.createGain();
+            rainGain.gain.value = 0;
+            rainSrc.connect(rainFilter).connect(rainGain).connect(ctx.destination);
+            rainSrc.start();
+
+            const windSrc = ctx.createBufferSource();
+            windSrc.buffer = this.pinkNoise;
+            windSrc.loop = true;
+            const windFilter = ctx.createBiquadFilter();
+            windFilter.type = 'bandpass';
+            windFilter.frequency.value = 360;
+            windFilter.Q.value = 1.4;
+            const windLfo = ctx.createOscillator();
+            windLfo.type = 'sine';
+            windLfo.frequency.value = 0.14;
+            const windLfoDepth = ctx.createGain();
+            windLfoDepth.gain.value = 95;
+            windLfo.connect(windLfoDepth).connect(windFilter.frequency);
+            const windGain = ctx.createGain();
+            windGain.gain.value = 0;
+            windSrc.connect(windFilter).connect(windGain).connect(ctx.destination);
+            windSrc.start();
+            windLfo.start();
+
+            this.amb = {rainSrc, rainFilter, rainGain, windSrc, windFilter, windLfo, windLfoDepth, windGain};
+            return this.amb;
+        } catch {
+            return null;
+        }
+    }
+
+    private distantThunder(ctx: Ctx, at: number, peak: number) {
+        if (!this.pinkNoise) return;
+        const src = ctx.createBufferSource();
+        src.buffer = this.pinkNoise;
+        src.loop = true;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(160, at);
+        filter.frequency.exponentialRampToValueAtTime(52, at + 2.6);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.01, peak), at + 0.22);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.005, peak * 0.55), at + 0.95);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 2.8);
+        src.connect(filter).connect(gain).connect(ctx.destination);
+        src.start(at);
+        src.stop(at + 2.9);
     }
 
     /** Noise through a filter, shaped by an envelope: `freq` may sweep from its first value to its second. */
@@ -85,14 +259,83 @@ export class Sound {
 }
 
 const Recipes: Record<string, (s: Sound, ctx: Ctx, at: number) => void> = {
-    // A wolf's howl, heard (doc 51, Phase 6): rising, held, falling; fainter from far off.
-    howl: (s, ctx, at) => {
-        s.tone(ctx, at, 0.7, 0.22, 330, 520, 'sine', 0.25);
-        s.tone(ctx, at + 0.65, 1.0, 0.2, 520, 380, 'sine', 0.05);
+    // --- Menu & UI ---
+    uiClick: (s, ctx, at) => {
+        s.tone(ctx, at, 0.045, 0.09, 340, 210, 'triangle', 0.003);
+        s.hiss(ctx, at, 0.028, 0.06, 'bandpass', [1900, 1200], 2.0, 0.002);
     },
-    howlFar: (s, ctx, at) => {
-        s.tone(ctx, at, 0.8, 0.08, 330, 500, 'sine', 0.3);
-        s.tone(ctx, at + 0.75, 1.1, 0.07, 500, 370, 'sine', 0.05);
+    uiOpen: (s, ctx, at) => {
+        s.hiss(ctx, at, 0.11, 0.09, 'bandpass', [900, 2200], 1.2, 0.015);
+        s.tone(ctx, at + 0.01, 0.14, 0.08, 330, 440, 'sine', 0.015);
+    },
+    uiClose: (s, ctx, at) => {
+        s.hiss(ctx, at, 0.09, 0.07, 'bandpass', [1700, 750], 1.2, 0.01);
+        s.tone(ctx, at, 0.12, 0.07, 370, 247, 'sine', 0.01);
+    },
+    equip: (s, ctx, at) => {
+        // Tactile leather strap pull + subtle brass buckle clink.
+        s.hiss(ctx, at, 0.09, 0.16, 'lowpass', [950, 420], 0.9, 0.01);
+        s.tone(ctx, at + 0.045, 0.13, 0.11, 1480, 1380, 'triangle', 0.004);
+        s.tone(ctx, at + 0.065, 0.11, 0.08, 2217, 2140, 'sine', 0.004);
+    },
+    questStart: (s, ctx, at) => {
+        s.tone(ctx, at, 0.55, 0.13, 293.66, 293.66, 'triangle', 0.03);
+        s.tone(ctx, at + 0.12, 0.65, 0.14, 440, 440, 'triangle', 0.03);
+        s.tone(ctx, at + 0.24, 0.72, 0.10, 587.33, 587.33, 'sine', 0.04);
+    },
+    questStep: (s, ctx, at) => {
+        s.tone(ctx, at, 0.22, 0.11, 587.33, 587.33, 'sine', 0.01);
+        s.tone(ctx, at + 0.09, 0.34, 0.11, 880, 880, 'sine', 0.01);
+    },
+    questDone: (s, ctx, at) => {
+        s.tone(ctx, at, 0.45, 0.12, 293.66, 293.66, 'triangle', 0.02);
+        s.tone(ctx, at + 0.11, 0.48, 0.12, 369.99, 369.99, 'triangle', 0.02);
+        s.tone(ctx, at + 0.22, 0.55, 0.13, 440, 440, 'sine', 0.02);
+        s.tone(ctx, at + 0.34, 0.75, 0.14, 587.33, 587.33, 'sine', 0.02);
+    },
+
+    // --- Exploration & Survival ---
+    smell: (s, ctx, at) => {
+        // Two soft wolf inhales catching scent on the wind.
+        s.hiss(ctx, at, 0.13, 0.16, 'bandpass', [1100, 2100], 2.4, 0.03);
+        s.hiss(ctx, at + 0.16, 0.15, 0.14, 'bandpass', [1300, 2400], 2.6, 0.03);
+    },
+    eat: (s, ctx, at) => {
+        s.hiss(ctx, at, 0.07, 0.14, 'bandpass', [1800, 900], 1.6, 0.008);
+        s.hiss(ctx, at + 0.11, 0.08, 0.12, 'bandpass', [1600, 850], 1.6, 0.008);
+        s.tone(ctx, at + 0.18, 0.24, 0.08, 392, 440, 'sine', 0.03);
+    },
+    rest: (s, ctx, at) => {
+        s.hiss(ctx, at, 0.32, 0.09, 'lowpass', [700, 320], 0.8, 0.08);
+        s.tone(ctx, at + 0.05, 0.36, 0.07, 261.6, 220, 'sine', 0.06);
+    },
+
+    // --- Magic / Gifts / Quickening ---
+    magic: (s, ctx, at) => {
+        s.hiss(ctx, at, 0.42, 0.15, 'bandpass', [1200, 3600], 2.2, 0.06);
+        s.tone(ctx, at, 0.38, 0.12, 523.25, 783.99, 'sine', 0.02);
+        s.tone(ctx, at + 0.07, 0.42, 0.10, 659.25, 1046.5, 'sine', 0.02);
+        s.tone(ctx, at + 0.15, 0.48, 0.09, 987.77, 1318.5, 'triangle', 0.02);
+    },
+    quickened: (s, ctx, at) => {
+        s.tone(ctx, at, 0.65, 0.22, 92, 185, 'triangle', 0.08);
+        s.hiss(ctx, at + 0.04, 0.55, 0.22, 'bandpass', [900, 4200], 1.8, 0.08);
+        s.tone(ctx, at + 0.08, 0.52, 0.14, 587.33, 1174.66, 'sine', 0.02);
+        s.tone(ctx, at + 0.16, 0.58, 0.12, 880, 1760, 'sine', 0.02);
+    },
+
+    // --- Combat ---
+    fightStart: (s, ctx, at) => {
+        s.tone(ctx, at, 0.35, 0.26, 130, 75, 'triangle', 0.01);
+        s.tone(ctx, at + 0.18, 0.48, 0.22, 196, 146.8, 'triangle', 0.02);
+    },
+    guard: (s, ctx, at) => {
+        s.hiss(ctx, at, 0.07, 0.24, 'highpass', [1800, 1200], 1.1, 0.004);
+        s.tone(ctx, at, 0.16, 0.18, 620, 390, 'triangle', 0.004);
+    },
+    shove: (s, ctx, at) => {
+        s.tone(ctx, at, 0.24, 0.42, 135, 52, 'sine', 0.008);
+        s.hiss(ctx, at + 0.02, 0.18, 0.26, 'lowpass', [680, 240], 0.9, 0.01);
     },
     // A snap of teeth and a thump of the body.
     bite: (s, ctx, at) => {

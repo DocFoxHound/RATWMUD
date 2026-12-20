@@ -18,11 +18,19 @@ struct SpawnSpot
     std::string label;
 };
 
+struct IntroChoice
+{
+    std::string label;
+    std::string replySpeaker;
+    std::string replyText;
+};
+
 struct IntroBeat
 {
     std::string kicker;
     std::string speaker;
     std::string text;
+    std::vector<IntroChoice> choices;
 };
 
 struct OriginSpec
@@ -39,6 +47,8 @@ struct OriginSpec
     double startingStanding = 12.0;
     std::string hq;             // Human-readable Headquarters location for missions & joining
     std::vector<std::string> teaches;
+    std::vector<std::string> lessons;
+    std::vector<std::string> starterKit;
     std::vector<SpawnSpot> spawns;
     std::string welcome;
     std::string questTitle;

@@ -5260,9 +5260,29 @@ bool World::continueSchedules(double budgetMs)
                     stop(e.id);
                     e.activity = task + Dash + reason;
                 }
-                // Bodies: no two stand on one point. Near the goal, someone else on it, they take a spot of their own
-                // beside it; and they are there once on either, or once near enough for the day's work (the society's
-                // 1.2 tiles) with the goal taken: a crowd at a counter stops pressing in.
+                // Bodies: no two stand on one point. Awake outdoor NPCs (market folk, wharf hands, townsfolk)
+                // gently stroll around their post every ~25-35s instead of standing frozen like statues all day.
+                const bool sleeping = task == "sleep"sv || task == "sleeping by the warm wall"sv;
+                if (!e.offstage && !sleeping && !onErrand && e.state != "talking"sv)
+                {
+                    if (const auto* gc = cell(goalCell); gc && gc->outdoors && e.cellId == goalCell && distance(e.position, target) <= 8.5)
+                    {
+                        const std::size_t idHash = std::hash<std::string>{}(e.id);
+                        const long long period = 24 + static_cast<long long>(idHash % 15);
+                        const long long phase = static_cast<long long>((idHash >> 8) % static_cast<std::size_t>(period));
+                        const long long bucket = (static_cast<long long>(time_) + phase) / period;
+                        const std::size_t h = std::hash<std::string>{}(e.id + "|" + std::to_string(bucket));
+                        if ((h % 10) < 7)
+                        {
+                            const double angle = double((h >> 4) % 360) * 0.017453292519943295;
+                            const double dist = 2.0 + double((h >> 13) % 45) * 0.1;
+                            const Vec2 cand{std::floor(target.x + std::cos(angle) * dist) + 0.5,
+                                            std::floor(target.y + std::sin(angle) * dist) + 0.5};
+                            if (standable(goalCell, cand) && !spotTaken(e, goalCell, cand))
+                                target = cand;
+                        }
+                    }
+                }
                 const bool crowded = standing_.count(goalCell) > 0;   // (Anyone on the stage there to take its spot.)
                 const bool close = e.cellId == goalCell && distance(e.position, target) <= 3;
                 // There already, on the goal or near enough with it taken, needs no spot of their own looked for (each
@@ -5280,7 +5300,7 @@ bool World::continueSchedules(double budgetMs)
                     stop(e.id);
                 if (arrived)
                 {
-                    if ((task == "sleep"sv || task == "sleeping by the warm wall"sv) && e.posture != "lying"sv)
+                    if (sleeping && e.posture != "lying"sv)
                     {
                         if (e.offstage)
                             settle(e, "lying");

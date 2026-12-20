@@ -671,10 +671,9 @@ export class Hud {
             return;
         }
         const ground = s.contextTarget === GroundTarget;
-        const howlIn = num(obj(obj(s.snapshot, 'self'), 'social'), 'howlIn');
         const entries = wheelEntries(s), inGroup = wheelInGroup(s);
         const key = JSON.stringify([s.contextTarget, s.contextName, s.contextCategory, entries, s.contextPage, s.contextPoint, s.armed,
-            ground && howlIn > 0, window.innerWidth, window.innerHeight]);
+            window.innerWidth, window.innerHeight]);
         if (key === this.menuKey) return;
         this.menuKey = key;
         this.menu.replaceChildren();
@@ -714,10 +713,6 @@ export class Hud {
             if (isGroup) item.title = entry.actions.length > 1 ? `${entry.words}: ${entry.hint}` : entry.hint;
             const command = ground && !isGroup ? Commands.find(c => c.name === action) : undefined;
             if (command) item.title = `/${command.name}${command.key ? ` · ${command.key}` : ''} · ${command.help}`;
-            if (ground && !isGroup && action === 'howl' && howlIn > 0) {
-                item.disabled = true;
-                item.title = `Your voice needs a rest: ${Math.ceil(howlIn / 60)} min`;
-            }
         });
         // At the pointer (on the map) or where the row was clicked; the whole wheel kept on screen.
         let x: number, y: number;

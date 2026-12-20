@@ -18,12 +18,27 @@ import {ask} from './ui/dialog.ts';
 import {loadWalker, Play} from './play.ts';
 import {Shell} from './shell.ts';
 import {ClientApp} from './client.ts';
+import {Sound} from './ui/sound.ts';
 
 const app = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
 const shell = new Shell();
 shell.install();
 void loadWalker();
+
+// Subtle UI menu clicks on front-door / lobby buttons (GameView handles its own inside .game-root).
+const doorSound = new Sound();
+document.addEventListener('click', e => {
+    const t = e.target as HTMLElement | null;
+    if (!t || t.closest('.game-root')) return;
+    if (!t.closest('button:not(:disabled)')) return;
+    let vol = 0.6;
+    try {
+        const stored = localStorage.getItem('ratw.sound');
+        if (stored !== null && Number.isFinite(Number(stored))) vol = Math.max(0, Math.min(1, Number(stored)));
+    } catch { /* ignore */ }
+    doorSound.play('uiClick', vol * 0.6);
+});
 
 /** For the tools that drive the page (screenshots, smokes, tests): never used by the game itself. */
 declare global {

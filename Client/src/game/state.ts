@@ -230,14 +230,23 @@ export function keptByMyScene(post: Post, selfName: string): boolean {
     return post.system || !!post.scene?.mine || !!post.outgoing || post.speaker === selfName || post.to.includes('you');
 }
 
+export interface OriginIntroChoice {
+    label: string;
+    replySpeaker: string;
+    replyText: string;
+}
+
 export interface OriginIntroBeat {
     kicker: string;
     speaker: string;
     text: string;
+    choices?: OriginIntroChoice[];
 }
 
 export interface OriginIntro {
     origin: string;
+    tier: string;
+    warden: boolean;
     name: string;
     region: string;
     factionName: string;
@@ -245,8 +254,11 @@ export interface OriginIntro {
     firstObjective: string;
     firstAction: string;
     firstActionLabel: string;
+    lessons: string[];
+    starterKit: string[];
     beats: OriginIntroBeat[];
     step: number;
+    chosen: Record<number, number>;
 }
 
 export interface PendingOriginQuest {
@@ -306,6 +318,8 @@ export class GameState {
     landmarks: LandmarkView[] = [];
     scentInterest: ScentInterestPoint[] = [];
     scentSweepAt = -99;
+    scentStillSeconds = 0;       // Accumulates while standing still so scents sharpen & tighten over time.
+    private lastScentPos: [number, number] | null = null;
     private lastScentPulse = 0;
     discoveredLandmarks: DiscoveredLandmarkPin[] = [];
     discoveryBanner: DiscoveryBanner | null = null;
@@ -547,9 +561,20 @@ export class GameState {
     readonly send: (command: Json) => void;
     readonly composer: Composer;
 
+    /** True whenever a scripted scene (cinematic or opening origin intro) freezes player movement. */
+    get sceneLocked(): boolean {
+        return this.cinematic.locked || !!this.originIntro;
+    }
+
     constructor(send: (command: Json) => void, composer: Composer) {
         this.send = command => {
-            if (this.cinematic.locked && ['move','path','pose','face','travel','travel_to'].includes(str(command,'type'))) return;
+            if (this.sceneLocked && ['move','path','pose','face','travel','travel_to'].includes(str(command,'type'))) return;
+            const kind = str(command, 'type');
+            if (kind === 'wear') this.onCue?.('equip');
+            else if (kind === 'gift') {
+                const isQuickened = bool(obj(this.snapshot, 'self'), 'quickened');
+                this.onCue?.(isQuickened ? 'quickened' : 'magic');
+            }
             send(command);
         };
         this.composer = composer;
@@ -1290,6 +1315,19 @@ export class GameState {
         this.movementPending = false;
     }
 
+    /** Combined scent focus (0.18..1.0): blends the wolf's scent/tracking skill, nose health, active /smell sweep,
+     *  and how long the wolf has stood still scenting (stronger & more accurate the longer you stay still). */
+    scentFocus(): {clarity: number; skill: number; still: number; pulse: number} {
+        const self = obj(this.snapshot, 'self');
+        const skill = clamp(num(self, 'scentSkill', 25), 0, 100) / 100;
+        const nose = clamp(num(self, 'noseHealth', 1), 0, 1);
+        const still = clamp(this.scentStillSeconds / 8.0, 0, 1);
+        const sweepAge = this.clock - this.scentSweepAt;
+        const pulse = sweepAge >= 0 && sweepAge < 18 ? clamp(1 - sweepAge / 18, 0, 1) : 0;
+        const clarity = clamp((0.18 + 0.44 * skill + 0.32 * still + 0.16 * pulse) * Math.max(0.25, nose), 0.15, 1);
+        return {clarity, skill, still, pulse};
+    }
+
     /** Watches snapshot.self.journal for new quests, completed objectives, and finished quests so the player
      *  gets clear immediate feedback (and clears pendingOriginQuest once the live quest arrives). */
     private trackQuestUpdates(s: Json) {
@@ -1308,12 +1346,16 @@ export class GameState {
                 if (this.seenQuestsReady) {
                     if (!prev && (status === 'active' || status === 'ready')) {
                         this.showToast(`Quest started: ${title}`);
+                        this.onCue?.('questStart');
                     } else if (prev && status === 'done' && prev.status !== 'done') {
                         this.showToast(`Quest complete: ${title}!`);
+                        this.onCue?.('questDone');
                     } else if (prev && status === 'ready' && prev.status === 'active') {
                         this.showToast(`Quest ready: ${title}`);
+                        this.onCue?.('questStep');
                     } else if (prev && done > prev.done) {
                         this.showToast(`Objective complete — ${title}`);
+                        this.onCue?.('questStep');
                     }
                 }
                 this.seenQuests.set(qid, {status, done, title});
@@ -1410,13 +1452,25 @@ export class GameState {
             return;
         }
         if (type === 'origin_intro') {
-            const beats = arr(e, 'beats').filter(isObject).map(b => ({
-                kicker: str(b, 'kicker'), speaker: str(b, 'speaker'), text: str(b, 'text'),
-            })).filter(b => b.text);
+            const beats: OriginIntroBeat[] = arr(e, 'beats').filter(isObject).map(b => {
+                const choices = arr(b, 'choices').filter(isObject).map(ch => ({
+                    label: str(ch, 'label'),
+                    replySpeaker: str(ch, 'replySpeaker'),
+                    replyText: str(ch, 'replyText'),
+                })).filter(ch => ch.label && ch.replyText);
+                return {
+                    kicker: str(b, 'kicker'),
+                    speaker: str(b, 'speaker'),
+                    text: str(b, 'text'),
+                    ...(choices.length ? {choices} : {}),
+                };
+            }).filter(b => b.text);
             const questTitle = str(e, 'questTitle', str(e, 'name', 'Opening Quest'));
             const firstObjective = str(e, 'firstObjective');
             this.originIntro = {
                 origin: str(e, 'origin'),
+                tier: str(e, 'tier', 'normal'),
+                warden: bool(e, 'warden'),
                 name: str(e, 'name'),
                 region: str(e, 'region'),
                 factionName: str(e, 'factionName'),
@@ -1424,9 +1478,19 @@ export class GameState {
                 firstObjective,
                 firstAction: str(e, 'firstAction'),
                 firstActionLabel: str(e, 'firstActionLabel'),
+                lessons: arr(e, 'lessons').filter((x): x is string => typeof x === 'string' && x.length > 0),
+                starterKit: arr(e, 'starterKit').filter((x): x is string => typeof x === 'string' && x.length > 0),
                 beats,
                 step: 0,
+                chosen: {},
             };
+            // Freeze movement cleanly while the scripted intro plays out.
+            this.heldKeys.clear();
+            this.freePose = null;
+            this.walking = false;
+            this.movementPending = false;
+            this.facingPreview = false;
+            this.onCue?.('questStart');
             if (questTitle) {
                 this.pendingOriginQuest = {origin: str(e, 'origin'), title: questTitle, objective: firstObjective};
             }
@@ -1674,6 +1738,18 @@ export class GameState {
             return;
         }
         if (!post.text) return;
+        // Keep mechanical status / skill-tick / scent chatter out of the roleplay chat feed;
+        // surface important skill gains gently as a brief HUD toast instead.
+        if (type === 'system') {
+            const t = post.text.trim();
+            if (/^(Status:|Walk-up friendly|Others may approach you|You settle and let the scene unfold|You pause to listen\.|You catch the scent of nearby wolves|No distinct unseen scent reaches you|Your nose catches a drift of|A maker's scent reaches you|Faint wolf scent reaches|A distinct wolf scent reaches|(Strong|Distinct|Faint) scent from roughly|Connected to )/i.test(t)) {
+                return;
+            }
+            if (/^(Your nose grows keener|Your .+ sharpened|You are now (sitting|lying|standing))/i.test(t)) {
+                if (/^(Your nose grows keener|Your .+ sharpened)/i.test(t)) this.showToast(t);
+                return;
+            }
+        }
         if (beats.length) {
             post.expressions = beats;
             post.expressionTimeline = buildExpressionTimeline(post.text, beats);
@@ -1750,6 +1826,16 @@ export class GameState {
         // The fight's sounds (doc 37, phase 3): played by the page's sound (ui/sound.ts), if it has one.
         for (const cue of this.fx.takeCues()) this.onCue?.(cue);
         this.motionClock += Math.max(0, delta);
+        // Smooth 60fps stillness tracking so misty scents gently clarify & tighten while standing still.
+        const meStill = this.entities.get(this.selfId);
+        if (meStill && delta > 0) {
+            const dt = Math.min(0.5, delta);
+            const moved = meStill.moving || this.heldKeys.size > 0 ||
+                (this.lastScentPos !== null && Math.hypot(meStill.x - this.lastScentPos[0], meStill.y - this.lastScentPos[1]) > 0.04);
+            this.lastScentPos = [meStill.x, meStill.y];
+            if (moved) this.scentStillSeconds = Math.max(0, this.scentStillSeconds - dt * 3.5);
+            else this.scentStillSeconds = Math.min(12, this.scentStillSeconds + dt);
+        }
         const now = this.motionClock - this.motionOffset;
         for (const view of this.entities.values()) {
             if (!view.self) {
@@ -1834,7 +1920,7 @@ export class GameState {
 
     /** The page walks its own wolf: the server allows it, the walker is here, and the wolf is on its feet. */
     freeWalking(): boolean {
-        if (this.cinematic.locked || !this.walker || !this.walkAsked || this.movementMode !== 0) return false;
+        if (this.sceneLocked || !this.walker || !this.walkAsked || this.movementMode !== 0) return false;
         const posture = str(obj(this.snapshot, 'self'), 'posture', 'standing');
         return posture === 'standing' || posture === 'crouching';
     }
@@ -2077,6 +2163,11 @@ export class GameState {
                 ...(target ? {targets: [target]} : {})});
             return;
         }
+        if (action === 'smell') this.onCue?.('smell');
+        else if (action === 'eat') this.onCue?.('eat');
+        else if (action === 'lay' || action === 'sit' || action === 'sleep') this.onCue?.('rest');
+        else if (action === 'guard' || action === 'brace') this.onCue?.('guard');
+        else if (action === 'shove') this.onCue?.('shove');
         this.send({type: 'action', action, target, ...extra});
     }
 
@@ -2424,7 +2515,7 @@ export class GameState {
      * ground, Esc or STOP end it; the server says plainly when a spot can't be reached.
      */
     travelToSpot(x: number, y: number) {
-        if (this.modal || this.battle || this.cinematic.locked || !this.selfId || !Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (this.modal || this.battle || this.sceneLocked || !this.selfId || !Number.isFinite(x) || !Number.isFinite(y)) return;
         if (this.chat) this.setChat(false);
         this.heldKeys.clear();
         this.facingPreview = false;
@@ -2438,7 +2529,7 @@ export class GameState {
     /** A key pressed on the map; true when the game took it (the page then keeps it from the browser). */
     keyDown(k: KeyInput): boolean {
         const code = k.code;
-        if (this.cinematic.locked && MovementKeys.includes(code) && !this.chat) return true;
+        if (this.sceneLocked && MovementKeys.includes(code) && !this.chat) return true;
         if (code === 'Escape' && this.aiming) {
             this.aiming = '';
             this.giftShape = [];

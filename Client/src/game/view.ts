@@ -89,6 +89,9 @@ export class GameView {
     private canvas: HTMLCanvasElement;
     private composer: TextareaComposer;
     private painter: GamePainter;
+    private sound: Sound;
+    private lastModal = '';
+    private hadBattle = false;
     private size: [number, number] = [960, 617];
     private frame = 0;
     private last = 0;
@@ -128,9 +131,9 @@ export class GameView {
             if (volume !== null && Number.isFinite(Number(volume))) this.state.soundVolume = Math.max(0, Math.min(1, Number(volume)));
         } catch { /* No storage here: the default width. */ }
         if (new URLSearchParams(location.search).has('perf')) this.state.perfOverlay = true;
-        // The fight's sounds (doc 37, phase 3), made in the browser as they're needed.
-        const sound = new Sound();
-        this.state.onCue = cue => sound.play(cue, this.state.soundVolume);
+        // Game sound effects & continuous weather ambience (ui/sound.ts).
+        this.sound = new Sound();
+        this.state.onCue = cue => this.sound.play(cue, this.state.soundVolume);
         this.hud = new Hud(this.root, this.state, portraits);
         this.canvas = this.hud.canvas;
         this.composer = composer = new TextareaComposer(this.hud.story.textarea, this.canvas);
@@ -160,6 +163,7 @@ export class GameView {
 
     destroy() {
         cancelAnimationFrame(this.frame);
+        this.sound.dispose();
         for (const undo of this.cleanup) undo();
         this.root.remove();
     }
@@ -224,6 +228,11 @@ export class GameView {
             s.mouseDown(this.point(e), e.button === 0, e.altKey, e.ctrlKey);
             if (document.activeElement === textarea && s.chat) return;
             this.canvas.focus({preventScroll: true});
+        });
+        // Subtle tactile click feedback on HUD / menu buttons.
+        this.on(this.root, 'click', e => {
+            const btn = (e.target as HTMLElement | null)?.closest?.('button:not(:disabled)');
+            if (btn) this.sound.play('uiClick', this.state.soundVolume * 0.65);
         });
         // A click anywhere outside an open menu closes it.
         this.on(window, 'mousedown', e => {
@@ -292,6 +301,17 @@ export class GameView {
         const delta = this.last ? Math.min(0.25, seconds - this.last) : 0;
         this.last = seconds;
         this.state.tick(seconds, delta);
+        // Continuous weather & outdoor ambience bed + modal/combat transition audio cues.
+        const env = this.state.environment;
+        this.sound.setAmbience(env.weather, env.intensity, this.state.outdoors, this.state.soundVolume);
+        if (this.state.modal !== this.lastModal) {
+            if (this.state.modal && !this.lastModal) this.sound.play('uiOpen', this.state.soundVolume * 0.7);
+            else if (!this.state.modal && this.lastModal) this.sound.play('uiClose', this.state.soundVolume * 0.65);
+            this.lastModal = this.state.modal;
+        }
+        const inBattle = Boolean(this.state.battle && !this.state.battle.over);
+        if (inBattle && !this.hadBattle) this.sound.play('fightStart', this.state.soundVolume);
+        this.hadBattle = inBattle;
         const c = this.canvas.getContext('2d')!;
         const dpr = window.devicePixelRatio || 1;
         c.setTransform(dpr, 0, 0, dpr, 0, 0);

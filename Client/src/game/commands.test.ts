@@ -32,8 +32,9 @@ const typed = (s: ReturnType<typeof onTheMap>['state'], text: string) => {
 test('slash commands: "/" lists them, the list narrows as one types, Tab completes, a bare one runs and is never said', () => {
     const {state: s, commands} = onTheMap();
     const all = slashSuggestions(s, '/').map(c => c.name);
-    for (const name of ['listen', 'look', 'smell', 'track', 'wait', 'sit', 'lay', 'howl', 'groom', 'pose', 'me', 'character', 'inventory', 'map'])
+    for (const name of ['listen', 'look', 'smell', 'track', 'wait', 'sit', 'lay', 'pose', 'me', 'character', 'inventory', 'map'])
         assert.ok(all.includes(name), `/${name} is listed`);
+    assert.ok(!all.includes('howl') && !all.includes('groom'), 'howl and groom were removed');
     assert.ok(!all.includes('forage') && !all.includes('hunt') && !all.includes('perform') && !all.includes('board'),
         'what this place does not allow is not listed');
     assert.ok(!all.includes('narrate'), "a storyteller's commands only for an approved storyteller");
@@ -68,13 +69,6 @@ test('slash commands: "/" lists them, the list narrows as one types, Tab complet
     s.composerKey({code: 'Enter'});
     assert.equal(s.tracking, true);
     assert.deepEqual(commands.at(-1), {type: 'action', action: 'smell', target: ''});
-
-    typed(s, '/howl');
-    s.composerKey({code: 'Enter'});
-    assert.deepEqual(commands.at(-1), {type: 'howl'}, 'the gathering howl, as before');
-    typed(s, '/groom');
-    s.composerKey({code: 'Enter'});
-    assert.deepEqual(commands.at(-1), {type: 'groom', target: 'self'});
 
     typed(s, '/sit');
     s.composerKey({code: 'Enter'});
@@ -121,7 +115,8 @@ test('the wheel: a right-click on the ground offers what the actions panel did, 
     assert.equal(s.contextTarget, GroundTarget, 'the ground\'s wheel opens');
     assert.deepEqual(s.contextPoint, [300, 300], 'at the pointer');
     assert.deepEqual(s.contextActions, wheelCommands(s).map(c => c.name));
-    for (const name of ['listen', 'look', 'smell', 'wait', 'sit', 'lay', 'howl', 'groom']) assert.ok(s.contextActions.includes(name), `${name} on it`);
+    for (const name of ['listen', 'look', 'smell', 'wait', 'sit', 'lay']) assert.ok(s.contextActions.includes(name), `${name} on it`);
+    assert.ok(!s.contextActions.includes('howl') && !s.contextActions.includes('groom'), 'howl and groom are not on the wheel');
     assert.ok(!s.contextActions.includes('stand'), 'standing up only when sitting or lying');
     assert.ok(!commands.some(c => c.type === 'path'), 'a right-click no longer walks');
 
@@ -131,10 +126,10 @@ test('the wheel: a right-click on the ground offers what the actions panel did, 
 
     // Its first ring is kinds (game/wheel.ts): a digit opens one, a digit there runs its action.
     s.mouseDown([300, 300], false, false, false);
-    assert.deepEqual(wheelEntries(s).map(e => e.words), ['Social', 'Senses', 'Rest'], 'the ground\'s kinds, only those with something in them');
+    assert.deepEqual(wheelEntries(s).map(e => e.words), ['Senses', 'Rest'], 'the ground\'s kinds, only those with something in them');
     s.keyDown({code: `Digit${wheelEntries(s).findIndex(e => e.id === 'rest') + 1}`});
     assert.equal(s.contextCategory, 'rest');
-    assert.deepEqual(wheelEntries(s).map(e => e.words), ['Wait', 'Sit', 'Lie down', 'Groom']);
+    assert.deepEqual(wheelEntries(s).map(e => e.words), ['Wait', 'Sit', 'Lie down']);
     s.keyDown({code: `Digit${wheelEntries(s).findIndex(e => e.id === 'lay') + 1}`});
     assert.deepEqual(commands.at(-1), {type: 'action', action: 'lay', target: ''}, 'its digit runs it');
     s.mouseDown([300, 300], false, false, false);

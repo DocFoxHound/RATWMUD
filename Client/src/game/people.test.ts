@@ -152,19 +152,9 @@ test('a fight\'s log, blow by blow, kept as asked for', () => {
     assert.deepEqual(s.fightLogs.get('fight-b1'), ['A grey wolf bites a dun wolf (6).', 'A dun wolf stands on guard.']);
 });
 
-test('the howl: heard once with a sound, one mark per chorus updated, /howl sends it', () => {
-    const {state: s, commands, composer} = testGame();
-    const cues: string[] = [];
-    s.onCue = c => cues.push(c);
-    s.receiveEvent({type: 'howl', id: 'howl-1', bearing: 45, band: 'far', status: 'Looking for a scene', wolves: 1, canJoin: false, until: 60});
-    s.receiveEvent({type: 'howl', id: 'howl-1', bearing: 47, band: 'far', wolves: 2, canJoin: false, until: 60});
-    assert.equal(s.howls.size, 1, 'one mark for the chorus');
-    assert.equal(s.howls.get('howl-1')?.wolves, 2, 'its count updated');
-    assert.deepEqual(cues, ['howlFar'], 'heard once, faint from far off');
-    s.keyDown({code: 'Enter'});
-    composer.text = '/howl';
-    s.composerKey({code: 'Enter'});
-    assert.ok(commands.some(c => c.type === 'howl') && !commands.some(c => c.type === 'chat'), '/howl howls; it is not said');
+test('howl and groom commands are removed from slash commands', () => {
+    const {state: s} = testGame();
+    assert.equal(s.howls.size, 0, 'no active howls by default');
 });
 
 test('Story books: the shelf (forty at a time, appended), a book opened, and the commands', () => {

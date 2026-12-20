@@ -6,7 +6,7 @@
       "tier": "normal",
       "warden": false,
       "name": "Street Thief in Ridgemere",
-      "region": "Ridgemere \u2014 The Sump & Dockside",
+      "region": "Ridgemere — The Sump & Dockside",
       "summary": "Start in Ridgemere's rain-slick lower alleys. Learn sneaking, scenting patrols and hidden stashes, and surviving by wit and nose.",
       "background": "Grew up running Ridgemere's rain-slick alleys by sharp eyes, quiet paws, and a keen nose.",
       "teaches": [
@@ -19,7 +19,7 @@
           "cell": "w_ridgemere_0_1",
           "x": 207.0,
           "y": 67.0,
-          "label": "Ridgemere Sump \u2014 Outside The Knucklebones"
+          "label": "Ridgemere Sump — Outside The Knucklebones"
         }
       ],
       "welcome": "Cold rain hammers the crooked eaves outside The Knucklebones in Ridgemere's Sump. Smell the Iron Sump Drain three paces north of you to read hidden dead-drops and Watch routes, then find Theodora Ropemarsh on the Wharf.",
@@ -33,20 +33,49 @@
       "firstActionLabel": "Smell the Sump Drain & Begin",
       "intro": [
         {
-          "kicker": "THE SUMP \u00b7 RIDGEMERE",
+          "kicker": "THE SUMP · RIDGEMERE",
           "speaker": "",
-          "text": "Cold harbour rain hammers the crooked tin eaves of Ridgemere's Sump. Beneath your paws, black flagstones run slick with coal-soot and brine right outside the scarred timber door of The Knucklebones. Empty pockets, sharp ears, and a nose that catches oiled Watch-leather half a lane off\u2014these backstreets raised you."
+          "text": "Cold harbour rain hammers the crooked tin eaves of Ridgemere's Sump. Beneath your paws, black flagstones run slick with coal-soot and brine right outside the scarred timber door of The Knucklebones. Empty pockets, sharp ears, and a nose that catches oiled Watch-leather half a lane off—these backstreets raised you."
         },
         {
           "kicker": "A WHISPER AT THE GRATE",
           "speaker": "Sump Runner",
-          "text": "A lean grey-muzzled runner slips out of the cistern shadow, raps two quick claws against the Iron Sump Drain three paces north of you, and mutters low under the rain: \"Watch patrol just turned down Salt Row, pup. Chalk's still dry under the grate lip if you've got a nose for it\u2014read the mark, then find Theodora Ropemarsh on the Wharf before the tide shifts.\""
+          "text": "A lean grey-muzzled runner slips out of the cistern shadow, raps two quick claws against the Iron Sump Drain three paces north of you, and mutters low under the rain: \"Watch patrol just turned down Salt Row, pup. Chalk's still dry under the grate lip if you've got a nose for it—read the mark, then find Theodora Ropemarsh on the Wharf before the tide shifts.\"",
+          "choices": [
+            {
+              "label": "\"Who's buying tonight — and how close are the Watch?\"",
+              "replySpeaker": "Sump Runner",
+              "replyText": "The runner grins crookedly beneath their damp hood. \"Two Watch lanterns went down Salt Row a heartbeat ago. Keep low, pause still to let your nose sharpen the Sump mist, and Theodora Ropemarsh on the Wharf will pay honest coin for whatever chalk-marks you pull from that grate.\""
+            },
+            {
+              "label": "\"My paws are raw from the cobbles. Got any spare gear?\"",
+              "replySpeaker": "Sump Runner",
+              "replyText": "They tap the stitched leather already laced over your shins and the shoulder satchel at your ribs. \"Packed you a fresh pair of leather leg guards, a satchel, and two warm meals before the rain hit. No steel—blades draw Watch eyes faster than blood. Check Equipment & Loadout if you want to shift straps.\""
+            },
+            {
+              "label": "Give a silent nod and test the wet grate-wind with your nose.",
+              "replySpeaker": "Sump Runner",
+              "replyText": "\"Smart pup—less talk, sharper nose.\" The runner melts backward into the alley fog. \"Stand still a moment when you click Smell; the lavender haze over the Iron Sump Drain will tighten right onto the dead-drop.\""
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
           "text": "The runner melts back into the alley fog, leaving the rain-slick storm-grate humming just north of your paws. Your opening quest is now live in the Active Quests tracker on the right. Use your wolf's nose to smell the Iron Sump Drain and step straight into the Sump."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Scent & Tracking: Click Smell and stand still for a few breaths — lavender mist marks hidden landmarks, golden wisps mark game, and diffused mist reveals sneaking wolves.",
+        "Equipment & Loadout: Open Character → Equipment & Loadout to inspect or swap your worn Satchel and Leather Leg Guards (you start with no weapons).",
+        "Eating & Rest: Eat a Prepared Meal from Inventory to recover stamina, or Lay Down / Sit when tired to heal and catch your breath.",
+        "Dialogue & Introductions: Right-click any wolf to talk, introduce yourself, or exchange rumors — or press Enter to write in-character with /expressions.",
+        "Sparring & Hunting: Right-click a wolf to Ask to Spar, or toggle Track & Hunt in the wilds. During combat, toggle RP Pace (P) anytime to roleplay through turns."
       ]
     },
     {
@@ -54,7 +83,7 @@
       "tier": "normal",
       "warden": false,
       "name": "Noble in Ridgemere",
-      "region": "Ridgemere \u2014 The Heights & Commons",
+      "region": "Ridgemere — The Heights & Commons",
       "summary": "Begin among Ridgemere's terraced stone houses. Learn introductions, vouching, Houses and Chapters, and city politics.",
       "background": "Raised among Ridgemere's terraced stone houses, schooled in introductions, oaths, and House politics.",
       "teaches": [
@@ -81,20 +110,49 @@
       "firstActionLabel": "Survey the Commons & Begin",
       "intro": [
         {
-          "kicker": "THE HEIGHTS & COMMONS \u00b7 RIDGEMERE",
+          "kicker": "THE HEIGHTS & COMMONS · RIDGEMERE",
           "speaker": "",
           "text": "Bronze bell-chimes roll down from Ridgemere's terraced stone Heights. Rain-washed limestone steps lead straight into the bustle of the Commons, where House retainers, timber-factors, and merchants measure every wolf by their bearing and the weight of their name."
         },
         {
           "kicker": "A QUIET WORD ON THE STEPS",
           "speaker": "House Retainer",
-          "text": "An elderly wolf in a dry wool cloak pauses beside the bell-step and inclines their muzzle: \"A coat opens the gate, young wolf, but only a spoken name opens doors. Introduce yourself in the Commons first\u2014then call on Orla Rainworth and Oda Marrowby before the afternoon accounts close.\""
+          "text": "An elderly wolf in a dry wool cloak pauses beside the bell-step and inclines their muzzle: \"A coat opens the gate, young wolf, but only a spoken name opens doors. Introduce yourself in the Commons first—then call on Orla Rainworth and Oda Marrowby before the afternoon accounts close.\"",
+          "choices": [
+            {
+              "label": "\"Whose names carry the most weight in the Commons today?\"",
+              "replySpeaker": "House Retainer",
+              "replyText": "The elder wolf inclines their head approvingly. \"Orla Rainworth hears every merchant's ledger before noon, and Oda Marrowby knows which House owes which favour. Introduce yourself cleanly first—a polite name opens more doors in Ridgemere than a purse of silver.\""
+            },
+            {
+              "label": "\"I'm travelling light—what did the household pack for me?\"",
+              "replySpeaker": "House Retainer",
+              "replyText": "\"Proper road leather for your paws, a neat shoulder satchel, and two wrapped meals so you don't go hungry on the terraces,\" the retainer answers. \"No blade—gentlefolk settle arguments with wit or a friendly spar before drawing steel. You can review your gear anytime in Character → Equipment & Loadout.\""
+            },
+            {
+              "label": "\"And if someone tests my mettle on the lower roads?\"",
+              "replySpeaker": "House Retainer",
+              "replyText": "\"Then rest when your breath runs short, eat before your stamina flags, and remember you can always ask a trusted wolf to spar—or slow a fight with RP Pace (P) so every word and stance counts.\""
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "The retainer climbs back toward the upper terraces, leaving the Commons market spread out before you. Your opening quest is live in the Active Quests tracker on the right\u2014right-click any wolf to introduce yourself and step into city politics."
+          "text": "The retainer climbs back toward the upper terraces, leaving the Commons market spread out before you. Your opening quest is live in the Active Quests tracker on the right—right-click any wolf to introduce yourself and step into city politics."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Scent & Tracking: Click Smell and stand still for a few breaths — lavender mist marks hidden landmarks, golden wisps mark game, and diffused mist reveals sneaking wolves.",
+        "Equipment & Loadout: Open Character → Equipment & Loadout to inspect or swap your worn Satchel and Leather Leg Guards (you start with no weapons).",
+        "Eating & Rest: Eat a Prepared Meal from Inventory to recover stamina, or Lay Down / Sit when tired to heal and catch your breath.",
+        "Dialogue & Introductions: Right-click any wolf to talk, introduce yourself, or exchange rumors — or press Enter to write in-character with /expressions.",
+        "Sparring & Hunting: Right-click a wolf to Ask to Spar, or toggle Track & Hunt in the wilds. During combat, toggle RP Pace (P) anytime to roleplay through turns."
       ]
     },
     {
@@ -102,7 +160,7 @@
       "tier": "normal",
       "warden": false,
       "name": "Farmer on a Distant Farm",
-      "region": "Sunfields \u2014 Distant Hillside Farmstead",
+      "region": "Sunfields — Distant Hillside Farmstead",
       "summary": "Wake far south-east among golden slopes and orchards. Learn foraging, working the earth, scenting wildlife, and travelling the road to town.",
       "background": "Worked a sun-warmed hillside farmstead far from Ridgemere's smoke before setting out down the country road.",
       "teaches": [
@@ -129,20 +187,49 @@
       "firstActionLabel": "Forage the Hillside & Begin",
       "intro": [
         {
-          "kicker": "SUNFIELDS HILLSIDE \u00b7 DISTANT SHIRE",
+          "kicker": "SUNFIELDS HILLSIDE · DISTANT SHIRE",
           "speaker": "",
           "text": "Warm valley wind ripples across the golden grass and orchard rows of Sunfields, far south-east of Ridgemere's chimney-smoke. Dew still clings to the wild herbs along the stone terrace wall, and the wooden hives of the old hillside apiary sit just beyond the ridge."
         },
         {
           "kicker": "CALL FROM THE LANE",
           "speaker": "Factor Maren Sunfield",
-          "text": "Down by the wain-track, Factor Maren Sunfield waves a folded ledger overhead: \"Morning, neighbour! The produce wain pulls out for Ridgemere before dusk\u2014forage whatever fresh herbs the slope's giving up, check the old apiary with your nose, and bring your bundle down the lane!\""
+          "text": "Down by the wain-track, Factor Maren Sunfield waves a folded ledger overhead: \"Morning, neighbour! The produce wain pulls out for Ridgemere before dusk—forage whatever fresh herbs the slope's giving up, check the old apiary with your nose, and bring your bundle down the lane!\"",
+          "choices": [
+            {
+              "label": "\"What's growing thickest on the slope this morning?\"",
+              "replySpeaker": "Factor Maren Sunfield",
+              "replyText": "Maren points up toward the sunlit stone terraces. \"Wild thyme and sweetroot right by your paws—just right-click the ground to Forage. And give the old hillside apiary a good Sniff; standing still lets a wolf's nose pull the sweetest lavender haze straight off hidden landmarks.\""
+            },
+            {
+              "label": "\"Long haul to Ridgemere—did you strap on my travelling gear?\"",
+              "replySpeaker": "Factor Maren Sunfield",
+              "replyText": "\"Wouldn't send you down the road barefoot!\" Maren chuckles. \"You've got your leather leg guards laced tight, your satchel slung, and two hearty farmhouse meals tucked inside. Eat one from Inventory when your legs tire, or lay down a spell by the roadside.\""
+            },
+            {
+              "label": "\"Any wild beasts or brigands along the lane?\"",
+              "replySpeaker": "Factor Maren Sunfield",
+              "replyText": "\"Keep your nose up—use Track & Hunt if you want venison on the road, and steer clear of strange fires after dark. If trouble ever corners you, remember you can slow a bout with RP Pace (P) or spar with neighbours first to sharpen your footing.\""
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "The sunlit slopes stretch wide and quiet around you. Your opening quest is live in the Active Quests tracker on the right\u2014forage the hillside right beneath your paws to gather your first country yield."
+          "text": "The sunlit slopes stretch wide and quiet around you. Your opening quest is live in the Active Quests tracker on the right—forage the hillside right beneath your paws to gather your first country yield."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Scent & Tracking: Click Smell and stand still for a few breaths — lavender mist marks hidden landmarks, golden wisps mark game, and diffused mist reveals sneaking wolves.",
+        "Equipment & Loadout: Open Character → Equipment & Loadout to inspect or swap your worn Satchel and Leather Leg Guards (you start with no weapons).",
+        "Eating & Rest: Eat a Prepared Meal from Inventory to recover stamina, or Lay Down / Sit when tired to heal and catch your breath.",
+        "Dialogue & Introductions: Right-click any wolf to talk, introduce yourself, or exchange rumors — or press Enter to write in-character with /expressions.",
+        "Sparring & Hunting: Right-click a wolf to Ask to Spar, or toggle Track & Hunt in the wilds. During combat, toggle RP Pace (P) anytime to roleplay through turns."
       ]
     },
     {
@@ -152,7 +239,7 @@
       "name": "Wagon Escort Guard (Ambush Survivor)",
       "region": "Inter-Town Trade Roads (1 of 3 Wreck Sites)",
       "summary": "You were a hired security guard escorting a merchant wagon between towns when brigands slaughtered everyone else. Pull free of the wreckage (1 of 3 varied road sites), scent the killers' trail, salvage the waybill, and carry word back to Ridgemere.",
-      "background": "Hired as a security guard escorting merchant wagons between towns\u2014the sole survivor of a brutal brigand ambush that killed everyone else in the crew.",
+      "background": "Hired as a security guard escorting merchant wagons between towns—the sole survivor of a brutal brigand ambush that killed everyone else in the crew.",
       "teaches": [
         "Scenting killer tracks (Smell)",
         "Examining wreck landmarks & foraging to survive",
@@ -178,7 +265,7 @@
           "label": "Slate Tarn Torn Supply-Sled (Northern Mountain Route)"
         }
       ],
-      "welcome": "Splintered wagon timber and cold blood surround you\u2014everyone else in your escort crew is dead, and the brigands vanished with the cargo. Smell the wreck for their trail, examine it for the driver's waybill, and survive the road back to Ridgemere.",
+      "welcome": "Splintered wagon timber and cold blood surround you—everyone else in your escort crew is dead, and the brigands vanished with the cargo. Smell the wreck for their trail, examine it for the driver's waybill, and survive the road back to Ridgemere.",
       "faction": "wharf_caravan_guild",
       "factionName": "The Wharf & Caravan Guild",
       "startingStanding": 12,
@@ -189,20 +276,49 @@
       "firstActionLabel": "Scent the Wreckage & Begin",
       "intro": [
         {
-          "kicker": "THE AMBUSH SITE \u00b7 TRADE ROAD",
+          "kicker": "THE AMBUSH SITE · TRADE ROAD",
           "speaker": "",
           "text": "Smoke stings your nostrils as you haul yourself out from under a cracked oak axle. Splintered cargo crates, overturned lantern oil, and the bodies of your escort crew litter the gravel road. The brigands struck fast, killed everyone else, and left you for dead in the ditch."
         },
         {
           "kicker": "THE LAST BREATH OF THE ROAD",
           "speaker": "",
-          "text": "A torn strip of wax-sealed parchment flutters beneath the shattered driver's seat\u2014the merchant waybill. The killers' boot-tar and wet fur still hang heavy on the wind around the wreckage, waiting for a wolf's nose to read which way they fled."
+          "text": "A torn strip of wax-sealed parchment flutters beneath the shattered driver's seat—the merchant waybill. The killers' boot-tar and wet fur still hang heavy on the wind around the wreckage, waiting for a wolf's nose to read which way they fled.",
+          "choices": [
+            {
+              "label": "Check your straps and inventory before standing up.",
+              "replySpeaker": "Your Own Instincts",
+              "replyText": "The brigands stripped the cargo and weapons, leaving you unarmed—yet your sturdy leather leg guards saved your shins when the axle snapped, and your battered shoulder satchel still holds two wrapped escort meals. Eat one from Inventory or lay down to catch your breath whenever stamina runs low."
+            },
+            {
+              "label": "Drop your muzzle low and test the wind around the wreck.",
+              "replySpeaker": "Your Own Instincts",
+              "replyText": "Wet fur, lamp-oil, and boot-tar cling to the splintered oak. Stand still for a few seconds after clicking Smell—the lavender scent haze over the wreck will sharpen so you can read which road the ambushers took before you examine the boards for the dead driver's waybill."
+            },
+            {
+              "label": "Swear an oath over your fallen crew and steady your breathing.",
+              "replySpeaker": "Your Own Instincts",
+              "replyText": "Every guard in the crew trusted you with the rear axle. You survived to carry their names and the waybill home—forage roadside herbs if you need coin or food, hunt wild game only when your strength is up, and report the massacre to Caravan-Master Darek Ochre or Orla Rainworth."
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "You are the lone survivor. Your opening quest is live in the Active Quests tracker on the right\u2014smell the wreckage first to catch the brigands' scent, examine the splintered boards for the waybill, and carry word back to Caravan-Master Darek Ochre or Orla Rainworth."
+          "text": "You are the lone survivor. Your opening quest is live in the Active Quests tracker on the right—smell the wreckage first to catch the brigands' scent, examine the splintered boards for the waybill, and carry word back to Caravan-Master Darek Ochre or Orla Rainworth."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Scent & Tracking: Click Smell and stand still for a few breaths — lavender mist marks hidden landmarks, golden wisps mark game, and diffused mist reveals sneaking wolves.",
+        "Equipment & Loadout: Open Character → Equipment & Loadout to inspect or swap your worn Satchel and Leather Leg Guards (you start with no weapons).",
+        "Eating & Rest: Eat a Prepared Meal from Inventory to recover stamina, or Lay Down / Sit when tired to heal and catch your breath.",
+        "Dialogue & Introductions: Right-click any wolf to talk, introduce yourself, or exchange rumors — or press Enter to write in-character with /expressions.",
+        "Sparring & Hunting: Right-click a wolf to Ask to Spar, or toggle Track & Hunt in the wilds. During combat, toggle RP Pace (P) anytime to roleplay through turns."
       ]
     },
     {
@@ -210,7 +326,7 @@
       "tier": "normal",
       "warden": false,
       "name": "Fenshore Boat-Hand",
-      "region": "Fenshore \u2014 Southern Coastal Marshes",
+      "region": "Fenshore — Southern Coastal Marshes",
       "summary": "Start along the lantern-lit southern fens and skiff landings. Learn coastal exploration, scenting drowned ruins, and hauling salvage north.",
       "background": "Poled flat-bottom skiffs across Fenshore's foggy channels and learned every salt-scent along the coast.",
       "teaches": [
@@ -237,20 +353,49 @@
       "firstActionLabel": "Smell the Skiff & Begin",
       "intro": [
         {
-          "kicker": "FENSHORE LANDING \u00b7 SOUTHERN MARSHES",
+          "kicker": "FENSHORE LANDING · SOUTHERN MARSHES",
           "speaker": "",
           "text": "Cool coastal fog rolls off the reed-channels of Fenshore, blurring the oil-lanterns bobbing along the timber jetty. Beside the pilings, a half-sunk flat-bottom skiff tilts in the dark tide with rope-ends trailing across the mud."
         },
         {
           "kicker": "VOICE FROM THE JETTY",
           "speaker": "Bailiff Korin Fen",
-          "text": "Bailiff Korin Fen taps the wet planks with a brass boat-hook: \"Good timing, boat-hand. That skiff drifted in before dawn with nobody aboard\u2014give the hull a good sniff for pine-tar or foreign brine, then come tell me what your nose makes of it before you head north to Ridgemere.\""
+          "text": "Bailiff Korin Fen taps the wet planks with a brass boat-hook: \"Good timing, boat-hand. That skiff drifted in before dawn with nobody aboard—give the hull a good sniff for pine-tar or foreign brine, then come tell me what your nose makes of it before you head north to Ridgemere.\"",
+          "choices": [
+            {
+              "label": "\"What drifted in with that skiff, Bailiff?\"",
+              "replySpeaker": "Bailiff Korin Fen",
+              "replyText": "Korin lowers his lantern near the tilted gunwale. \"No oars, no lantern oil, and a queer tar-smell I can't place. Pause still beside the hull and click Smell—let the faint purple mist tighten around the skiff so you don't miss a trace before reporting back to me.\""
+            },
+            {
+              "label": "\"Is my road kit dry enough for the haul north to Ridgemere?\"",
+              "replySpeaker": "Bailiff Korin Fen",
+              "replyText": "\"Aye—oiled leather leg guards over your paws, a dry satchel strapped tight, and two hot marsh-stew meals tucked inside,\" Korin says. \"No weapons needed on my jetty; check Equipment & Loadout whenever you swap gear, and eat or rest before tackling the northern road.\""
+            },
+            {
+              "label": "\"Any wolves on the shore I should introduce myself to first?\"",
+              "replySpeaker": "Bailiff Korin Fen",
+              "replyText": "\"Start with me once you've scented that hull, then right-click any folk you pass along the road to introduce yourself or ask for a friendly spar to keep your footing sharp.\""
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "Salt-mist curls around your muzzle as the tide laps the pilings. Your opening quest is live in the Active Quests tracker on the right\u2014smell the Half-Sunk Lantern Skiff to begin."
+          "text": "Salt-mist curls around your muzzle as the tide laps the pilings. Your opening quest is live in the Active Quests tracker on the right—smell the Half-Sunk Lantern Skiff to begin."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Scent & Tracking: Click Smell and stand still for a few breaths — lavender mist marks hidden landmarks, golden wisps mark game, and diffused mist reveals sneaking wolves.",
+        "Equipment & Loadout: Open Character → Equipment & Loadout to inspect or swap your worn Satchel and Leather Leg Guards (you start with no weapons).",
+        "Eating & Rest: Eat a Prepared Meal from Inventory to recover stamina, or Lay Down / Sit when tired to heal and catch your breath.",
+        "Dialogue & Introductions: Right-click any wolf to talk, introduce yourself, or exchange rumors — or press Enter to write in-character with /expressions.",
+        "Sparring & Hunting: Right-click a wolf to Ask to Spar, or toggle Track & Hunt in the wilds. During combat, toggle RP Pace (P) anytime to roleplay through turns."
       ]
     },
     {
@@ -258,7 +403,7 @@
       "tier": "normal",
       "warden": false,
       "name": "Northern Trapper of Highmere",
-      "region": "Highmere \u2014 Northern Foothills",
+      "region": "Highmere — Northern Foothills",
       "summary": "Begin in the crisp northern hills beneath the Whitefangs. Learn solo and pack hunting, nose-tracking game, and wilderness survival.",
       "background": "Ran northern snare-lines and tracked mountain deer beneath the Whitefang snowline before descending toward the shires.",
       "teaches": [
@@ -285,20 +430,49 @@
       "firstActionLabel": "Smell the Pine Wind & Begin",
       "intro": [
         {
-          "kicker": "HIGHMERE FOOTHILLS \u00b7 NORTHERN PEAKS",
+          "kicker": "HIGHMERE FOOTHILLS · NORTHERN PEAKS",
           "speaker": "",
           "text": "Crisp mountain wind sweeps down from the Whitefang snowline, carrying resin, wet lichen, and the sharp musk of hill-deer through the pines of Highmere. Ahead in the timber stands the stone shelter of the old hermitage."
         },
         {
           "kicker": "FRESH TRACKS IN THE FROST",
           "speaker": "",
-          "text": "Cloven hoofprints cut fresh across the frost-rimed needles along the slope. Up here, a wolf lives by nose and patience\u2014read the wind with Smell, switch on Track to follow the spoor, and bring down your quarry solo or alongside a hunting pack."
+          "text": "Cloven hoofprints cut fresh across the frost-rimed needles along the slope. Up here, a wolf lives by nose and patience—read the wind with Smell, switch on Track to follow the spoor, and bring down your quarry solo or alongside a hunting pack.",
+          "choices": [
+            {
+              "label": "Check the frost-tracks and read how the wind turns.",
+              "replySpeaker": "Mountain Instincts",
+              "replyText": "Upwind carries cold resin and fresh stag-musk. Click Smell and hold still for a few heartbeats—soft lavender mist reveals hidden mountain landmarks like the Hermitage, while golden mist wisps trace fresh game trails when you toggle Track and Hunt."
+            },
+            {
+              "label": "Inspect your cold-weather travelling kit before moving out.",
+              "replySpeaker": "Mountain Instincts",
+              "replyText": "Your laced leather leg guards keep the crust-snow off your hocks, your satchel sits balanced at your flank, and two cured travel meals are packed inside—no steel weapon, just wolf teeth and wit. Open Character → Equipment & Loadout anytime to adjust gear, and eat or lay down to recover between hunts."
+            },
+            {
+              "label": "Listen for other hunters along the ridge.",
+              "replySpeaker": "Mountain Instincts",
+              "replyText": "A lone wolf can bring down hill-deer with patience, yet hunting in a pack makes big quarry swift and lively. Right-click fellow wolves to introduce yourself, form a party, or toggle RP Pace (P) during a fight if you want time to roleplay every lunge."
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "The northern ridge lies open beneath the pale sky. Your opening quest is live in the Active Quests tracker on the right\u2014smell the air around the Highmere Hermitage first to pick up the trail."
+          "text": "The northern ridge lies open beneath the pale sky. Your opening quest is live in the Active Quests tracker on the right—smell the air around the Highmere Hermitage first to pick up the trail."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Scent & Tracking: Click Smell and stand still for a few breaths — lavender mist marks hidden landmarks, golden wisps mark game, and diffused mist reveals sneaking wolves.",
+        "Equipment & Loadout: Open Character → Equipment & Loadout to inspect or swap your worn Satchel and Leather Leg Guards (you start with no weapons).",
+        "Eating & Rest: Eat a Prepared Meal from Inventory to recover stamina, or Lay Down / Sit when tired to heal and catch your breath.",
+        "Dialogue & Introductions: Right-click any wolf to talk, introduce yourself, or exchange rumors — or press Enter to write in-character with /expressions.",
+        "Sparring & Hunting: Right-click a wolf to Ask to Spar, or toggle Track & Hunt in the wilds. During combat, toggle RP Pace (P) anytime to roleplay through turns."
       ]
     },
     {
@@ -306,7 +480,7 @@
       "tier": "gifted",
       "warden": false,
       "name": "Specialized Combat Soldier (Platoon vs. Brigands)",
-      "region": "Forward Patrol Camp \u2014 Hollow Watchtower",
+      "region": "Forward Patrol Camp — Hollow Watchtower",
       "summary": "Deploy with a specialized Ridgemere platoon preparing to strike a brigand stronghold. Learn how your Gifted abilities turn the tide of battle.",
       "background": "Trained as a Gifted specialist attached to a Ridgemere forward platoon tasked with breaking highway brigands.",
       "teaches": [
@@ -333,20 +507,42 @@
       "firstActionLabel": "Check the Platoon & Begin",
       "intro": [
         {
-          "kicker": "FORWARD PATROL CAMP \u00b7 HOLLOW WATCHTOWER",
+          "kicker": "FORWARD PATROL CAMP · HOLLOW WATCHTOWER",
           "speaker": "",
-          "text": "Wet mist clings to the broken stonework of the Hollow Watchtower as Ridgemere's forward platoon crouches behind the ridge-line. Iron buckles clink quietly; every wolf around you carries field-steel, and they are looking to you\u2014the platoon's Gifted specialist."
+          "text": "Wet mist clings to the broken stonework of the Hollow Watchtower as Ridgemere's forward platoon crouches behind the ridge-line. Iron buckles clink quietly; every wolf around you carries field-steel, and they are looking to you—the platoon's Gifted specialist."
         },
         {
           "kicker": "BRIEFING ON THE RIDGE",
           "speaker": "Sergeant Bramwell Ashpaw",
-          "text": "Sergeant Bramwell Ashpaw jerks a scarred ear toward the ruined tower: \"Brigand scouts were through these stones before sunrise. Report in with me, warm up that Gift of yours cleanly, and sweep the ruins with your nose before we move on their hold.\""
+          "text": "Sergeant Bramwell Ashpaw jerks a scarred ear toward the ruined tower: \"Brigand scouts were through these stones before sunrise. Report in with me, warm up that Gift of yours cleanly, and sweep the ruins with your nose before we move on their hold.\"",
+          "choices": [
+            {
+              "label": "\"Give me the brigands' position—I'll ready my Gift.\"",
+              "replySpeaker": "Sergeant Bramwell Ashpaw",
+              "replyText": "Bramwell taps a charcoal sketch on his knee. \"Watchtower's half-collapsed north of us. Test your Gift cleanly right here so you know its reach and mana draw—and remember to toggle RP Pace (P) in battle if you want time to coordinate with your squadmates.\""
+            },
+            {
+              "label": "\"Should I sweep the stones by nose before we commit?\"",
+              "replySpeaker": "Sergeant Bramwell Ashpaw",
+              "replyText": "\"Always. A Gifted soldier who forgets they're a wolf walks straight into ambushes. Speak with me for the full briefing, warm up your Gift, then smell the Hollow Watchtower mist to count their fires.\""
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "Your platoon waits on your readiness. Your opening quest is live in the Active Quests tracker on the right\u2014right-click Sergeant Bramwell Ashpaw to speak with him and launch the operation."
+          "text": "Your platoon waits on your readiness. Your opening quest is live in the Active Quests tracker on the right—right-click Sergeant Bramwell Ashpaw to speak with him and launch the operation."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Channeling Your Gift: Open your Gift abilities along the HUD or combat bar — watch your stamina and mana before committing to a heavy cast.",
+        "Tactical Gifts & RP Pace: Pair your Gift with terrain, scent, and positioning; toggle RP Pace (P) in battle if you want time to emote between turns.",
+        "Everyday Craft: Subtle Gifts shine outside combat too — use them cleanly beside landmarks, on watch, or in trade without wasting strength."
       ]
     },
     {
@@ -367,7 +563,7 @@
           "cell": "w_ridgemere_0_1",
           "x": 195.0,
           "y": 96.0,
-          "label": "Ridgemere Harbour Wharf \u2014 Timberland Office"
+          "label": "Ridgemere Harbour Wharf — Timberland Office"
         }
       ],
       "welcome": "Salt spray and wet timber welcome you onto Ridgemere's Wharf outside the Timberland Office. Click Smell to read harbour scents, test your Gift cleanly, and speak with Theodora Ropemarsh.",
@@ -381,20 +577,42 @@
       "firstActionLabel": "Take In the Wharf & Begin",
       "intro": [
         {
-          "kicker": "TIMBERLAND WHARF \u00b7 RIDGEMERE HARBOUR",
+          "kicker": "TIMBERLAND WHARF · RIDGEMERE HARBOUR",
           "speaker": "",
           "text": "Gangplanks groan under iron-bound crates as your coastal coaster settles against Ridgemere's wet stone piers. Right ahead stands the Timberland Wharf Office, flanked by cranes, tar-barrels, and shouting harbour factors."
         },
         {
           "kicker": "WHARF-SIDE GREETING",
           "speaker": "Harbour Clerk",
-          "text": "A damp-furred clerk checks off your passage slip with a charcoal stub: \"Welcome to Ridgemere, trader. Keep your Gift neat and your ledger sharper\u2014Theodora Ropemarsh is down along the Sump-Wharf lane buying coastal news, and the harbour wind tells half the market's secrets if you smell it.\""
+          "text": "A damp-furred clerk checks off your passage slip with a charcoal stub: \"Welcome to Ridgemere, trader. Keep your Gift neat and your ledger sharper—Theodora Ropemarsh is down along the Sump-Wharf lane buying coastal news, and the harbour wind tells half the market's secrets if you smell it.\"",
+          "choices": [
+            {
+              "label": "\"How do Ridgemere's harbour folk react to a Gifted trader?\"",
+              "replySpeaker": "Harbour Clerk",
+              "replyText": "\"Quietly—so long as you keep sparks off the tar-barrels!\" the clerk grins. \"Practical Gifts earn real respect down on Timberland Wharf. Find Theodora Ropemarsh, show clean control of your Gift, and introduce yourself while the tide's high.\""
+            },
+            {
+              "label": "\"What's moving fastest between the Wharf and the Sump?\"",
+              "replySpeaker": "Harbour Clerk",
+              "replyText": "\"Timberland shipping manifests, salt-fish, and fresh rumour. Smell the harbour wind first—your wolf nose catches contraband and damp cargo faster than any customs ledger.\""
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "The harbour hums with trade and rumour. Your opening quest is live in the Active Quests tracker on the right\u2014catch the wharf scents with Smell to orient yourself on the piers."
+          "text": "The harbour hums with trade and rumour. Your opening quest is live in the Active Quests tracker on the right—catch the wharf scents with Smell to orient yourself on the piers."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Channeling Your Gift: Open your Gift abilities along the HUD or combat bar — watch your stamina and mana before committing to a heavy cast.",
+        "Tactical Gifts & RP Pace: Pair your Gift with terrain, scent, and positioning; toggle RP Pace (P) in battle if you want time to emote between turns.",
+        "Everyday Craft: Subtle Gifts shine outside combat too — use them cleanly beside landmarks, on watch, or in trade without wasting strength."
       ]
     },
     {
@@ -402,7 +620,7 @@
       "tier": "gifted",
       "warden": false,
       "name": "Scholar of the Seven Stones",
-      "region": "Upper Mere \u2014 Ring of Seven Stones",
+      "region": "Upper Mere — Ring of Seven Stones",
       "summary": "Begin at the ancient Ring of Seven Stones in the eastern wilds. Learn landmark exploration, deep scent reading, and disciplined Gift channeling.",
       "background": "An itinerant scholar drawn to ancient Concord stones, studying how wolf Gifts echo across old landmarks.",
       "teaches": [
@@ -429,20 +647,42 @@
       "firstActionLabel": "Sense the Stones & Begin",
       "intro": [
         {
-          "kicker": "THE RING OF SEVEN STONES \u00b7 UPPER MERE",
+          "kicker": "THE RING OF SEVEN STONES · UPPER MERE",
           "speaker": "",
           "text": "Seven weathered monoliths rise out of the mossy turf in a silent circle, carved with pre-Concord glyphs worn smooth by centuries of rain. Even before you lift your paws, your Gift answers the stones with a faint, steady hum along your spine."
         },
         {
           "kicker": "ECHOES OF OLD OATHS",
           "speaker": "",
-          "text": "Ozone, wet granite, and a trace of ancient hearth-ash linger in the centre of the ring. Keepers of the Old Stones believe every landmark remembers the wolves who stood beside it\u2014if a scholar takes the patience to scent, examine, and listen."
+          "text": "Ozone, wet granite, and a trace of ancient hearth-ash linger in the centre of the ring. Keepers of the Old Stones believe every landmark remembers the wolves who stood beside it—if a scholar takes the patience to scent, examine, and listen.",
+          "choices": [
+            {
+              "label": "Let your Gift resonate softly against the nearest monolith.",
+              "replySpeaker": "Resonance of the Stones",
+              "replyText": "A warm vibration answers through your paws without draining your stamina. Disciplined channeling lets a Gifted wolf measure how much mana each cast demands—and how ancient landmarks respond when you smell and examine them up close."
+            },
+            {
+              "label": "Stand still and breathe in the air inside the stone circle.",
+              "replySpeaker": "Resonance of the Stones",
+              "replyText": "Holding still lets the faint lavender scent haze sharpen over the Ring of Seven Stones. Record what your nose catches first, test your Gift once in measured study, then examine the carved glyphs."
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "Your field study begins right here inside the ring. Your opening quest is live in the Active Quests tracker on the right\u2014click Smell to read the stones' lingering aura."
+          "text": "Your field study begins right here inside the ring. Your opening quest is live in the Active Quests tracker on the right—click Smell to read the stones' lingering aura."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Channeling Your Gift: Open your Gift abilities along the HUD or combat bar — watch your stamina and mana before committing to a heavy cast.",
+        "Tactical Gifts & RP Pace: Pair your Gift with terrain, scent, and positioning; toggle RP Pace (P) in battle if you want time to emote between turns.",
+        "Everyday Craft: Subtle Gifts shine outside combat too — use them cleanly beside landmarks, on watch, or in trade without wasting strength."
       ]
     },
     {
@@ -450,7 +690,7 @@
       "tier": "gifted",
       "warden": false,
       "name": "Wildwood Scent-Scout",
-      "region": "Greenholt \u2014 Rainwood Canopy",
+      "region": "Greenholt — Rainwood Canopy",
       "summary": "Start deep beneath the moss-roofed hunter's blind of Greenholt. Pair your Gift with keen wolf senses to stalk game and uncover hidden caches.",
       "background": "Scouted the Rainwood timberlines with a quiet nose and a Gift honed for forest trails and stalking.",
       "teaches": [
@@ -477,20 +717,42 @@
       "firstActionLabel": "Sweep the Bracken & Begin",
       "intro": [
         {
-          "kicker": "GREENHOLT HUNTER'S BLIND \u00b7 THE RAINWOOD",
+          "kicker": "GREENHOLT HUNTER'S BLIND · THE RAINWOOD",
           "speaker": "",
-          "text": "Steady droplets patter off woven cedar boughs onto the fern-carpet of the deep Rainwood. From Greenholt's mossy hunter's blind, narrow game-runs disappear into emerald mist\u2014ideal ground for a wolf who pairs keen senses with a quiet Gift."
+          "text": "Steady droplets patter off woven cedar boughs onto the fern-carpet of the deep Rainwood. From Greenholt's mossy hunter's blind, narrow game-runs disappear into emerald mist—ideal ground for a wolf who pairs keen senses with a quiet Gift."
         },
         {
           "kicker": "WHISPER THROUGH THE FERNS",
           "speaker": "",
-          "text": "Fresh earth, wet stag-hide, and pine-pitch drift beneath the canopy. Trackers out of Greenholt teach one rule above all others: never step onto a forest trail before reading the wind with your nose."
+          "text": "Fresh earth, wet stag-hide, and pine-pitch drift beneath the canopy. Trackers out of Greenholt teach one rule above all others: never step onto a forest trail before reading the wind with your nose.",
+          "choices": [
+            {
+              "label": "Crouch beneath the blind and test how your Gift pairs with stealth.",
+              "replySpeaker": "Rainwood Craft",
+              "replyText": "Under the mossy cedar canopy, a quiet Gift amplifies every stalk. Sweep the bracken with Smell to raise golden game wisps and lavender landmark mist, channel your Gift cleanly without startling the ridge, then Track and Hunt."
+            },
+            {
+              "label": "Check the wind direction before stepping into the ferns.",
+              "replySpeaker": "Rainwood Craft",
+              "replyText": "Standing still for a few seconds lets your nose pierce deeper through the rain—use your Gift to hold the advantage when quarry bolts or raiders slip under the trees."
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "The Rainwood waits quietly around the blind. Your opening quest is live in the Active Quests tracker on the right\u2014smell the bracken to catch your first woodland trail."
+          "text": "The Rainwood waits quietly around the blind. Your opening quest is live in the Active Quests tracker on the right—smell the bracken to catch your first woodland trail."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Channeling Your Gift: Open your Gift abilities along the HUD or combat bar — watch your stamina and mana before committing to a heavy cast.",
+        "Tactical Gifts & RP Pace: Pair your Gift with terrain, scent, and positioning; toggle RP Pace (P) in battle if you want time to emote between turns.",
+        "Everyday Craft: Subtle Gifts shine outside combat too — use them cleanly beside landmarks, on watch, or in trade without wasting strength."
       ]
     },
     {
@@ -498,7 +760,7 @@
       "tier": "gifted",
       "warden": false,
       "name": "Red-Waste Caravan Outrider",
-      "region": "Ochre Canyons \u2014 Caravan Crossing",
+      "region": "Ochre Canyons — Caravan Crossing",
       "summary": "Begin on the sun-baked eastern caravan rim. Learn desert stamina management, scenting oasis trails, and protecting trade routes with your Gift.",
       "background": "Rode point for salt-and-spice caravans skirting the Red Waste, using a sharp Gift to keep raiders at bay.",
       "teaches": [
@@ -525,20 +787,42 @@
       "firstActionLabel": "Read the Canyon Wind & Begin",
       "intro": [
         {
-          "kicker": "OCHRE CANYON CROSSING \u00b7 EASTERN PASS",
+          "kicker": "OCHRE CANYON CROSSING · EASTERN PASS",
           "speaker": "",
           "text": "Sun-baked red sandstone towers above the caravan road where salt-wagons pause before the long haul west toward Ridgemere. Dry dust curls past bleached wagon-ribs and water-casks lashed tight against the heat."
         },
         {
           "kicker": "OUTRIDER'S WATCH",
           "speaker": "Caravan-Master Darek Ochre",
-          "text": "Caravan-Master Darek Ochre shades his eyes and nods your way: \"Glad to have a Gifted outrider on point. Raiders love these switchbacks\u2014read the canyon wind with your nose, check your Gift's reach, and step over for your road orders.\""
+          "text": "Caravan-Master Darek Ochre shades his eyes and nods your way: \"Glad to have a Gifted outrider on point. Raiders love these switchbacks—read the canyon wind with your nose, check your Gift's reach, and step over for your road orders.\"",
+          "choices": [
+            {
+              "label": "\"Where do raiders hit these switchbacks hardest?\"",
+              "replySpeaker": "Caravan-Master Darek Ochre",
+              "replyText": "\"Right past the Bleached Caravan Ribs,\" Darek answers grimly. \"Heat drains stamina fast out here, so test your Gift's mana cost before we roll—and stand still to smell the canyon draft before cresting any ridge.\""
+            },
+            {
+              "label": "\"I'll hold point and keep the Gifted edge ready.\"",
+              "replySpeaker": "Caravan-Master Darek Ochre",
+              "replyText": "\"That's why the Guild pays extra for a steady Gifted wolf. Smell the crossing, test your Gift once in the dry air, and inspect the ribs so we pick the cleanest pass west to Ridgemere.\""
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "The eastern pass shimmers in the sun. Your opening quest is live in the Active Quests tracker on the right\u2014smell the canyon wind first to make sure the crossing is clear."
+          "text": "The eastern pass shimmers in the sun. Your opening quest is live in the Active Quests tracker on the right—smell the canyon wind first to make sure the crossing is clear."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Channeling Your Gift: Open your Gift abilities along the HUD or combat bar — watch your stamina and mana before committing to a heavy cast.",
+        "Tactical Gifts & RP Pace: Pair your Gift with terrain, scent, and positioning; toggle RP Pace (P) in battle if you want time to emote between turns.",
+        "Everyday Craft: Subtle Gifts shine outside combat too — use them cleanly beside landmarks, on watch, or in trade without wasting strength."
       ]
     },
     {
@@ -573,20 +857,43 @@
       "firstActionLabel": "Report to the Outpost & Begin",
       "intro": [
         {
-          "kicker": "WHITEFANG WARDEN OUTPOST \u00b7 NORTHERN PEAKS",
+          "kicker": "WHITEFANG WARDEN OUTPOST · NORTHERN PEAKS",
           "speaker": "",
           "text": "Wind howls beyond the narrow arrow-slits of the Whitefang Warden Outpost, far from Upper Accord. Hearthfire glints off the silver hem of your black cloak and the dark wax seals pinned across the stone Dispatch Board."
         },
         {
           "kicker": "SUMMONS OF THE MARSHAL",
           "speaker": "Marshal Aldric Frosthem",
-          "text": "Marshal Aldric Frosthem looks up from a stack of parchment dossiers, eyes steady and unreadable: \"You wear the silver hem now, Warden. Speak with me, read the Black-Wax Dispatch Board, and learn how the Order tracks unbound Quickened across the realm\u2014by rumor, by scent, and by judgment.\""
+          "text": "Marshal Aldric Frosthem looks up from a stack of parchment dossiers, eyes steady and unreadable: \"You wear the silver hem now, Warden. Speak with me, read the Black-Wax Dispatch Board, and learn how the Order tracks unbound Quickened across the realm—by rumor, by scent, and by judgment.\"",
+          "choices": [
+            {
+              "label": "\"How are Maverick hunts assigned from this Outpost, Marshal?\"",
+              "replySpeaker": "Marshal Aldric Frosthem",
+              "replyText": "\"Every time an unbound Quickened flares power in front of a resident, word eventually reaches that Black-Wax Dispatch Board,\" Aldric says quietly. \"Claim a dossier there, question locals by right-clicking them for rumors, and track their scent across the shires.\""
+            },
+            {
+              "label": "\"And when I corner an unbound Quickened—blade or oath?\"",
+              "replySpeaker": "Marshal Aldric Frosthem",
+              "replyText": "Aldric's gaze sharpens. \"Recruitment comes before force, Warden. Right-click a Maverick to offer Candidateship—or consensual Outpost custody if they surrender—and keep your own Quickening disciplined beneath the silver hem.\""
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "The Order's mandate rests on your shoulders. Your opening quest is live in the Active Quests tracker on the right\u2014speak with Marshal Aldric Frosthem to begin your Warden briefing."
+          "text": "The Order's mandate rests on your shoulders. Your opening quest is live in the Active Quests tracker on the right—speak with Marshal Aldric Frosthem to begin your Warden briefing."
         }
+      ],
+      "starterKit": [
+        "Black cloak with silver hemming (worn · Back)",
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Warden Dossiers: Inspect the Black-Wax Dispatch Board (or Warden HUD prompt) to claim open Maverick dossiers issued from Whitefang Outpost.",
+        "Rumor & Scent Hunts: Right-click residents to Ask about Maverick rumors, then stand still and Smell to narrow faint Quickened trails.",
+        "Candidateship & Custody: The Order values recruitment first — right-click a cornered Maverick to offer Candidateship or voluntary Outpost custody."
       ]
     },
     {
@@ -594,7 +901,7 @@
       "tier": "quickened",
       "warden": true,
       "name": "Coastal Eye's Field Envoy",
-      "region": "Ridgemere \u2014 Sump & Wharf",
+      "region": "Ridgemere — Sump & Wharf",
       "summary": "Arrive directly in Ridgemere's rainy lower quarters as an Order envoy. Learn urban rumor questioning (right-click residents) and measured Quickened authority.",
       "background": "Dispatched from the mountain passes straight into Ridgemere's rainy alleys to assist the Order's coastal Eye.",
       "teaches": [
@@ -607,7 +914,7 @@
           "cell": "w_ridgemere_0_1",
           "x": 190.0,
           "y": 132.0,
-          "label": "Ridgemere Wharf \u2014 Outside Customs House"
+          "label": "Ridgemere Wharf — Outside Customs House"
         }
       ],
       "welcome": "Rain slicks the silver hem of your black cloak outside Ridgemere's Customs House. Sweep the harbour air, meet Gorm Plankgate, and question locals whenever you carry a Maverick dossier.",
@@ -621,20 +928,43 @@
       "firstActionLabel": "Sweep the Wharf & Begin",
       "intro": [
         {
-          "kicker": "RIDGEMERE WHARF \u00b7 WARDEN ENVOY POST",
+          "kicker": "RIDGEMERE WHARF · WARDEN ENVOY POST",
           "speaker": "",
-          "text": "Harbour drizzle beads across the silver hem of your black Warden cloak outside Ridgemere's Customs House. Dockhands lower their voices as you step onto the wet cobbles\u2014everyone knows the Order carries Concord jurisdiction wherever it walks."
+          "text": "Harbour drizzle beads across the silver hem of your black Warden cloak outside Ridgemere's Customs House. Dockhands lower their voices as you step onto the wet cobbles—everyone knows the Order carries Concord jurisdiction wherever it walks."
         },
         {
           "kicker": "SEALED FIELD DISPATCH",
           "speaker": "Order Courier",
-          "text": "A rain-soaked courier presses a black-waxed strip into your paw before slipping into the crowd: \"The Marshal's orders are plain, Envoy. Keep your Quickening measured in the crowds, check in with Gorm Plankgate, and remember\u2014every rumour of an unbound spark starts in the mouths of locals.\""
+          "text": "A rain-soaked courier presses a black-waxed strip into your paw before slipping into the crowd: \"The Marshal's orders are plain, Envoy. Keep your Quickening measured in the crowds, check in with Gorm Plankgate, and remember—every rumour of an unbound spark starts in the mouths of locals.\"",
+          "choices": [
+            {
+              "label": "\"Any fresh Maverick sightings down along the Sump or Wharf?\"",
+              "replySpeaker": "Order Courier",
+              "replyText": "\"Whispers only—which is why the Order sent an Envoy,\" the courier murmurs. \"Check in with Gorm Plankgate at the Sump Infirmary first, keep your Quickened power measured in public streets, and right-click locals to ask about Maverick rumors whenever you hold an active dossier.\""
+            },
+            {
+              "label": "\"Understood. I'll wear the silver hem with restraint.\"",
+              "replySpeaker": "Order Courier",
+              "replyText": "\"Good. Remember: a Warden's authority carries across every quarter of Ridgemere, yet calm words win far more Candidates than fire in the rain.\""
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "Ridgemere's Wharf and Sump stretch out under the rain. Your opening quest is live in the Active Quests tracker on the right\u2014smell the harbour air to sweep for unusual trails."
+          "text": "Ridgemere's Wharf and Sump stretch out under the rain. Your opening quest is live in the Active Quests tracker on the right—smell the harbour air to sweep for unusual trails."
         }
+      ],
+      "starterKit": [
+        "Black cloak with silver hemming (worn · Back)",
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Warden Dossiers: Inspect the Black-Wax Dispatch Board (or Warden HUD prompt) to claim open Maverick dossiers issued from Whitefang Outpost.",
+        "Rumor & Scent Hunts: Right-click residents to Ask about Maverick rumors, then stand still and Smell to narrow faint Quickened trails.",
+        "Candidateship & Custody: The Order values recruitment first — right-click a cornered Maverick to offer Candidateship or voluntary Outpost custody."
       ]
     },
     {
@@ -642,7 +972,7 @@
       "tier": "quickened",
       "warden": true,
       "name": "Northern Pass Border Sentinel",
-      "region": "Whitefangs \u2014 Frostwatch Signal Tower",
+      "region": "Whitefangs — Frostwatch Signal Tower",
       "summary": "Stand watch along the frozen eastern ridge near the Outpost. Learn mountain scent-tracking, offering Candidateship, and consensual custody via right-click.",
       "background": "Walked the high snow-passes around Frostwatch Signal Tower, watching for unbound Quickened trails crossing the peaks.",
       "teaches": [
@@ -669,20 +999,43 @@
       "firstActionLabel": "Sweep the Ridge & Begin",
       "intro": [
         {
-          "kicker": "FROSTWATCH SIGNAL TOWER \u00b7 WHITEFANG PASS",
+          "kicker": "FROSTWATCH SIGNAL TOWER · WHITEFANG PASS",
           "speaker": "",
-          "text": "Biting snow whips across the stone parapet of Frostwatch Signal Tower, high along the eastern ridge above the timberline. Far below, narrow passes wind south toward the shires\u2014the favourite crossings of unbound Quickened trying to slip the Order's gaze."
+          "text": "Biting snow whips across the stone parapet of Frostwatch Signal Tower, high along the eastern ridge above the timberline. Far below, narrow passes wind south toward the shires—the favourite crossings of unbound Quickened trying to slip the Order's gaze."
         },
         {
           "kicker": "SIGNALS IN THE SNOW",
           "speaker": "",
-          "text": "Your black cloak snaps in the gale. A Border Sentinel relies on sharp scenting across the snow-crust and disciplined Quickened power\u2014always offering Candidateship first before bringing any Maverick into custody."
+          "text": "Your black cloak snaps in the gale. A Border Sentinel relies on sharp scenting across the snow-crust and disciplined Quickened power—always offering Candidateship first before bringing any Maverick into custody.",
+          "choices": [
+            {
+              "label": "Sweep the snow-crust by nose for fresh unbound tracks.",
+              "replySpeaker": "Sentinel Discipline",
+              "replyText": "Mountain wind scatters scent quickly, yet standing still after clicking Smell draws out faint trails across the pass. Test your Quickened Gift cleanly across the empty ridge, then carry your patrol report west to Marshal Aldric."
+            },
+            {
+              "label": "Review the Order's rules of engagement for Mavericks.",
+              "replySpeaker": "Sentinel Discipline",
+              "replyText": "Offer Candidateship first whenever you meet an unbound Quickened; if a battle ends with them yielded, offer voluntary Outpost custody via right-click so their fate plays out through honest roleplay."
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "The high pass lies silent under driving snow. Your opening quest is live in the Active Quests tracker on the right\u2014smell the mountain pass to sweep for tracks."
+          "text": "The high pass lies silent under driving snow. Your opening quest is live in the Active Quests tracker on the right—smell the mountain pass to sweep for tracks."
         }
+      ],
+      "starterKit": [
+        "Black cloak with silver hemming (worn · Back)",
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Warden Dossiers: Inspect the Black-Wax Dispatch Board (or Warden HUD prompt) to claim open Maverick dossiers issued from Whitefang Outpost.",
+        "Rumor & Scent Hunts: Right-click residents to Ask about Maverick rumors, then stand still and Smell to narrow faint Quickened trails.",
+        "Candidateship & Custody: The Order values recruitment first — right-click a cornered Maverick to offer Candidateship or voluntary Outpost custody."
       ]
     },
     {
@@ -690,7 +1043,7 @@
       "tier": "quickened",
       "warden": false,
       "name": "Sump Back-Alley Spark (Maverick)",
-      "region": "South Ridgemere Coast \u2014 Sea-Cave Edge",
+      "region": "South Ridgemere Coast — Sea-Cave Edge",
       "summary": "Awaken your Quickening along the hidden coves outside Ridgemere. Learn to use Quickened abilities OUT OF SIGHT of NPCs so no rumors reach the Wardens!",
       "background": "Awakened a fierce Quickening in Ridgemere's shadows and swore never to wear the Order's silver hem.",
       "teaches": [
@@ -717,20 +1070,42 @@
       "firstActionLabel": "Check the Coast & Begin",
       "intro": [
         {
-          "kicker": "SMUGGLERS' SEA-CAVE \u00b7 SOUTH COAST",
+          "kicker": "SMUGGLERS' SEA-CAVE · SOUTH COAST",
           "speaker": "",
-          "text": "Cold surf crashes against the dark sea-cave ledges south of Ridgemere, swallowing sound and scent alike. Lightning-bright power hums beneath your ribs\u2014you are Quickened, and you have sworn never to kneel to the Warden Order's silver hem."
+          "text": "Cold surf crashes against the dark sea-cave ledges south of Ridgemere, swallowing sound and scent alike. Lightning-bright power hums beneath your ribs—you are Quickened, and you have sworn never to kneel to the Warden Order's silver hem."
         },
         {
           "kicker": "THE FIRST RULE OF A MAVERICK",
           "speaker": "",
-          "text": "Every resident who sees you unleash Quickened power can carry word back to the Whitefang Warden Outpost. Out here along the empty shore, nobody is watching\u2014test your power in secret, read the wind with Smell, and watch for Maverick Alerts whenever you slip into town."
+          "text": "Every resident who sees you unleash Quickened power can carry word back to the Whitefang Warden Outpost. Out here along the empty shore, nobody is watching—test your power in secret, read the wind with Smell, and watch for Maverick Alerts whenever you slip into town.",
+          "choices": [
+            {
+              "label": "Check the cove's edges before daring a single spark.",
+              "replySpeaker": "Maverick Instincts",
+              "replyText": "Smart move. Click Smell and pause still—if no resident wolf's mist drifts nearby, you can safely test your Quickened Gift without triggering a witness report to Whitefang Outpost."
+            },
+            {
+              "label": "\"What happens if a resident does see my Quickening?\"",
+              "replySpeaker": "Maverick Instincts",
+              "replyText": "They carry rumors of your coat—and your name, if they know it—straight into a Warden dossier. Watch below your map for live Maverick Alerts, crouch or wear a hood near crowds, and never let a stranger learn your true name lightly."
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "You are free\u2014and hunted if careless. Your opening quest is live in the Active Quests tracker on the right\u2014smell the salt air first to confirm you are alone."
+          "text": "You are free—and hunted if careless. Your opening quest is live in the Active Quests tracker on the right—smell the salt air first to confirm you are alone."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Stay Out of NPC Sight: Any resident who sees you unleash Quickened power sends rumors to Whitefang Outpost — always Smell and check for bystanders first.",
+        "Watch Maverick Alerts: Keep an eye below your map for live heat notices if Wardens pick up your coat, trail, or true name.",
+        "On Your Own Terms: Guard your real name around strangers, crouch or hood up near towns, and if a Warden finds you, decide freely whether to parley, slip away, or accept custody."
       ]
     },
     {
@@ -738,7 +1113,7 @@
       "tier": "quickened",
       "warden": false,
       "name": "Highmere Hermit's Awakening (Maverick)",
-      "region": "Highmere \u2014 Mountain Hermitage",
+      "region": "Highmere — Mountain Hermitage",
       "summary": "Discover your Quickening in mountain solitude uncomfortably close to the Warden Outpost. Master scent early-warning (click Smell) and keeping your name unknown.",
       "background": "Taught yourself to channel Quickened power in mountain solitude, listening to every shift of pine-scent on the wind.",
       "teaches": [
@@ -754,7 +1129,7 @@
           "label": "The Highmere Hermitage"
         }
       ],
-      "welcome": "The Whitefang Warden Outpost lies just one ridge north-east\u2014stay sharp! Click Smell to read the mountain wind, practice your Quickened Gift safely away from witnesses, and guard your real name.",
+      "welcome": "The Whitefang Warden Outpost lies just one ridge north-east—stay sharp! Click Smell to read the mountain wind, practice your Quickened Gift safely away from witnesses, and guard your real name.",
       "faction": "wildwood_trackers",
       "factionName": "The Wildwood Trackers",
       "startingStanding": 12,
@@ -765,20 +1140,42 @@
       "firstActionLabel": "Read the Ridge Wind & Begin",
       "intro": [
         {
-          "kicker": "HIGHMERE HERMITAGE \u00b7 SHADOW OF THE WHITEFANGS",
+          "kicker": "HIGHMERE HERMITAGE · SHADOW OF THE WHITEFANGS",
           "speaker": "",
-          "text": "Pine resin and wood-smoke curl around the lonely stone walls of the Highmere Hermitage. Just one snow-capped ridge to the north-east sits the Whitefang Warden Outpost\u2014close enough that a careless flare of Quickened power could draw black cloaks down the slope."
+          "text": "Pine resin and wood-smoke curl around the lonely stone walls of the Highmere Hermitage. Just one snow-capped ridge to the north-east sits the Whitefang Warden Outpost—close enough that a careless flare of Quickened power could draw black cloaks down the slope."
         },
         {
           "kicker": "SILENCE IS SURVIVAL",
           "speaker": "",
-          "text": "In the mountains, the wind warns a sharp wolf long before boots crunch on gravel. Keep your true name close, read the pines with Smell, and hone your unbound Quickening only while no town eyes look on."
+          "text": "In the mountains, the wind warns a sharp wolf long before boots crunch on gravel. Keep your true name close, read the pines with Smell, and hone your unbound Quickening only while no town eyes look on.",
+          "choices": [
+            {
+              "label": "Read the north-east wind toward Whitefang Outpost.",
+              "replySpeaker": "Mountain Caution",
+              "replyText": "Pine and cold snow—no oiled black wool on the breeze yet. Click Smell around the Hermitage before every practice cast, and keep your Quickening hidden whenever travelers climb the Highmere trail."
+            },
+            {
+              "label": "Steady your Quickening in silence.",
+              "replySpeaker": "Mountain Caution",
+              "replyText": "Your power answers cleanly without a single town witness in sight. If a Warden ever tracks you down, you'll receive clear Maverick Alerts first—and every choice to slip free, parley, or negotiate custody stays yours."
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "Your solitary training begins now. Your opening quest is live in the Active Quests tracker on the right\u2014smell the ridge wind to make sure the slope is clear."
+          "text": "Your solitary training begins now. Your opening quest is live in the Active Quests tracker on the right—smell the ridge wind to make sure the slope is clear."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Stay Out of NPC Sight: Any resident who sees you unleash Quickened power sends rumors to Whitefang Outpost — always Smell and check for bystanders first.",
+        "Watch Maverick Alerts: Keep an eye below your map for live heat notices if Wardens pick up your coat, trail, or true name.",
+        "On Your Own Terms: Guard your real name around strangers, crouch or hood up near towns, and if a Warden finds you, decide freely whether to parley, slip away, or accept custody."
       ]
     },
     {
@@ -786,7 +1183,7 @@
       "tier": "quickened",
       "warden": false,
       "name": "Red-Waste Fugitive (Maverick)",
-      "region": "Red Waste \u2014 Shaded Willow Oasis",
+      "region": "Red Waste — Shaded Willow Oasis",
       "summary": "Start far off the Order's grid at a hidden desert oasis. Learn to control Quickened power in the wilds, approach towns discreetly, and slip Warden traps.",
       "background": "Fled beyond the canyon rims after your Quickening flared, carving out an unbound life far from Upper Accord.",
       "teaches": [
@@ -802,7 +1199,7 @@
           "label": "The Shaded Willow Oasis"
         }
       ],
-      "welcome": "Quiet willow shade shelters you far out in the Red Waste\u2014no Warden eyes reach here yet. Hone your Quickened Gift freely in the wilds, click Smell, and approach settlements discreetly.",
+      "welcome": "Quiet willow shade shelters you far out in the Red Waste—no Warden eyes reach here yet. Hone your Quickened Gift freely in the wilds, click Smell, and approach settlements discreetly.",
       "faction": "old_stones_circle",
       "factionName": "Keepers of the Old Stones",
       "startingStanding": 12,
@@ -813,20 +1210,42 @@
       "firstActionLabel": "Sense the Oasis & Begin",
       "intro": [
         {
-          "kicker": "SHADED WILLOW OASIS \u00b7 THE RED WASTE",
+          "kicker": "SHADED WILLOW OASIS · THE RED WASTE",
           "speaker": "",
-          "text": "Cool spring water glints beneath drooping willow branches in the heart of the Red Waste, leagues beyond the reach of Upper Accord. Heat shimmers across the canyon rim\u2014out here, an unbound Quickened wolf can finally breathe."
+          "text": "Cool spring water glints beneath drooping willow branches in the heart of the Red Waste, leagues beyond the reach of Upper Accord. Heat shimmers across the canyon rim—out here, an unbound Quickened wolf can finally breathe."
         },
         {
           "kicker": "FAR OFF THE ORDER'S GRID",
           "speaker": "",
-          "text": "No Wardens patrol these dunes yet, though rumours travel fast once you cross west toward the shires. Master your Quickening in the desert quiet, watch for Maverick Alerts near settlements, and remember your path is always your own."
+          "text": "No Wardens patrol these dunes yet, though rumours travel fast once you cross west toward the shires. Master your Quickening in the desert quiet, watch for Maverick Alerts near settlements, and remember your path is always your own.",
+          "choices": [
+            {
+              "label": "Unleash a controlled test of your Quickening over the empty dunes.",
+              "replySpeaker": "Unbound Freedom",
+              "replyText": "Out at the Shaded Willow Oasis, nobody watches to whisper to Upper Accord. Use this solitude to master your Quickened abilities' timing and stamina draw before venturing west toward the caravan roads."
+            },
+            {
+              "label": "Plan how you'll stay ghost-quiet near settlements.",
+              "replySpeaker": "Unbound Freedom",
+              "replyText": "Crouch in alleys, guard your true name, check the wind with Smell before channeling, and watch for Maverick Alerts under your map whenever you cross into settled shires."
+            }
+          ]
         },
         {
           "kicker": "OPENING QUEST STARTED",
           "speaker": "",
-          "text": "The desert oasis rests quietly around you. Your opening quest is live in the Active Quests tracker on the right\u2014smell the oasis air to begin."
+          "text": "The desert oasis rests quietly around you. Your opening quest is live in the Active Quests tracker on the right—smell the oasis air to begin."
         }
+      ],
+      "starterKit": [
+        "Satchel (worn · Chest Left)",
+        "Leg guards & paw boots (worn · Paws)",
+        "2× Prepared meal (Inventory · restores stamina)"
+      ],
+      "lessons": [
+        "Stay Out of NPC Sight: Any resident who sees you unleash Quickened power sends rumors to Whitefang Outpost — always Smell and check for bystanders first.",
+        "Watch Maverick Alerts: Keep an eye below your map for live heat notices if Wardens pick up your coat, trail, or true name.",
+        "On Your Own Terms: Guard your real name around strangers, crouch or hood up near towns, and if a Warden finds you, decide freely whether to parley, slip away, or accept custody."
       ]
     }
   ]

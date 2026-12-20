@@ -28,7 +28,7 @@ export class FightPanel {
         const share = obj(self, 'huntShare');
         const work = obj(self, 'work');
         const key = JSON.stringify([s.challenge && [s.challenge.name, Math.ceil(s.challenge.left)], downedLeft > 0 && [Math.ceil(downedLeft),
-            bool(self, 'canStruggle'), bool(self, 'struggling')], s.fights, share, work, obj(self, 'giveOffer'), obj(self, 'groomOffer'), obj(self, 'lendOffer'),
+            bool(self, 'canStruggle'), bool(self, 'struggling')], s.fights, share, work, obj(self, 'giveOffer'), obj(self, 'lendOffer'),
             obj(self, 'candidateshipOffer') && [str(obj(self, 'candidateshipOffer'), 'name'), Math.ceil(num(obj(self, 'candidateshipOffer'), 'left'))],
             obj(self, 'custodyOffer') && [str(obj(self, 'custodyOffer'), 'name'), Math.ceil(num(obj(self, 'custodyOffer'), 'left'))],
             obj(self, 'outpostArc'), arr(self, 'wardenBoard'), obj(self, 'caseOffer'),
@@ -44,15 +44,6 @@ export class FightPanel {
             el('span', 'fight-alert', r, `${s.challenge.name} challenges you to a fight ${termsWords(s.challenge.terms)} · ${Math.ceil(s.challenge.left)} s`);
             button('Accept', 'act fight-go', r, () => s.sendAction('accept'));
             button('Decline', 'act', r, () => s.sendAction('decline'));
-        }
-        // A grooming asked (doc 55, 7): accept or decline it.
-        const ask = obj(self, 'groomOffer');
-        if (ask) {
-            any = true;
-            const r = row();
-            el('span', 'fight-alert', r, `${str(ask, 'name')} would groom you · ${Math.ceil(num(ask, 'left'))} s`);
-            button('Accept', 'act fight-go', r, () => s.send({type: 'groomAnswer', accept: true}));
-            button('Decline', 'act', r, () => s.send({type: 'groomAnswer', accept: false}));
         }
         // A loan offered (doc 55, 8): accept or decline it.
         const loan = obj(self, 'lendOffer');
