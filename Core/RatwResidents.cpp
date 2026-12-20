@@ -231,7 +231,6 @@ void Society::refreshRecords()
 void Society::decideAuthored(double absoluteDay, const std::map<std::string, LifeBody>& bodies)
 {
     const double hour = (absoluteDay - std::floor(absoluteDay)) * 24.;
-    const bool night = hour < 6 || hour >= 22;
     const auto slot = std::int64_t(std::floor(absoluteDay * 96)); // Patrols move post every 15 game minutes.
     const auto today = std::int64_t(std::floor(absoluteDay));
     if (bodies.empty())
@@ -492,13 +491,20 @@ void Society::decideAuthored(double absoluteDay, const std::map<std::string, Lif
             return;
         }
         const bool carriesFood = rec.wallet && hasFood(*rec.wallet);
+        // Natural personal routine stagger so the whole town never wakes up or leaves their houses at once:
+        // residents trickle out organically over ~1.8 game hours with slight day-to-day variation.
+        const double basePhase = double(std::hash<std::string>{}(id + "|routine") % 1000) / 1000.0;
+        const double dayJitter = double(std::hash<std::string>{}(id + "|day|" + std::to_string(today)) % 1000) / 1000.0;
+        const double stagger = guard ? (basePhase - 0.5) * 0.30 : ((basePhase - 0.35) * 1.45 + (dayJitter - 0.5) * 0.45);
+        const double pHour = std::fmod(hour - stagger + 24.0, 24.0);
+        const bool pNight = pHour < 6.0 || pHour >= 22.0;
         // The day and the sky (Phase 9). The watch keeps its hours whatever the day and the weather.
         const int workSky = sky(job->work);
         const bool festival = plan.kind == "festival"sv && hour >= 12 && hour < 23;
         double endHour = job->endHour;
         if (!guard && workSky == 1)
             endHour -= 2;                           // Rain: outdoor work ends early.
-        bool onHours = within(hour, job->startHour, endHour);
+        bool onHours = within(pHour, job->startHour, endHour);
         std::string resting;                        // Why a working day isn't one.
         if (!guard)
         {
@@ -507,7 +513,7 @@ void Society::decideAuthored(double absoluteDay, const std::map<std::string, Lif
             else if (festival)
                 resting = "Work stops for " + plan.name + ".";
             // Restday: no work, but the shops open for a few hours after the service.
-            else if (plan.kind == "rest"sv && !(merchantRole && hour >= ServiceEnd && hour < ServiceEnd + 4))
+            else if (plan.kind == "rest"sv && !(merchantRole && pHour >= ServiceEnd && pHour < ServiceEnd + 4))
                 resting = "Restday: no work today.";
             if (!resting.empty())
                 onHours = false;
@@ -574,7 +580,7 @@ void Society::decideAuthored(double absoluteDay, const std::map<std::string, Lif
                                                    : "A morning at a stall in the market square."
                          : "Keeping shop.";
         }
-        else if (festival && !night && fatigue < 80 && !(guard && within(hour, job->startHour, job->endHour)))
+        else if (festival && !pNight && fatigue < 80 && !(guard && within(pHour, job->startHour, job->endHour)))
         {
             // The town gathers at its market to eat and talk into the night; the watch on duty stays at it.
             if (plan.foul || plan.crowd.empty())
@@ -600,7 +606,7 @@ void Society::decideAuthored(double absoluteDay, const std::map<std::string, Lif
             task = "sleep";
             reason = "Off watch; resting.";
         }
-        else if (night || fatigue >= 80 || (life.task == "sleep"sv && fatigue > 15 && hour < 8))
+        else if (pNight || fatigue >= 80 || (life.task == "sleep"sv && fatigue > 15 && pHour < 8))
         {
             task = "sleep";
             reason = "Resting at home for the night.";
@@ -626,7 +632,7 @@ void Society::decideAuthored(double absoluteDay, const std::map<std::string, Lif
                      : job == &stand                      ? "Spending the day in familiar company."
                                                           : "At work.";
         }
-        else if (!resting.empty() && within(hour, job->startHour, job->endHour))
+        else if (!resting.empty() && within(pHour, job->startHour, job->endHour))
         {
             // A day off: with friends where the evenings are spent, unless the sky sends everyone home.
             task = workSky == 2 || sky(r->evening) == 2 ? "sheltering" : "resting";
@@ -634,12 +640,12 @@ void Society::decideAuthored(double absoluteDay, const std::map<std::string, Lif
                 goal = sky(r->evening) >= 1 ? Spot{life.homeCell, life.homeX, life.homeY} : r->evening;
             reason = resting;
         }
-        else if (within(hour, job->startHour, job->endHour) && workSky == 1)
+        else if (within(pHour, job->startHour, job->endHour) && workSky == 1)
         {
             task = "at home";
             reason = "Rain ended the outdoor work early.";
         }
-        else if (within(hour, job->endHour, 22))
+        else if (within(pHour, job->endHour, 22))
         {
             task = "socialize";
             goal = r->evening;

@@ -96,7 +96,8 @@ export class Hud {
     private keysHelp: HTMLElement;
     private localTab: HTMLButtonElement;
     private worldTab: HTMLButtonElement;
-    private trackTab: HTMLButtonElement;
+    private listenTab: HTMLButtonElement;
+    private senseBanner: HTMLElement;
     private trackingHint: HTMLElement;
     private trackingWords: HTMLElement;
     private huntButton: HTMLButtonElement;
@@ -189,15 +190,16 @@ export class Hud {
         this.timeIcon = el('span', 'env-icon time-icon', env);
         this.weatherIcon = el('span', 'env-icon weather-icon', env);
         this.day = el('span', 'label gold day-kind', env);
-        // The senses here (sight, hearing, scent) as an eye, an ear and a nose—each clickable for Look, Listen, and Smell!
+        // The senses here (sight, hearing, scent) as an eye, an ear and a nose—each clickable to toggle Listen or Smell!
         const senses = el('div', 'env-icons senses-icons', head);
-        const senseAction: Record<'sight' | 'hearing' | 'scent', 'look' | 'listen' | 'smell'> = {
-            sight: 'look', hearing: 'listen', scent: 'smell',
-        };
         for (const sense of ['sight', 'hearing', 'scent'] as const) {
             const icon = el('span', `env-icon sense-icon ${sense}`, senses);
             icon.style.cursor = 'pointer';
-            icon.addEventListener('click', () => state.sendAction(senseAction[sense]));
+            icon.addEventListener('click', () => {
+                if (sense === 'scent') state.toggleScenting();
+                else if (sense === 'hearing') state.toggleListening();
+                else state.sendAction('look');
+            });
             this.senseIcons.set(sense, icon);
         }
         const views = el('div', 'tabs', head);
@@ -205,10 +207,8 @@ export class Hud {
         button('+', 'tab zoom', views, () => act('zoom', 'in')).title = 'Zoom in (=)';
         this.localTab = button('LOCAL MAP', 'tab', views, () => act('local'));
         this.worldTab = button('WORLD MAP', 'tab', views, () => act('world'));
-        const smellTab = button('SMELL', 'tab', views, () => state.sendAction('smell'));
-        smellTab.title = 'Take in nearby scents, reveal hidden landmarks, and pick up investigation trails';
-        this.trackTab = button('TRACK', 'tab', views, () => act('track'));
-        this.trackTab.title = 'Track game: smell for trails, follow their marks, then hunt';
+        this.listenTab = button('LISTEN', 'tab listen-tab', views, () => state.toggleListening());
+        this.listenTab.title = 'Stay still and listen: movement and voices emit muted-yellow soundwaves affected by trees and buildings (L)';
         // The keys, on the pointer (what the bottom bar used to say).
         this.keysHelp = el('span', 'env-icon keys-help', head);
         setIcon(this.keysHelp, NavIcons.help, MapKeys);
@@ -216,6 +216,8 @@ export class Hud {
         this.canvas = el('canvas', '', this.mapWrap);
         this.canvas.tabIndex = 0;
         this.canvas.setAttribute('aria-label', 'The world. WASD to move, Enter to write, right-click for what you can do.');
+        this.senseBanner = el('div', 'sense-banner', this.mapWrap);
+        show(this.senseBanner, false);
         this.trackingHint = el('div', 'tracking-hint', center);
         this.trackingWords = el('span', '', this.trackingHint);
         this.huntButton = button('HUNT', 'act', this.trackingHint, () => state.send({type: 'hunt'}));
@@ -361,7 +363,16 @@ export class Hud {
         this.updateSurroundings();
         setClass(this.localTab, 'active', !s.worldMap);
         setClass(this.worldTab, 'active', s.worldMap);
-        setClass(this.trackTab, 'active', s.tracking);
+        setClass(this.listenTab, 'active', s.listening);
+        const activeModes: string[] = [];
+        if (s.scenting) activeModes.push('SCENTING · Stand still as trails and landmarks slowly appear');
+        if (s.listening) activeModes.push('LISTENING · Stand still to watch soundwaves ripple');
+        show(this.senseBanner, activeModes.length > 0 && !s.worldMap && !s.battle);
+        if (activeModes.length > 0) {
+            setText(this.senseBanner, activeModes.join('   ·   ') + ' (move to stop)');
+            setClass(this.senseBanner, 'scenting', s.scenting && !s.listening);
+            setClass(this.senseBanner, 'listening', s.listening && !s.scenting);
+        }
         const wild = obj(snapshot, 'wild');
         const tracks = arr(wild, 'tracks');
         const trackingText = !s.outdoors ? 'TRACKING · Go outdoors to find game.'
@@ -656,8 +667,10 @@ export class Hud {
             setClass(icon, 'alert', alert);
         };
         sense('sight', e.sight);
-        sense('hearing', e.hearing, s.movementHeard ? 'Unseen pawsteps nearby' : 'No unseen steps', s.movementHeard);
-        sense('scent', e.scent, upperFirst(scentLabel(s.scentCues).replace(/^SCENT · /, '')), s.scentCues.length > 0);
+        sense('hearing', e.hearing, s.listening ? 'Actively listening (move to stop)' : s.movementHeard ? 'Unseen pawsteps nearby' : 'Click to listen', s.listening || s.movementHeard);
+        sense('scent', e.scent, s.scenting ? 'Actively scenting (move to stop)' : upperFirst(scentLabel(s.scentCues).replace(/^SCENT · /, '')), s.scenting || s.scentCues.length > 0);
+        setClass(this.senseIcons.get('hearing')!, 'active', s.listening);
+        setClass(this.senseIcons.get('scent')!, 'active', s.scenting);
     }
 
     // ------------------------------------------------------------------ The wheel (a right-click, or a row of In Sight)

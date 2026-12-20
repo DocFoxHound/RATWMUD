@@ -78,6 +78,7 @@ export class GamePainter {
     // tiles at a crossing, so rain, mist and cloud shadows run on over a seam rather than jumping to the new cell.
     private skyAnchor: Point = [0, 0];
     private blendSurface: Surface | null = null;
+    private lastLightningSlot = -1;
 
     /** The painted wolves' faces, for the speech bubbles (view.ts gives the page's; tests may leave it out). */
     portraits: Portraits | null = null;
@@ -454,7 +455,12 @@ export class GamePainter {
         if (since < 0 || since > 0.6) return 0;
         const first = since < 0.07 ? 1 : Math.exp(-(since - 0.07) * 10);
         const second = since > 0.18 && since < 0.24 ? 0.7 : 0;
-        return 0.2 * Math.max(first, second) * Math.max(0.3, Math.min(1, storm));
+        const flash = 0.2 * Math.max(first, second) * Math.max(0.3, Math.min(1, storm));
+        if (flash > 0.04 && slot !== this.lastLightningSlot) {
+            this.lastLightningSlot = slot;
+            s.onCue?.('lightning');
+        }
+        return flash;
     }
 
     /** Where the weather's sheets are laid from on screen: a point on the ground (skyAnchor), not the cell's middle. */
@@ -611,6 +617,20 @@ export class GamePainter {
                 // the ground's tint, in terrainLayer.ts, the same all over.)
                 const flash = this.lightningFlash();
                 if (flash > 0) p.box(b.left, b.top, w, h, rgb(0xdfe8f5, flash));
+                // Active Scenting hazy edge vignette (soft breathing lavender haze around viewport edges).
+                if (s.scentingStrength > 0.01 && !s.battle) {
+                    const breath = s.reducedMotion ? 1 : 0.88 + 0.12 * Math.sin(s.clock * 1.4);
+                    const haze = withAlpha(rgb(0x9a76c8), 0.34 * s.scentingStrength * breath);
+                    const feather = Math.max(48, Math.min(w, h) * 0.16);
+                    for (const horizontal of [true, false]) p.edgeFade(b, feather, haze, horizontal);
+                }
+                // Active Listening focus vignette (soft muted-yellow edge tint).
+                if (s.listeningStrength > 0.01 && !s.battle) {
+                    const breath = s.reducedMotion ? 1 : 0.9 + 0.1 * Math.sin(s.clock * 1.8);
+                    const tint = withAlpha(rgb(0xd4ba62), 0.22 * s.listeningStrength * breath);
+                    const feather = Math.max(40, Math.min(w, h) * 0.13);
+                    for (const horizontal of [true, false]) p.edgeFade(b, feather, tint, horizontal);
+                }
             });
         });
     }
@@ -849,37 +869,159 @@ export class GamePainter {
         const s = this.s, c = this.p.ctx;
         if (s.battle) return;
         const focus = s.scentFocus();
+        // Slow sensory reveal factor while actively scenting: smells gradually bloom over ~5s instead of popping in.
+        const reveal = clamp(s.scentRevealSeconds / 5.5, 0, 1);
+        const scentActive = s.scentingStrength;
         // Active /smell expanding soft mist wave centered on the wolf.
         const sweepAge = s.clock - s.scentSweepAt;
-        if (!s.reducedMotion && sweepAge >= 0 && sweepAge < 1.5) {
+        if (!s.reducedMotion && sweepAge >= 0 && sweepAge < 1.8) {
             const me = s.entities.get(s.selfId);
             if (me) {
                 const mx = ox + me.x * tile, my = oy + me.y * tile;
-                const t = sweepAge / 1.5;
-                const radius = tile * (1.0 + t * (10.0 + focus.skill * 6.0));
+                const t = sweepAge / 1.8;
+                const radius = tile * (1.0 + t * (9.5 + focus.skill * 6.0));
                 c.save();
                 c.beginPath();
                 c.arc(mx, my, radius, 0, Math.PI * 2);
-                c.strokeStyle = `rgba(196, 164, 240, ${((1 - t) * 0.42).toFixed(3)})`;
+                c.strokeStyle = `rgba(196, 164, 240, ${((1 - t) * 0.36).toFixed(3)})`;
                 c.lineWidth = 4.0 - t * 2.6;
                 c.stroke();
                 c.restore();
             }
         }
-        // 1. Diffused scent clouds for unseen / sneaking wolves (wider & fainter at low skill; tightens when standing still).
-        for (const pt of s.scentInterest) {
-            const x = ox + pt.x * tile, y = oy + pt.y * tile;
-            this.drawScentMist(x, y, tile, 'wolf', `wolf:${Math.round(pt.x)}:${Math.round(pt.y)}`, pt.strength, focus.clarity, false);
+        // 1. Slow-revealing scent trails (behind where wolves WERE) & hiding/unseen wolf hazes when actively scenting.
+        if (scentActive > 0.02 || focus.still > 0.35) {
+            const modeBoost = scentActive > 0.02 ? scentActive * (0.18 + 0.82 * reveal) : focus.still * 0.35;
+            for (const pt of s.scentInterest) {
+                const x = ox + pt.x * tile, y = oy + pt.y * tile;
+                if (pt.kind === 'wolf_trail') {
+                    // Trails appear slowly while standing still in Smell mode, older puffs appearing later & softer.
+                    const ageFactor = clamp(1 - ((pt.age ?? 4) - 2.2) / 20, 0.15, 1);
+                    const threshold = (1 - ageFactor) * 0.55;
+                    const vis = clamp((reveal - threshold) / 0.45, 0, 1) * scentActive;
+                    if (vis <= 0.02) continue;
+                    const trailClarity = clamp(focus.clarity * (0.45 + 0.55 * vis) * ageFactor, 0.12, 0.9);
+                    this.drawScentMist(x, y, tile * 0.82, 'wolf', pt.id, pt.strength * vis, trailClarity, false);
+                } else {
+                    // Hiding or out-of-LOS wolf: broader diffused mist that slowly clarifies while scenting.
+                    const vis = clamp(modeBoost, 0, 1);
+                    if (vis <= 0.03) continue;
+                    this.drawScentMist(x, y, tile, 'wolf', `wolf:${Math.round(pt.x)}:${Math.round(pt.y)}`, pt.strength * vis, clamp(focus.clarity * (0.4 + 0.6 * vis), 0.12, 0.95), false);
+                }
+            }
         }
-        // 2. World landmarks / POIs: light-purplish misty haze over the POI instead of a hard marker icon.
+        // 2. World landmarks / POIs: light-purplish misty haze blooming slowly when scenting (or gently when discovered).
         for (const lm of s.landmarks) {
             const x = ox + lm.x * tile, y = oy + lm.y * tile;
             const hovered = s.hoveredEntity === lm.id;
-            const lmClarity = lm.discovered ? Math.max(focus.clarity, 0.72) : focus.clarity;
-            this.drawScentMist(x, y, tile, 'poi', lm.id, lm.discovered ? 2.6 : 1.8, lmClarity, hovered);
+            const poiReveal = lm.discovered
+                ? Math.max(0.7, scentActive)
+                : scentActive > 0.02
+                    ? clamp(scentActive * (0.22 + 0.78 * reveal), 0.1, 1)
+                    : lm.scentOnly
+                        ? focus.still * 0.45
+                        : 0.48;
+            if (poiReveal <= 0.04 && !hovered) continue;
+            const lmClarity = lm.discovered ? Math.max(focus.clarity, 0.72) : clamp(focus.clarity * (0.45 + 0.55 * poiReveal), 0.14, 0.95);
+            this.drawScentMist(x, y, tile, 'poi', lm.id, (lm.discovered ? 2.6 : 1.8) * Math.max(0.25, poiReveal), lmClarity, hovered);
             const hitR = clamp(tile * 0.75, 16, 26);
             s.hits.push({rect: rect(x - hitR, y - hitR, x + hitR, y + hitR), action: 'target', target: lm.id});
         }
+    }
+
+    /** Muted-yellow propagating soundwaves during active Listen mode: walls/buildings block & muffle rays,
+     *  trees and tall structures dampen & fragment the wavefront, while open streets carry waves cleanly. */
+    private drawSoundWaves(ox: number, oy: number, tile: number) {
+        const s = this.s, c = this.p.ctx;
+        if (s.battle || s.listeningStrength <= 0.01 || !s.soundWaves.length) return;
+        const Rays = 48;
+        const stepTiles = 0.45;
+        c.save();
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        for (const wave of s.soundWaves) {
+            const age = s.clock - wave.bornAt;
+            if (age < 0 || age > 2.2) continue;
+            const maxTiles = (4.5 + wave.loudness * 8.5) * (wave.kind === 'fight' ? 1.25 : wave.kind === 'voice' ? 1.1 : 1.0);
+            const progress = age / 2.2;
+            const curTiles = 0.35 + progress * maxTiles;
+            const fade = Math.pow(1 - progress, 1.15) * s.listeningStrength * (0.45 + 0.55 * wave.loudness);
+            if (fade <= 0.015) continue;
+
+            // Cast radial wave points attenuated by buildings, walls, cliffs, and trees.
+            const pts: Array<{x: number; y: number; a: number}> = [];
+            for (let i = 0; i < Rays; ++i) {
+                const ang = (i / Rays) * Math.PI * 2;
+                const dx = Math.cos(ang), dy = Math.sin(ang);
+                let trans = 1.0;
+                let reach = curTiles;
+                let lastTileKey = '';
+                for (let d = stepTiles; d <= curTiles; d += stepTiles) {
+                    const tx = Math.floor(wave.x + dx * d);
+                    const ty = Math.floor(wave.y + dy * d);
+                    const key = `${tx},${ty}`;
+                    if (key === lastTileKey) continue;
+                    lastTileKey = key;
+                    const g = s.glyphAt(tx, ty);
+                    if (!g || g === ' ') continue;
+                    const info = terrainInfo(g);
+                    if (!info) continue;
+                    if (info.kind === 'wall' || info.kind === 'cliff') {
+                        // Buildings & stone walls stop the wave sharply with only a tiny muffled bleed.
+                        trans *= 0.14;
+                        reach = Math.min(curTiles, d + 0.35);
+                        break;
+                    }
+                    if (info.solid && (info.kind === 'feature' || info.kind === 'nature')) {
+                        // Trees & thick cover dampen and slightly slow the wave front.
+                        trans *= 0.62;
+                        reach = Math.min(reach, d + (curTiles - d) * 0.78);
+                        if (trans < 0.08) break;
+                    }
+                }
+                pts.push({
+                    x: ox + (wave.x + dx * reach) * tile,
+                    y: oy + (wave.y + dy * reach) * tile,
+                    a: fade * trans,
+                });
+            }
+
+            // Draw connected muted-yellow wavefront arcs (plus a softer trailing inner ring).
+            for (let i = 0; i < Rays; ++i) {
+                const p0 = pts[i], p1 = pts[(i + 1) % Rays];
+                const segAlpha = Math.min(p0.a, p1.a);
+                if (segAlpha < 0.02) continue;
+                // Break arc cleanly where one ray hit a building wall and the neighbor passed an open alley.
+                if (Math.hypot(p1.x - p0.x, p1.y - p0.y) > tile * 2.4) continue;
+                c.beginPath();
+                c.moveTo(p0.x, p0.y);
+                c.lineTo(p1.x, p1.y);
+                c.strokeStyle = `rgba(226, 200, 108, ${(segAlpha * 0.85).toFixed(3)})`;
+                c.lineWidth = 2.2 - progress * 0.8;
+                c.stroke();
+            }
+
+            // Soft secondary trailing ripple slightly behind the main wavefront.
+            if (curTiles > 1.2) {
+                const cx = ox + wave.x * tile, cy = oy + wave.y * tile;
+                const trailRatio = Math.max(0.45, 1 - 0.85 / curTiles);
+                for (let i = 0; i < Rays; ++i) {
+                    const p0 = pts[i], p1 = pts[(i + 1) % Rays];
+                    const segAlpha = Math.min(p0.a, p1.a) * 0.42;
+                    if (segAlpha < 0.015) continue;
+                    const x0 = cx + (p0.x - cx) * trailRatio, y0 = cy + (p0.y - cy) * trailRatio;
+                    const x1 = cx + (p1.x - cx) * trailRatio, y1 = cy + (p1.y - cy) * trailRatio;
+                    if (Math.hypot(x1 - x0, y1 - y0) > tile * 2.0) continue;
+                    c.beginPath();
+                    c.moveTo(x0, y0);
+                    c.lineTo(x1, y1);
+                    c.strokeStyle = `rgba(210, 184, 92, ${segAlpha.toFixed(3)})`;
+                    c.lineWidth = 1.2;
+                    c.stroke();
+                }
+            }
+        }
+        c.restore();
     }
 
     /** A glyph of what just happened, or of how the fight stands (fx.ts). */
@@ -1789,6 +1931,7 @@ export class GamePainter {
             }
         }
         if (!s.battle) this.drawLandmarks(ox, oy, tile);
+        if (!s.battle) this.drawSoundWaves(ox, oy, tile);
         if (!s.battle) this.drawBubbles(ox, oy, tile);
         // Where one's tie was when it was made (doc 52), for a while: a faint ring, never where they've gone since.
         const tieMark = obj(obj(obj(s.snapshot, 'self'), 'tie'), 'marker');

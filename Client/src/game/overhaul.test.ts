@@ -95,8 +95,43 @@ test('scentFocus scales with Scent skill and standing still', () => {
     assert.ok(highStill > lowStill, 'higher Scent skill produces stronger clarity');
 });
 
-test('SoundCues includes UI, exploration, magic, and combat cues', () => {
-    for (const cue of ['uiClick', 'uiOpen', 'uiClose', 'equip', 'questStart', 'questStep', 'questDone', 'smell', 'eat', 'rest', 'magic', 'quickened', 'guard', 'shove', 'fightStart']) {
+test('SoundCues includes UI, exploration, magic, lightning, listen, and combat cues', () => {
+    for (const cue of ['uiClick', 'uiOpen', 'uiClose', 'equip', 'questStart', 'questStep', 'questDone', 'smell', 'eat', 'rest', 'listen', 'lightning', 'magic', 'quickened', 'guard', 'shove', 'fightStart']) {
         assert.ok(SoundCues.includes(cue), `sound cue '${cue}' registered`);
     }
+});
+
+test('active Smell and Listen stay active while still and deactivate when moving', () => {
+    const {state} = makeState();
+    const baseCell = {id: 'c1', name: 'Test', width: 20, height: 20, rows: Array(20).fill('.'.repeat(20)), visibility: Array(20).fill('2'.repeat(20))};
+    state.applySnapshot({
+        type: 'snapshot',
+        self: {id: 'p1', x: 10, y: 10, moving: false, noseHealth: 1, scentSkill: 40},
+        cell: baseCell,
+        entities: [{id: 'p1', name: 'Test', kind: 'player', self: true, x: 10, y: 10, moving: false}],
+    });
+
+    state.toggleScenting();
+    state.toggleListening();
+    assert.equal(state.scenting, true);
+    assert.equal(state.listening, true);
+
+    for (let i = 1; i <= 6; ++i) state.tick(i * 0.5, 0.5);
+    assert.ok(state.scentingStrength > 0.8, 'hazy scenting edge fades in while standing still');
+    assert.ok(state.scentRevealSeconds >= 2.5, 'scent reveal timer climbs slowly while standing still');
+    assert.ok(state.listeningStrength > 0.8, 'listening mode activates while standing still');
+
+    state.applySnapshot({
+        type: 'snapshot',
+        self: {id: 'p1', x: 10, y: 10, moving: false, noseHealth: 1, scentSkill: 40},
+        cell: baseCell,
+        entities: [{id: 'p1', name: 'Test', kind: 'player', self: true, x: 10, y: 10, moving: false}],
+        sounds: [{x: 14, y: 10, loudness: 0.7, kind: 'step'}],
+    });
+    assert.equal(state.soundWaves.length, 1, 'server sound pulse spawns a propagating soundwave in Listen mode');
+
+    // Moving immediately turns off both active sensory modes
+    state.send({type: 'move', x: 1, y: 0});
+    assert.equal(state.scenting, false, 'moving deactivates Smell mode');
+    assert.equal(state.listening, false, 'moving deactivates Listen mode');
 });

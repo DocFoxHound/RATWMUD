@@ -93,11 +93,20 @@ export interface LandmarkView {
 
 export interface ScentInterestPoint {
     id: string;
-    kind: string; // 'wolf'
+    kind: string; // 'wolf' | 'hiding_wolf' | 'wolf_trail' | 'trail_scent' | 'quarry_scent'
     x: number;
     y: number;
     strength: number;
     windborne: boolean;
+    age?: number;
+}
+
+export interface SoundWave {
+    x: number;
+    y: number;
+    bornAt: number;
+    loudness: number; // 0.25..1.0
+    kind: string;     // 'step' | 'voice' | 'fight'
 }
 
 export interface DiscoveredLandmarkPin {
@@ -319,8 +328,17 @@ export class GameState {
     scentInterest: ScentInterestPoint[] = [];
     scentSweepAt = -99;
     scentStillSeconds = 0;       // Accumulates while standing still so scents sharpen & tighten over time.
+    scenting = false;            // Active Smell state: stays active until the wolf moves (or toggles off).
+    scentingStrength = 0;        // 0..1 smooth fade for the hazy screen edge and scent trails.
+    scentRevealSeconds = 0;      // Slow reveal timer (0..10s) so trails & POIs bloom gradually, never like radar.
+    listening = false;           // Active Listen state: stays active until the wolf moves (or toggles off).
+    listeningStrength = 0;       // 0..1 smooth fade for yellow soundwave visualization.
+    soundWaves: SoundWave[] = [];
     private lastScentPos: [number, number] | null = null;
     private lastScentPulse = 0;
+    private lastScentKeepalive = -99;
+    private lastListenKeepalive = -99;
+    private lastWaveAt = new Map<string, number>();
     discoveredLandmarks: DiscoveredLandmarkPin[] = [];
     discoveryBanner: DiscoveryBanner | null = null;
     seenPosts = new Set<string>();
@@ -570,6 +588,11 @@ export class GameState {
         this.send = command => {
             if (this.sceneLocked && ['move','path','pose','face','travel','travel_to'].includes(str(command,'type'))) return;
             const kind = str(command, 'type');
+            if (kind === 'path' || kind === 'travel' || kind === 'travel_to' ||
+                (kind === 'move' && (num(command, 'x') !== 0 || num(command, 'y') !== 0))) {
+                this.scenting = false;
+                this.listening = false;
+            }
             if (kind === 'wear') this.onCue?.('equip');
             else if (kind === 'gift') {
                 const isQuickened = bool(obj(this.snapshot, 'self'), 'quickened');
@@ -690,7 +713,16 @@ export class GameState {
             x: num(pt, 'x'), y: num(pt, 'y'),
             strength: Math.max(1, Math.min(3, Math.trunc(num(pt, 'strength', 1)))),
             windborne: bool(pt, 'windborne'),
+            age: num(pt, 'age', 0),
         })).filter(pt => !!pt.id);
+        if (this.listening || this.listeningStrength > 0.05) {
+            for (const sp of objects(s, 'sounds')) {
+                const sx = num(sp, 'x'), sy = num(sp, 'y');
+                const loud = Math.max(0.2, Math.min(1, num(sp, 'loudness', 0.6)));
+                const skind = str(sp, 'kind', 'step');
+                this.emitSoundWave(sx, sy, loud, skind, `srv:${Math.round(sx * 0.5)},${Math.round(sy * 0.5)}:${skind}`);
+            }
+        }
         const pulse = num(obj(s, 'self'), 'scentPulse');
         if (pulse > this.lastScentPulse + 1.0) this.scentSweepAt = this.clock;
         this.lastScentPulse = pulse;
@@ -1826,15 +1858,52 @@ export class GameState {
         // The fight's sounds (doc 37, phase 3): played by the page's sound (ui/sound.ts), if it has one.
         for (const cue of this.fx.takeCues()) this.onCue?.(cue);
         this.motionClock += Math.max(0, delta);
-        // Smooth 60fps stillness tracking so misty scents gently clarify & tighten while standing still.
+        // Smooth 60fps stillness, active Scenting, and active Listening sensory state updates.
         const meStill = this.entities.get(this.selfId);
         if (meStill && delta > 0) {
             const dt = Math.min(0.5, delta);
             const moved = meStill.moving || this.heldKeys.size > 0 ||
                 (this.lastScentPos !== null && Math.hypot(meStill.x - this.lastScentPos[0], meStill.y - this.lastScentPos[1]) > 0.04);
             this.lastScentPos = [meStill.x, meStill.y];
-            if (moved) this.scentStillSeconds = Math.max(0, this.scentStillSeconds - dt * 3.5);
-            else this.scentStillSeconds = Math.min(12, this.scentStillSeconds + dt);
+            if (moved || this.battle) {
+                this.scentStillSeconds = Math.max(0, this.scentStillSeconds - dt * 3.5);
+                if (this.scenting) this.scenting = false;
+                if (this.listening) this.listening = false;
+            } else {
+                this.scentStillSeconds = Math.min(12, this.scentStillSeconds + dt);
+            }
+            // Ease hazy scenting vignette & slow reveal timer (smells bloom slowly while standing still).
+            if (this.scenting) {
+                this.scentingStrength = Math.min(1, this.scentingStrength + dt / 1.4);
+                this.scentRevealSeconds = Math.min(10, this.scentRevealSeconds + dt);
+                if (time - this.lastScentKeepalive >= 10) {
+                    this.lastScentKeepalive = time;
+                    this.send({type: 'action', action: 'smell', target: ''});
+                }
+            } else {
+                this.scentingStrength = Math.max(0, this.scentingStrength - dt / 0.65);
+                this.scentRevealSeconds = Math.max(0, this.scentRevealSeconds - dt * 2.5);
+            }
+            // Ease listening focus & spawn rhythmic yellow soundwaves for visible moving/speaking wolves too.
+            if (this.listening) {
+                this.listeningStrength = Math.min(1, this.listeningStrength + dt / 1.0);
+                if (time - this.lastListenKeepalive >= 12) {
+                    this.lastListenKeepalive = time;
+                    this.send({type: 'action', action: 'listen', target: ''});
+                }
+                for (const e of this.entities.values()) {
+                    if (e.self || e.beyond) continue;
+                    const dist = Math.hypot(e.x - meStill.x, e.y - meStill.y);
+                    if (dist > 28) continue;
+                    if (e.speaking) this.emitSoundWave(e.x, e.y, 0.85, 'voice', `ent:${e.id}:voice`);
+                    else if (e.moving) this.emitSoundWave(e.x, e.y, e.state === 'crouching' ? 0.28 : 0.65, 'step', `ent:${e.id}:step`);
+                }
+            } else {
+                this.listeningStrength = Math.max(0, this.listeningStrength - dt / 0.55);
+            }
+        }
+        if (this.soundWaves.length) {
+            this.soundWaves = this.soundWaves.filter(w => time - w.bornAt < 2.3);
         }
         const now = this.motionClock - this.motionOffset;
         for (const view of this.entities.values()) {
@@ -2149,6 +2218,35 @@ export class GameState {
             this.inspectedCharacter = {...this.inspectedCharacter, note: fields.text};
     }
 
+    /** Spawns a throttled soundwave ripple for active Listen mode (0.85s rhythm per source). */
+    emitSoundWave(x: number, y: number, loudness: number, kind: string, key: string) {
+        const minGap = kind === 'voice' ? 1.1 : 0.85;
+        const prev = this.lastWaveAt.get(key) ?? -99;
+        if (this.clock - prev < minGap) return;
+        this.lastWaveAt.set(key, this.clock);
+        if (this.lastWaveAt.size > 120) this.lastWaveAt.clear();
+        this.soundWaves.push({x, y, bornAt: this.clock, loudness, kind});
+        if (this.soundWaves.length > 48) this.soundWaves.shift();
+    }
+
+    /** Toggles active Smell mode (stays active until the player moves or toggles off). */
+    toggleScenting() {
+        if (this.scenting) {
+            this.scenting = false;
+            return;
+        }
+        this.sendAction('smell');
+    }
+
+    /** Toggles active Listen mode (stays active until the player moves or toggles off). */
+    toggleListening() {
+        if (this.listening) {
+            this.listening = false;
+            return;
+        }
+        this.sendAction('listen');
+    }
+
     sendAction(action: string, target = '', extra: Json = {}) {
         // Introduce to a resident is the window's own (doc 84 §13.2, Phase 13): "I'm Kestrel." said there, and answered.
         if (action === 'introduce' && target && this.entities.get(target)?.kind === 'npc' && this.dialogueIntroduceServer()) {
@@ -2163,8 +2261,20 @@ export class GameState {
                 ...(target ? {targets: [target]} : {})});
             return;
         }
-        if (action === 'smell') this.onCue?.('smell');
-        else if (action === 'eat') this.onCue?.('eat');
+        if (action === 'smell') {
+            if (!target) {
+                this.scenting = true;
+                this.scentSweepAt = this.clock;
+                this.lastScentKeepalive = this.clock;
+            }
+            this.onCue?.('smell');
+        } else if (action === 'listen') {
+            if (!target) {
+                this.listening = true;
+                this.lastListenKeepalive = this.clock;
+            }
+            this.onCue?.('listen');
+        } else if (action === 'eat') this.onCue?.('eat');
         else if (action === 'lay' || action === 'sit' || action === 'sleep') this.onCue?.('rest');
         else if (action === 'guard' || action === 'brace') this.onCue?.('guard');
         else if (action === 'shove') this.onCue?.('shove');

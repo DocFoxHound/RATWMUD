@@ -5837,6 +5837,18 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
                 o.add("windborne", pt.windborne);
                 sints.push(o);
             }
+            for (const auto& wt : world_.wolfTrailPoints(view.self.id, pulseActive))
+            {
+                auto o = Value::object();
+                o.add("id", wt.id);
+                o.add("kind", wt.kind);
+                o.add("x", wt.x);
+                o.add("y", wt.y);
+                o.add("strength", wt.strength);
+                o.add("windborne", wt.windborne);
+                o.add("age", wt.age);
+                sints.push(o);
+            }
             int trailIdx = 0;
             for (const auto& tp : world_.trailScentInterestPoints(view.self.id, pulseActive, partyMemberIds(view.self.id)))
             {
@@ -5852,6 +5864,24 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
             }
             if (sints.size() > 0)
                 root.add("scentInterest", sints);
+        }
+        // Audible sound pulses for Listen mode's obstacle-attenuated yellow soundwave visualization.
+        const auto listenIt = listenPulseUntil_.find(view.self.id);
+        const bool listenActive = (listenIt != listenPulseUntil_.end() && listenIt->second > nowT) || stillSecs >= 0.4;
+        if (listenActive)
+        {
+            auto spulses = Value::array();
+            for (const auto& sp : world_.audibleSounds(view.self.id))
+            {
+                auto o = Value::object();
+                o.add("x", sp.x);
+                o.add("y", sp.y);
+                o.add("loudness", sp.loudness);
+                o.add("kind", sp.kind);
+                spulses.push(o);
+            }
+            if (spulses.size() > 0)
+                root.add("sounds", spulses);
         }
         if (!view.self.discoveredLandmarks.empty())
         {
@@ -7392,7 +7422,8 @@ void Game::command(Connection* c, const std::string& raw)
                               wire::environmentDescription(*world_.cell(player->cellId), world_.environmentAt(player->cellId)));
             else if (action == "listen")
             {
-                // Listening updates auditory awareness visually without dumping tutorial chatter into chat.
+                listenPulseUntil_[id] = world_.time() + 20.0;
+                // Listening updates auditory awareness visually via soundwaves without dumping chatter into chat.
             }
             else if (action == "smell")
             {

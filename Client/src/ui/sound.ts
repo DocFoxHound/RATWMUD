@@ -309,6 +309,19 @@ const Recipes: Record<string, (s: Sound, ctx: Ctx, at: number) => void> = {
         s.hiss(ctx, at, 0.32, 0.09, 'lowpass', [700, 320], 0.8, 0.08);
         s.tone(ctx, at + 0.05, 0.36, 0.07, 261.6, 220, 'sine', 0.06);
     },
+    listen: (s, ctx, at) => {
+        // Quiet rising ear-focus shimmer when activating Listen mode.
+        s.tone(ctx, at, 0.18, 0.07, 520, 680, 'sine', 0.02);
+        s.hiss(ctx, at, 0.12, 0.05, 'bandpass', [1800, 2600], 2.2, 0.02);
+    },
+    lightning: (s, ctx, at) => {
+        // Sharp atmospheric lightning crack followed by deep rolling thunder boom.
+        s.hiss(ctx, at, 0.14, 0.62, 'highpass', [1600, 650], 0.8, 0.003);
+        s.hiss(ctx, at + 0.04, 0.45, 0.55, 'bandpass', [520, 140], 0.9, 0.015);
+        s.tone(ctx, at + 0.05, 0.95, 0.48, 125, 38, 'triangle', 0.02);
+        s.hiss(ctx, at + 0.22, 1.85, 0.44, 'lowpass', [220, 62], 0.7, 0.12);
+        s.hiss(ctx, at + 0.85, 1.35, 0.28, 'lowpass', [160, 48], 0.8, 0.16);
+    },
 
     // --- Magic / Gifts / Quickening ---
     magic: (s, ctx, at) => {

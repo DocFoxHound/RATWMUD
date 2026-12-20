@@ -2141,8 +2141,9 @@ class Game
     std::map<std::string, double> operatorActivity_, typingExpiry_, lastChat_, npcLastSpeech_, lastMovementSound_;
     // Cooldown map per (playerId + "|" + landmarkId) so ambient downwind scent whispers feel natural, never spammy.
     std::map<std::string, double> landmarkWhispered_;
-    // Active /smell sweep expiry & attentive stillness tracking per player (reveals concealed POIs & rough sneaking wolves).
+    // Active /smell & /listen sweep expiry + attentive stillness tracking per player.
     std::map<std::string, double> scentPulseUntil_;
+    std::map<std::string, double> listenPulseUntil_;
     std::map<std::string, double> stillSeconds_;
     std::map<std::string, Vec2> lastStillPos_;
     double landmarkTickAccum_ = 0.0;

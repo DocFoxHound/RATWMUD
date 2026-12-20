@@ -1445,8 +1445,12 @@ bool World::shown(const Entity& o, const Entity& s, double range, const screen::
         return false;
     if (s.transient && !animals_.empty() && animals_.count(s.id))
         return false;                               // Game lives only in its hunt, seen there (doc 41), never in the world.
-    // One hiding is made out as ever (doc 40): within the observer's sight in this light and weather, along a clear
-    // line, and a crouch only from close, by its skill. Anyone else on the screen is plain to see (doc 80).
+    // Land and buildings stay visible on the screen (screenMask), while other characters require clear line of sight
+    // (walls, roofs, closed doors, hills, and dense woods hide wolves so Smell & Listen track unseen movement).
+    const bool sameBattle = !battles_.empty() && battleOf(o.id) && battleOf(o.id) == battleOf(s.id);
+    if (!sameBattle && distance(o.position, s.position) > 1.5 && !lineOfSight(o.cellId, o.position, s.position))
+        return false;
+    // One hiding is made out only within sight range along a clear line, by stealth & skill (doc 40).
     return !sneaking(s) || visionClarity(o, s, range) > 0;
 }
 bool World::shown(const std::string& observerId, const std::string& sourceId) const
@@ -1476,6 +1480,12 @@ std::vector<World::ShownBeside> World::shownBeside(const Entity& o, const screen
             if (!screen.holds(at.x, at.y) || (at.x >= 0 && at.y >= 0 && at.x < c->width && at.y < c->height))
                 continue;                           // (Off the screen; or, where cells overlap, over its own ground.)
             if (sneaking(*s) || (s->transient && !animals_.empty() && animals_.count(s->id)))
+                continue;
+            const Vec2 seamEdge{
+                std::clamp(at.x, 0.2, std::max(0.2, double(c->width) - 0.2)),
+                std::clamp(at.y, 0.2, std::max(0.2, double(c->height) - 0.2)),
+            };
+            if (distance(o.position, seamEdge) > 1.5 && !lineOfSight(o.cellId, o.position, seamEdge))
                 continue;
             out.push_back({s, at});
         }
@@ -6138,6 +6148,33 @@ void World::tick(double dt)
         if (regather)
             gatherAwake();                          // (The schedules may have changed who; nothing below does.)
         regather = false;
+        // Record lagging scent-trail breadcrumbs every 1.2s for moving wolves (kept 26s for slow Scent reveal).
+        if (time_ - trailSampleAt_ >= 1.2)
+        {
+            trailSampleAt_ = time_;
+            for (const auto* pair : awake_)
+            {
+                const auto& e = pair->second;
+                if (e.dead || e.offstage)
+                    continue;
+                if (std::hypot(e.velocity.x, e.velocity.y) < 0.15 && e.path.empty())
+                    continue;
+                auto& q = wolfTrails_[e.id];
+                if (q.empty() || q.back().cellId != e.cellId ||
+                    std::hypot(q.back().x - e.position.x, q.back().y - e.position.y) >= 0.7)
+                {
+                    q.push_back({e.cellId, e.position.x, e.position.y, time_});
+                    while (q.size() > 16)
+                        q.pop_front();
+                }
+            }
+            for (auto it = wolfTrails_.begin(); it != wolfTrails_.end();)
+            {
+                while (!it->second.empty() && time_ - it->second.front().at > 26.0)
+                    it->second.pop_front();
+                it = it->second.empty() ? wolfTrails_.erase(it) : std::next(it);
+            }
+        }
         for (auto& entry : awake())
         {
             if (entry.second.dead)
@@ -6740,8 +6777,100 @@ std::vector<ScentInterestPoint> World::scentInterestWolves(const std::string& ob
         const double ax = std::clamp(other.position.x + std::cos(ang) * jitterR, 0.5, std::max(0.5, double(c->width) - 0.5));
         const double ay = std::clamp(other.position.y + std::sin(ang) * jitterR, 0.5, std::max(0.5, double(c->height) - 0.5));
         const int strength = scent.clarity > .66 ? 3 : scent.clarity > .33 ? 2 : 1;
-        out.push_back({"scent_w_" + std::to_string(h1 & 0xffffff), "wolf", ax, ay, strength, scent.windborne});
-        if (out.size() >= 8)
+        out.push_back({"scent_w_" + std::to_string(h1 & 0xffffff), sneaking(other) ? "hiding_wolf" : "wolf", ax, ay, strength, scent.windborne, 0.0});
+        if (out.size() >= 10)
+            break;
+    }
+    return out;
+}
+
+std::vector<ScentInterestPoint> World::wolfTrailPoints(const std::string& observerId, bool activeSweep) const
+{
+    const auto* observer = entity(observerId);
+    if (!observer || observer->npc || observer->smell <= 0 || observer->noseHealth <= 0)
+        return {};
+    const auto* c = cell(observer->cellId);
+    if (!c)
+        return {};
+    const double skill = clamp01(observer->scentSkill / 100.0);
+    if (!activeSweep && skill < 0.2)
+        return {};
+    const auto wind = windAt(c->id);
+    const double envScent = environmentAt(c->id, observer->position).scent;
+    const double maxDist = (activeSweep ? 26.0 : 16.0) * (0.65 + 0.55 * skill) * std::clamp(envScent, 0.4, 1.5);
+    std::vector<ScentInterestPoint> out;
+    for (const auto& [wolfId, trail] : wolfTrails_)
+    {
+        if (wolfId == observerId)
+            continue;
+        const auto* wolf = entity(wolfId);
+        if (!wolf || wolf->dead || scentMasked(*wolf))
+            continue;
+        const double scale = scentScale(*wolf);
+        if (scale <= 0.05)
+            continue;
+        for (const auto& s : trail)
+        {
+            if (s.cellId != observer->cellId)
+                continue;
+            const double age = time_ - s.at;
+            // Strictly delayed trail behind where the wolf WERE (never leaks live tile coordinates!).
+            if (age < 2.2 || age > 22.0)
+                continue;
+            const double dx = s.x - observer->position.x, dy = s.y - observer->position.y;
+            const double dist = std::hypot(dx, dy);
+            const double wx = std::cos(wind.direction) * wind.strength;
+            const double wy = std::sin(wind.direction) * wind.strength;
+            const double windDot = dist > 0.01 ? ((dx / dist) * (-wx) + (dy / dist) * (-wy)) : 0.0;
+            const double reach = maxDist * (1.0 + 0.3 * std::max(0.0, windDot)) * scale;
+            if (dist > reach)
+                continue;
+            const std::size_t h = std::hash<std::string>{}(wolfId + "@" + std::to_string(std::int64_t(s.at * 2.0)));
+            const double ang = double(h % 3600) * (2.0 * Pi / 3600.0);
+            const double fuzz = std::clamp(1.7 - 1.0 * skill, 0.35, 1.7) * (0.4 + 0.6 * (double((h >> 8) % 100) / 100.0));
+            const double px = std::clamp(s.x + std::cos(ang) * fuzz, 0.5, std::max(0.5, double(c->width) - 0.5));
+            const double py = std::clamp(s.y + std::sin(ang) * fuzz, 0.5, std::max(0.5, double(c->height) - 0.5));
+            const double fresh = clamp01(1.0 - (age - 2.2) / 19.8);
+            const int strength = fresh > 0.66 ? 3 : fresh > 0.33 ? 2 : 1;
+            out.push_back({"scent_tr_" + std::to_string(h & 0xffffff), "wolf_trail", px, py, strength, windDot > 0.2, age});
+        }
+    }
+    if (out.size() > 32)
+    {
+        std::sort(out.begin(), out.end(), [](const ScentInterestPoint& a, const ScentInterestPoint& b) {
+            return a.age < b.age;
+        });
+        out.resize(32);
+    }
+    return out;
+}
+
+std::vector<SoundPulse> World::audibleSounds(const std::string& observerId) const
+{
+    const auto* observer = entity(observerId);
+    if (!observer || observer->npc || observer->hearing <= 0 || observer->earHealth <= 0)
+        return {};
+    const double envHear = environmentAt(observer->cellId, observer->position).hearing;
+    const double maxRange = 28.0 * std::clamp(observer->hearing, 0.4, 1.5) * clamp01(observer->earHealth) * std::clamp(envHear, 0.45, 1.4);
+    std::vector<SoundPulse> out;
+    for (const Entity* other : entitiesIn(observer->cellId))
+    {
+        if (!other || other->id == observerId || other->dead || other->offstage)
+            continue;
+        if (other->transient && !animals_.empty() && animals_.count(other->id))
+            continue;
+        const double dist = distance(observer->position, other->position);
+        if (dist > maxRange)
+            continue;
+        const bool fighting = inBattle(other->id);
+        const bool speaking = other->speakingUntil > time_;
+        const bool moving = std::hypot(other->velocity.x, other->velocity.y) > 0.15 || !other->path.empty();
+        if (!fighting && !speaking && !moving)
+            continue;
+        std::string kind = fighting ? "fight" : speaking ? "voice" : "step";
+        double loud = fighting ? 1.0 : speaking ? 0.85 : (sneaking(*other) ? 0.28 : (other->pace >= 2 ? 0.92 : 0.62));
+        out.push_back({other->position.x, other->position.y, loud, std::move(kind)});
+        if (out.size() >= 24)
             break;
     }
     return out;

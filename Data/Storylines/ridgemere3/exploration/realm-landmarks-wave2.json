@@ -147,7 +147,7 @@
       "scentStrength": 2,
       "lookText": "A wind-scoured stone beacon tower rises out of the snowfield beside the high pass road, its iron brazier piled with pitch-soaked pine logs.",
       "listenText": "High mountain wind sings cleanly through the stone embrasures.",
-      "searchText": "Tucked inside a sheltered stone niche is a tin compass-case and a ranger's note warning of a pale bear denning east near the Frost-Crevasse.",
+      "searchText": "Tucked inside a sheltered stone niche is a brass compass-case and a ranger's note warning of a pale bear denning east near the Frost-Crevasse.",
       "storyHint": "exp-whitefangs-bear",
       "discoverable": true,
       "concealed": false
@@ -231,7 +231,7 @@
       "scentStrength": 2,
       "lookText": "A slender spire of stacked dark slate crowns the high tundra shelf, offering a sweeping vista south across the Greyteeth and the distant Red Waste.",
       "listenText": "Nothing but the vast, clear rush of high-altitude wind.",
-      "searchText": "Tucked inside a tin oil-box at the cairn's base is a rolled parchment register signed by four mountain scouts over thirty years.",
+      "searchText": "Tucked inside an oiled-iron box at the cairn's base is a rolled parchment register signed by four mountain scouts over thirty years.",
       "storyHint": "",
       "discoverable": true,
       "concealed": false
@@ -464,7 +464,7 @@
       "scentStrength": 2,
       "lookText": "A moss-cloaked stone cairn supports a crooked oak lantern-post draped with woven reed charms at the southwestern edge of the Sallow Fens.",
       "listenText": "Distant surf merges with the steady sigh of marsh wind through the sedge.",
-      "searchText": "Inside a dry tin box wired to the post sit three dry rush-lights and a flint striker kept for lost travelers.",
+      "searchText": "Inside a dry cedar box wired to the post sit three dry rush-lights and a flint striker kept for lost travelers.",
       "storyHint": "",
       "discoverable": true,
       "concealed": false
@@ -613,7 +613,7 @@
       "scentStrength": 3,
       "lookText": "Heavy pine timbers shore up an old copper adit driven into the ochre hillside beside the quarry road, its ore-barrow tracks half-buried in dry grass.",
       "listenText": "A steady, cool draft sighs up from the dark timbered gallery within.",
-      "searchText": "Dropped beside the entrance beam is a prospector's cracked oil-tin stamped 'Heading 4 — Strange carved stone behind the green vein!'",
+      "searchText": "Dropped beside the entrance beam is a prospector's cracked oil-flask stamped 'Heading 4 — Strange carved stone behind the green vein!'",
       "storyHint": "exp-ochre-copper-shaft",
       "discoverable": true,
       "concealed": false

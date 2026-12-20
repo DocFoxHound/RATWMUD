@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <deque>
 #include "RatwTogether.h"
 
 #include <functional>
@@ -592,10 +593,18 @@ struct Landmark
 struct ScentInterestPoint
 {
     std::string id;
-    std::string kind;                   // "wolf" (rough sneaking-wolf scent fix)
-    double x = 0, y = 0;                // Approximate jittered position (never exact)
+    std::string kind;                   // "wolf", "hiding_wolf", or "wolf_trail"
+    double x = 0, y = 0;                // Approximate jittered position (never exact live wallhack)
     int strength = 1;                   // 1 faint, 2 distinct, 3 strong
     bool windborne = false;
+    double age = 0.0;                   // Seconds since a trail scent puff was left behind
+};
+
+struct SoundPulse
+{
+    double x = 0, y = 0;
+    double loudness = 0.6;              // 0..1 (step, voice, fight)
+    std::string kind;                   // "step", "voice", "fight"
 };
 
 struct LandmarkScentHit
@@ -1968,6 +1977,10 @@ class World
     std::vector<LandmarkScentHit> landmarkScentHits(const std::string& observerId) const;
     // Rough approximate locations of unseen/sneaking wolves when observer pauses to scent or uses /smell.
     std::vector<ScentInterestPoint> scentInterestWolves(const std::string& observerId, bool activeSweep) const;
+    // Delayed scent trail breadcrumbs left behind where nearby wolves WERE (2.4..22s ago, never live coords).
+    std::vector<ScentInterestPoint> wolfTrailPoints(const std::string& observerId, bool activeSweep) const;
+    // Audible movement/voice/fight sound pulses within hearing range for Listen mode's propagating soundwaves.
+    std::vector<SoundPulse> audibleSounds(const std::string& observerId) const;
 
   private:
     // Reads one cell file named by the manifest into `text`; returns a problem, or "" on success.
@@ -3220,6 +3233,13 @@ class World
     std::string herbCell_ = "exterior";
     Vec2 herbPatch_{17.5, 7.5};
     std::vector<Landmark> landmarks_;
+    struct WolfTrailSample
+    {
+        std::string cellId;
+        double x = 0, y = 0, at = 0;
+    };
+    std::unordered_map<std::string, std::deque<WolfTrailSample>> wolfTrails_;
+    double trailSampleAt_ = 0.0;
     std::map<std::string, std::size_t> landmarkIndex_;
     // Movement from `from` (nullptr: level ground at height 0). Heights are half-tile steps: a
     // half step is free, a full step needs a slope or stairs on either side, anything more is a ledge.
