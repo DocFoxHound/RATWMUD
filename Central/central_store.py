@@ -464,15 +464,16 @@ class Store:
         with self.connection() as conn:
             return [r[0] for r in conn.execute('SELECT id FROM central.accounts WHERE banned ORDER BY id').fetchall()]
 
-    def record_quickened(self, world_id: str, wolves: list[str], now: float) -> list[str]:
-        """Quickened for the whole account (doc 49, 9.1), from an official world's heartbeat: each account owning one of
+    def record_quickened(self, world_id: str, wolves: list[str], now: float, how: str = 'official') -> list[str]:
+        """Quickened for the whole account (doc 49, 9.1), from any world's heartbeat: each account owning one of
         these wolves, if that wolf has a ticket to this world central still keeps (30 days: a world names only its own
         visitors; one named again after its wolf's next visit is taken then), gets Quickened now, from this world,
-        unless it has it already, recorded as an accepted unlock ('official'). The accounts newly given it."""
+        unless it has it already, recorded as an accepted unlock (`how`: 'official' or 'community'). The accounts newly
+        given it."""
         given = []
         for claim in self.claim_unlocks(world_id, wolves, now):
             if claim['accepted_at'] is None and claim['revoked_at'] is None and \
-                    self.accept_unlock(world_id, claim['account_id'], 'official', None, now):
+                    self.accept_unlock(world_id, claim['account_id'], how, None, now):
                 given.append(claim['account_id'])
         return given
 

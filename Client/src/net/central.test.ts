@@ -4,8 +4,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {agoText, allowedCall, baseUrl, Central, CentralError, envLine, readHostWorld, readListedWorld, shellWord, starConfirmation,
     worldTomlLines, ShellCentral, type CentralReply, type CentralTransport} from './central.ts';
-import {APPROVED_TITLE, HOST_SEES, kindBadges, parseAddress, readStatus, serverColumns, shownAddress, statusLine,
-    UNAPPROVED_TITLE} from './worlds.ts';
+import {HOST_SEES, kindBadges, parseAddress, PROGRESS_TITLE, readStatus, serverColumns, shownAddress, statusLine} from './worlds.ts';
 import type {Json} from '../game/json.ts';
 
 const World = 'world-0123456789abcdef0123456789abcdef';
@@ -193,24 +192,12 @@ test('how long since a heartbeat', () => {
     assert.equal(agoText(now - 10 * 86400, now), '2027-01-05');
 });
 
-test('an approved world reads as approved, and anything but true as not (doc 77, approved worlds)', () => {
-    const w = {id: World, name: 'Fen', kind: 'community', address: '203.0.113.5:7788'};
-    assert.equal(readListedWorld({...w, approved: true})?.approved, true);
-    assert.equal(readListedWorld(w)?.approved, false, 'an older central says nothing: not approved');
-    assert.equal(readListedWorld({...w, approved: 'yes'})?.approved, false);
-    assert.equal(readListedWorld({...w, kind: 'official', approved: true})?.approved, true);
-});
-
-test('the server browser marks an approved world APPROVED, and says where progress stays otherwise', () => {
-    assert.deepEqual(kindBadges('community', true).map(b => b.text), ['COMMUNITY', 'APPROVED']);
-    assert.equal(kindBadges('community', true)[1].className, 'approved');
-    assert.equal(kindBadges('community', true)[1].title, APPROVED_TITLE);
-    assert.match(APPROVED_TITLE, /unmodified world software and progression rules.*whole account/);
-    assert.deepEqual(kindBadges('community', false).map(b => b.text), ['COMMUNITY']);
-    assert.equal(kindBadges('community', false)[0].title, UNAPPROVED_TITLE);
-    assert.match(UNAPPROVED_TITLE, /stays in this world/);
-    // An official world is always approved: its own badge says so.
-    assert.deepEqual(kindBadges('official', true).map(b => [b.text, b.className, b.title]), [['OFFICIAL', 'official', APPROVED_TITLE]]);
+test('the server browser marks worlds OFFICIAL or COMMUNITY with no approval gate', () => {
+    assert.deepEqual(kindBadges('community').map(b => [b.text, b.className, b.title]),
+        [['COMMUNITY', '', PROGRESS_TITLE]]);
+    assert.deepEqual(kindBadges('official').map(b => [b.text, b.className, b.title]),
+        [['OFFICIAL', 'official', PROGRESS_TITLE]]);
+    assert.match(PROGRESS_TITLE, /whole account/);
 });
 
 test('giving a star in a ticket world sends its giver\'s confirmation to central (doc 77, approved worlds)', async () => {

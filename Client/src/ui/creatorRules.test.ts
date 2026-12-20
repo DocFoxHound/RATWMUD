@@ -82,6 +82,9 @@ test('the Gift tiers: Normal, Gifted and Quickened, each greyed with the reason 
     assert.deepEqual(open(central), [['normal', true], ['gifted', true], ['quickened', false]]);
     assert.match(central[2].reason, /social level 8, 100 stars from 30 different wolves and 2 closed Stories/);
     assert.match(central[2].reason, /whole account, in every world/);
+    assert.match(central[2].reason, /in any world/);
+    const playtime = tierCards('central', null, {quickened: {hours: 10, level: 0, stars: 0, givers: 0, stories: 0}});
+    assert.match(playtime[2].reason, /Gifted open and 10 hours played in any world/);
     const opened = tierCards('central', null, {quickened: {level: 8}}, true);
     assert.deepEqual(open(opened), [['normal', true], ['gifted', true], ['quickened', true]], 'the account has it: open');
     assert.equal(opened[2].reason, '');

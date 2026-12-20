@@ -113,12 +113,22 @@ export interface TierCard {
 
 const Tiers = ['normal', 'gifted', 'quickened'] as const;
 
-/** What an official world's standing asks before Quickened opens for the account (doc 49; standing.json's "unlocks",
- *  sent in central's rules). */
+/** What standing asks before Quickened opens for the account (doc 49; standing.json's "unlocks", sent in central's
+ *  rules). Lists only the non-zero thresholds so playtime-only worlds show hours cleanly. */
 export function quickenedNeeds(unlocks: Json | null): string {
     const q = obj(unlocks, 'quickened');
-    return `Gifted open, social level ${num(q, 'level', 8)}, ${num(q, 'stars', 100)} stars from ${num(q, 'givers', 30)} different wolves ` +
-        `and ${num(q, 'stories', 2)} closed Stories`;
+    const parts: string[] = ['Gifted open'];
+    const hours = num(q, 'hours', 0);
+    const level = num(q, 'level', q ? 0 : 8);
+    const stars = num(q, 'stars', q ? 0 : 100);
+    const givers = num(q, 'givers', q ? 0 : 30);
+    const stories = num(q, 'stories', q ? 0 : 2);
+    if (hours > 0) parts.push(`${hours} hours played`);
+    if (level > 0) parts.push(`social level ${level}`);
+    if (stars > 0) parts.push(givers > 0 ? `${stars} stars from ${givers} different wolves` : `${stars} stars`);
+    if (stories > 0) parts.push(`${stories} closed ${stories === 1 ? 'Story' : 'Stories'}`);
+    if (parts.length === 1) return parts[0];
+    return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 /** The three tiers, by the game's unlock rules (doc 49; doc 77, Q12 (a); Core/RatwGame.cpp, arrivalChoices). */
@@ -129,7 +139,7 @@ export function tierCards(mode: 'world' | 'central', tiers: Json | null, unlocks
             if (tier === 'gifted' || quickened) return {tier, open: true, reason: '', progress: []};
             return {tier, open: false, progress: [],
                 reason: `Quickened opens for your whole account, in every world, once it has ${quickenedNeeds(unlocks)} ` +
-                    'in an official world. Then you can make Quickened wolves here; until then, a wolf with a Gift family is Gifted.'};
+                    'in any world. Then you can make Quickened wolves here; until then, a wolf with a Gift family is Gifted.'};
         }
         const t = obj(tiers, tier);
         const lines = (x: Json | null) => arr(x, 'progress').filter(isObject).map(p => str(p, 'label')).filter(Boolean);

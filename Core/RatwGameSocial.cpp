@@ -1088,11 +1088,8 @@ void Game::announceQuickened(const std::string& account)
 {
     // The fanfare (doc 49, 9.1; the user, 2026-11-14: "Once it's unlocked the user should be notified in a bit of a
     // fanfare announcement about it"): a line in the story, and a banner the client shows in the middle of the screen,
-    // to each of the account's wolves here now. On an official world it is the whole account's (the heartbeat takes it
-    // to central); on a password world, this world's. A community world's standing opens nothing on central (and its
-    // arrivals take the tier from the ticket), so it announces nothing.
-    if (communityWorld())
-        return;
+    // to each of the account's wolves here now. On any ticket world it counts for the whole account (the heartbeat
+    // takes it to central); on a standalone password world, this world's.
     const bool everywhere = ticketMode();
     const std::string text = everywhere
         ? "Wolves across the realm speak of you. Quickened is open to your whole account, in every world: shape a Quickened "

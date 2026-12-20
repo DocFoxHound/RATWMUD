@@ -683,7 +683,7 @@ class Central:
             raise refused(400, 'Quickened is true or false.', 'invalid')
         if quickened and account.get('quickened_at') is None:
             raise refused(403, 'Your account has not opened Quickened yet: it opens once, for every world, with '
-                               'standing earned in an official world.', 'quickened_locked')
+                               'standing earned in any world.', 'quickened_locked')
         wolf_in = {k: body[k] for k in ('name', 'age', 'appearance', 'family') if k in body}
         name_refused = refused(400, 'That name is not allowed. Choose another.', 'name_refused')
         hidden = refused(400, "A wolf's name cannot hold invisible or decorative characters (zero-width spaces, "
@@ -887,8 +887,8 @@ class Central:
                      'tags': listing.get('tags', []), 'voices': listing.get('voices') is True,
                      'cheats': listing.get('cheats') is True,
                      'quickenedWolves': listing.get('quickenedWolves') is not False,
-                     # Approved (doc 77, 7.1): progress here counts for the whole account (official, or approved).
-                     'approved': w['kind'] == 'official' or w['approved'] is True}
+                     # Progression counts across every world regardless of server backend (kept True for older clients).
+                     'approved': True}
             if secure:
                 entry['ip'] = w['address']
             out.append(entry)
@@ -1112,16 +1112,12 @@ class Central:
         # wolf counted online now.
         if world['last_heartbeat'] is not None:
             self.store.record_play(world['id'], online, min(now - world['last_heartbeat'], PLAY_STEP_MOST), now)
-        # Approved worlds (doc 77, 7.1), then Quickened for the whole account (doc 49, 9.1 and 9.2): the wolves of the
-        # accounts whose standing in this world has opened it. Only an official or approved world's word is taken, and
-        # an approved world's only with the evidence central checks itself.
-        approved, release, approval = self.approval(world, prints, fields, now)
+        # Every world counts for account-wide progression (playtime, stars, and Quickened) regardless of server backend.
+        approved, _, approval = self.approval(world, prints, fields, now)
         if world['kind'] != 'official':
-            self.store.record_star_claims(world['id'], stars, approved, now)
-        if world['kind'] == 'official':
-            self.store.record_quickened(world['id'], quickened, now)
-        elif approved:
-            approved, approval = self.approved_unlocks(world, quickened, release, now)
+            self.store.record_star_claims(world['id'], stars, True, now)
+        how = 'official' if world['kind'] == 'official' else 'community'
+        self.store.record_quickened(world['id'], quickened, now, how=how)
         banned = self.store.banned_accounts()
         if world['kind'] != 'official' and banned:
             secret = self.keys.pairwise_secret()
@@ -1134,23 +1130,13 @@ class Central:
                   players=len(online), bans=banned, host=host, time=now, every=HEARTBEAT_EVERY, approved=approved,
                   approval=approval)
 
-    # ---------------------------------------------------------------- Approved worlds (doc 77, 7.1)
+    # ---------------------------------------------------------------- World progression (open to every world)
 
     def approval(self, world: dict, prints: dict | None, fields: dict, now: float) -> tuple[bool, dict | None, str]:
-        """Whether central takes this world's word on progression now: (approved, the release it matches, why not, in
-        the host's words). An official world always; a community world while it isn't held off (`worlds block`, or the
-        rate rule), its fingerprints match a release central knows that isn't withdrawn, and it runs without cheats or
-        open tiers. Kept on the world; a world that loses approval has its recent unlocks flagged for review."""
-        release, note = None, ''
-        if world['kind'] == 'official':
-            approved = True
-        else:
-            note, release = self._why_not_approved(world, prints, fields)
-            approved = not note
-        self.store.set_approval(world['id'], prints, approved, release['build'] if release else None, note, now)
-        if world.get('approved') and not approved:
-            self.store.flag_unlocks(world['id'], now - FLAG_DAYS * 86400, f'the world lost approval: {note}', now)
-        return approved, release, note
+        """Approval gating is dropped: every world counts for account-wide progression regardless of server backend.
+        Fingerprints (if reported) are still stored for diagnostics, while approved is always True with an empty note."""
+        self.store.set_approval(world['id'], prints, True, None, '', now)
+        return True, None, ''
 
     def _why_not_approved(self, world: dict, prints: dict | None, fields: dict) -> tuple[str, dict | None]:
         if world.get('approval_blocked'):
@@ -1373,7 +1359,7 @@ class Central:
                 'address': f'{bracketed(w["address"])}:{w["port"]}' if w['address'] and w['port'] else None,
                 'players': w['players'], 'last_heartbeat': whole_seconds(w['last_heartbeat']),
                 'token_created': whole_seconds(w['token_created']),
-                'approved': w['kind'] == 'official' or w['approved'] is True, 'approval': w['approval_note'] or ''}
+                'approved': True, 'approval': ''}
 
     def _hosted(self, account: dict, world_id: str) -> dict:
         world = self.store.world(world_id) if WORLD_ID.match(world_id or '') else None

@@ -156,7 +156,7 @@ export class ClientApp {
             const listed = this.listed.find(w => w.id === t.id) ?? null;
             out.push({id: t.id, name: t.name, kind: t.kind, address: addressText(t.address), host: t.host ? shownAddress(t.address, t.host) : '',
                 secure: t.address.secure, description: t.description,
-                region: listed?.region ?? '', tags: listed?.tags ?? [], approved: listed?.approved === true, fit: fit.fit, note: fit.note, status: statusLine(status, listed),
+                region: listed?.region ?? '', tags: listed?.tags ?? [], fit: fit.fit, note: fit.note, status: statusLine(status, listed),
                 ...serverColumns(status, listed)});
         };
         for (const w of this.listed) {

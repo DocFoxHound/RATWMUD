@@ -198,8 +198,6 @@ export interface ListedWorld {
     voices: boolean;
     cheats: boolean;
     quickenedWolves: boolean;    // Quickened wolves may join (doc 49, 9.1): false only when its host turned them off.
-    approved: boolean;       // Central counts its progression for the whole account (official, or an unmodified release's
-                             // software and rules, checked by central: doc 77, approved worlds). Missing: false.
 }
 
 /** One of the account's own worlds, on the Host page (doc 77, 3.2 and 7). */
@@ -262,8 +260,7 @@ export function readListedWorld(w: Json): ListedWorld | null {
         protocol: typeof w.protocol === 'number' ? w.protocol : null, description: text(w.description, 300),
         players: count(w.players), limit: count(w.limit), region: text(w.region, 32),
         tags: (Array.isArray(w.tags) ? w.tags : []).filter((t): t is string => typeof t === 'string').slice(0, 5).map(t => t.slice(0, 16)),
-        voices: w.voices === true, cheats: w.cheats === true, quickenedWolves: w.quickenedWolves !== false,
-        approved: w.approved === true};
+        voices: w.voices === true, cheats: w.cheats === true, quickenedWolves: w.quickenedWolves !== false};
 }
 
 const WolfId = /^wolf-[0-9a-f]{32}$/;

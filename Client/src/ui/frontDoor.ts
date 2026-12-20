@@ -127,7 +127,6 @@ export interface DoorWorld {
     answer?: string;         // 'asking' | 'yes' | 'no'
     marks?: string[];        // "AI used", "cheats on", "No Quickened"
     quickenedWolves?: boolean;   // Quickened wolves may join (doc 49, 9.1): false when its host keeps them out.
-    approved?: boolean;      // Central counts progress there for the whole account (doc 77, approved worlds).
 }
 
 /** One of a host's own worlds, on the Host page (client.ts makes these from GET /host/worlds). */
@@ -400,7 +399,7 @@ export class FrontDoor {
                     tags: arr(w, 'tags').filter((t): t is string => typeof t === 'string'), fit: str(w, 'fit', 'unknown'),
                     note: str(w, 'note'), status: str(w, 'status'), players: count(w.players), limit: count(w.limit), ping: count(w.ping),
                     answer: str(w, 'answer', 'asking'), marks: arr(w, 'marks').filter((t): t is string => typeof t === 'string'),
-                    quickenedWolves: w.quickenedWolves !== false, approved: w.approved === true};
+                    quickenedWolves: w.quickenedWolves !== false};
             });
             if (str(event, 'wolf')) this.worldsWolf = str(event, 'wolf');
             this.lostWorld = str(event, 'lost');
@@ -1091,7 +1090,7 @@ export class FrontDoor {
             const players = el('td', {className: 'server-players'}, this.playersText(w));
             const ping = el('td', {className: 'server-ping'}, this.pingText(w));
             const note = el('p', {className: 'world-note gold'}, w.note);
-            const badges = kindBadges(w.kind, w.approved === true).map(b => el('span', {className: `world-kind ${b.className}`, title: b.title}, b.text));
+            const badges = kindBadges(w.kind).map(b => el('span', {className: `world-kind ${b.className}`, title: b.title}, b.text));
             const tags = [...(w.marks ?? []), ...w.tags, ...(plain ? ['not encrypted'] : [])];
             const row = el('tr', {className: `server-row${this.fits(w) ? '' : ' unfit'}${w.id === this.serverChoice ? ' chosen' : ''}`},
                 el('td', {className: 'server-name'},

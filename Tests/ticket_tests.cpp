@@ -928,12 +928,14 @@ void aWolfsQuickenedComesFromItsTicket()
         expect(a.entityId == Wolf3 && g.characters().at(Wolf3).quickened, "a community world takes a Quickened wolf as it was made");
         expect(g.unlockTier(Acct1, "gifted", "grant", "dm:test").ok && g.unlockTier(Acct1, "quickened", "grant", "dm:test").ok,
                "its host grants Quickened here");
-        expect(!a.last("fanfare"), "with no fanfare: a community world's Quickened opens nothing on central");
+        const Value* fanfare = a.last("fanfare");
+        expect(fanfare && fanfare->string("kind") == "quickened" && fanfare->boolean("everywhere"),
+               "a community world's Quickened gives the fanfare too, for the whole account");
         g.ticketFiles();
-        expect(std::filesystem::exists(unlocks) && g.writeUnlocks(problem), "but it writes unlocks.json: " + problem);
+        expect(std::filesystem::exists(unlocks) && g.writeUnlocks(problem), "and it writes unlocks.json: " + problem);
         const auto list = readJson(unlocks);
         expect(list.string("world") == World1 && list.array("quickened").size() == 1 && list.array("quickened")[0].asString() == Wolf3,
-               "naming the account's wolf, for central to take only if it approves the world: " + json::dump(list));
+               "naming the account's wolf, for central to credit: " + json::dump(list));
     }
 }
 

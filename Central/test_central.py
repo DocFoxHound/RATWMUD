@@ -1155,9 +1155,7 @@ class ServerList(ServerListBase):
         self.assertEqual(reply, {'ok': True, 'world': world, 'kind': 'community', 'listed': True, 'reachable': True,
                                  'why': '', 'address': f'127.0.0.1:{stand_in.port}', 'players': 0, 'bans': [],
                                  'host': ct.pairwise_id(self.keys.pairwise_secret(), self.host['account']['id'], world),
-                                 'time': self.clock(), 'every': 60, 'approved': False,
-                                 'approval': 'Its world agent sends no fingerprints (an older agent): update the world '
-                                             'to the current release.'})
+                                 'time': self.clock(), 'every': 60, 'approved': True, 'approval': ''})
         self.assertEqual(stand_in.seen, [('/status', f'127.0.0.1:{stand_in.port}')])
         status, reply = self.call('list_worlds')
         self.assertEqual(reply['worlds'], [{'id': world, 'name': 'Greyfen Hollow', 'kind': 'community',
@@ -1165,7 +1163,7 @@ class ServerList(ServerListBase):
                                             'protocol': 1,
                                             'description': 'A quiet valley.', 'players': 0, 'limit': 40,
                                             'region': 'EU', 'tags': ['rp', 'slow'], 'voices': True, 'cheats': False,
-                                        'quickenedWolves': True, 'approved': False}])
+                                            'quickenedWolves': True, 'approved': True}])
         self.clock.advance(60)
         self.assertTrue(self.beat(host_token, stand_in.port, name='Greyfen Vale')[1]['listed'])
         self.assertEqual(len(stand_in.seen), 1, 'checked again only after 10 minutes')
@@ -1566,13 +1564,17 @@ class ServerList(ServerListBase):
         self.assertNotIn('quickened', ct.verify(ticket, keys(), official, self.clock(), self.clock() - 10, {}),
                          "a ticket carries the wolf's tier, never the account's unlock")
         self.assertEqual(self.call('ticket', {'world': community, 'wolf': bramble}, b)[0], 200)
-        # A community world's word is not taken (its host could name anyone), nor an official world's for a wolf
-        # that never had a ticket there.
+        # A community world's word now counts for its own ticketed visitors too (approval gating dropped),
+        # while no world can unlock a wolf that never had a ticket there.
         self.assertEqual(self.beat(community_token, self.stand_in(community).port, quickened=[bramble])[0], 200)
-        self.assertIsNone(STORE.account_by_username('birch')['quickened_at'], "a community world's word is not taken")
+        self.assertIsNotNone(STORE.account_by_username('birch')['quickened_at'],
+                             "a community world's word counts for its own visitors")
+        self.assertEqual(STORE.account_by_username('birch')['quickened_world'], community)
+        c = self.register('cedar')['access_token']
+        cedar = self.wolf(c, 'Cedar')['id']
         stand_in = self.stand_in(official)
-        self.assertEqual(self.beat(official_token, stand_in.port, quickened=[bramble, 'wolf-NOTHEX', 7])[0], 200)
-        self.assertIsNone(STORE.account_by_username('birch')['quickened_at'], 'nor for a wolf that never came there')
+        self.assertEqual(self.beat(official_token, stand_in.port, quickened=[cedar, 'wolf-NOTHEX', 7])[0], 200)
+        self.assertIsNone(STORE.account_by_username('cedar')['quickened_at'], 'nor for a wolf that never came there')
         self.assertEqual(self.beat(official_token, stand_in.port, quickened='wolf')[0], 400, 'a list, or refused')
         self.assertEqual(self.beat(official_token, stand_in.port, quickened=[ash] * (cs.QUICKENED_MOST + 1))[0], 400)
         # The official world's word: the account has it, with the world, from then on.
@@ -1592,7 +1594,7 @@ class ServerList(ServerListBase):
             ticket = self.call('ticket', {'world': world, 'wolf': wolf}, a)[1]['ticket']
             self.assertEqual(ct.verify(ticket, keys(), world, self.clock(), self.clock() - 10, {})['tier'], 'normal',
                              "the account's wolves stay as they were made: Quickened is chosen for a new wolf")
-        self.assertIs(self.call('login', {'username': 'birch', 'password': PASSWORD})[1]['account']['quickened'], False)
+        self.assertIs(self.call('login', {'username': 'cedar', 'password': PASSWORD})[1]['account']['quickened'], False)
 
     def unlock(self, account_id):
         """The account has Quickened (as an official world's heartbeat records it: the test above)."""
@@ -2037,78 +2039,43 @@ class ApprovedWorlds(ServerListBase):
             self.assertEqual(len(said), 1, 'the unsigned one is said and left out')
             self.assertEqual([r['build'] for r in STORE.releases()], ['build-1', 'build-2', 'build-3'])
 
-    def test_fingerprints_that_match_a_release_approve_the_world(self):
+    def test_every_world_counts_for_progression_regardless_of_backend(self):
+        # Approval gating is dropped: any community world counts for progression regardless of fingerprints,
+        # cheats, openTiers, or release manifests.
         reply = self.beat(self.host_token, self.stand.port)[1]
-        self.assertEqual((reply['approved'], reply['approval']),
-                         (False, 'Its world agent sends no fingerprints (an older agent): update the world to the '
-                                 'current release.'))
-        self.clock.advance(60)
-        reply = self.approved_beat()
         self.assertEqual((reply['approved'], reply['approval']), (True, ''))
-        self.assertIs(self.call('list_worlds')[1]['worlds'][0]['approved'], True, 'the server browser shows it')
-        self.assertEqual(STORE.world(self.world_id)['approved_release'], 'build-1')
-        self.assertIs(self.view(self.world_id)['approved'], True, 'and the Host page')
-        cases = [({**self.prints, 'rules': 'e' * 64}, {}, 'Its progression rules differ from release build-1'),
-                 ({**self.prints, 'server': 'e' * 64, 'agent': 'f' * 64}, {},
-                  'Its server program and its world agent differ from release build-1'),
-                 ({**self.prints, 'server': None}, {}, 'could not read its server program'),
-                 (self.prints, {'cheats': True}, 'Cheats are on'),
-                 (self.prints, {'openTiers': True}, 'Every Gift tier is open'),
-                 (self.prints, {'openTiers': None}, 'does not say whether every Gift tier is open')]
-        for prints, more, why in cases:
+        self.assertIs(self.call('list_worlds')[1]['worlds'][0]['approved'], True)
+        self.assertEqual((self.view(self.world_id)['approved'], self.view(self.world_id)['approval']), (True, ''))
+        for prints, more in (({**self.prints, 'rules': 'e' * 64}, {}),
+                             ({**self.prints, 'server': 'e' * 64}, {'cheats': True, 'openTiers': True})):
             self.clock.advance(60)
             reply = self.approved_beat(prints, **more)
-            self.assertIs(reply['approved'], False, why)
-            self.assertIn(why, reply['approval'])
-            self.assertIs(self.call('list_worlds')[1]['worlds'][0]['approved'], False)
-            self.assertIn(why, self.view(self.world_id)['approval'])
-        self.clock.advance(60)
-        self.assertIs(self.approved_beat()['approved'], True, 'approved again once it matches')
-        STORE.withdraw_release('build-1', 'it let anyone open every tier', self.clock())
-        self.clock.advance(60)
-        reply = self.approved_beat()
-        self.assertEqual((reply['approved'], reply['approval']),
-                         (False, 'It runs release build-1, which has been withdrawn: it let anyone open every tier. '
-                                 'Update the world.'))
-        self.add_release('build-2', {**self.prints, 'rules': 'e' * 64})
-        self.clock.advance(60)
-        self.assertIs(self.approved_beat({**self.prints, 'rules': 'e' * 64})['approved'], True, 'a newer release')
-        # An official world is approved by hand, whatever it sends.
-        official = 'world-' + secrets.token_hex(16)
-        STORE.add_world(official, 'Ridgemere', 'official', self.clock())
-        official_token = cs.new_host_token()
-        STORE.set_world_token(official, cs.token_hash(official_token), self.clock())
-        reply = self.beat(official_token, self.stand_in(official).port)[1]
-        self.assertEqual((reply['approved'], reply['approval']), (True, ''))
-        self.assertEqual({w['id']: w['approved'] for w in self.call('list_worlds')[1]['worlds']},
-                         {official: True, self.world_id: True})
+            self.assertEqual((reply['approved'], reply['approval']), (True, ''))
+            self.assertIs(self.call('list_worlds')[1]['worlds'][0]['approved'], True)
+            self.assertEqual(self.view(self.world_id)['approval'], '')
 
-    def test_an_unlock_counts_only_from_an_approved_world_with_central_s_own_evidence(self):
-        ash, birch, cedar = (self.player(n) for n in range(3))
-        # An unapproved world's word is not taken (its stars and play are recorded, its unlocks not at all).
+    def test_any_community_world_grants_quickened_for_its_visitors(self):
+        ash, birch = self.player(0), self.player(1)
+        # Even with modified fingerprints and cheats on, a community world grants Quickened for its own visitors.
         self.clock.advance(60)
-        self.beat(self.host_token, self.stand.port, quickened=[ash[1]], fingerprints={**self.prints, 'rules': 'e' * 64},
-                  openTiers=False)
-        self.assertEqual(STORE.unlocks(self.world_id), [])
-        self.assertIsNone(STORE.account(ash[0])['quickened_at'])
-        # Approved, but no evidence yet: it waits, saying what is missing.
-        self.play(1, 0, 1, 2, quickened=[ash[1]])
-        waiting = STORE.unlocks(self.world_id)
-        self.assertEqual([(u['account_id'], u['accepted_at']) for u in waiting], [(ash[0], None)])
-        self.assertEqual(waiting[0]['note'], '0.0 of 0.166667 hours played here; 0 of 2 stars confirmed by their '
-                                             'givers; 0 of 2 giving accounts that played here')
-        self.assertIsNone(STORE.account(ash[0])['quickened_at'])
-        self.play(11, 0, 1, 2)
-        stars = [self.give_star(1, 0), self.give_star(2, 0)]
-        self.clock.advance(30)
-        reply = self.play(1, 0, 1, 2, quickened=[ash[1]], stars=stars)
-        self.assertIs(reply['approved'], True)
+        reply = self.beat(self.host_token, self.stand.port, quickened=[ash[1]],
+                          fingerprints={**self.prints, 'rules': 'e' * 64}, cheats=True, openTiers=True)[1]
+        self.assertEqual((reply['approved'], reply['approval']), (True, ''))
         accepted = STORE.unlocks(self.world_id)[0]
-        self.assertEqual((accepted['how'], accepted['release'], accepted['note'], accepted['accepted_at']),
-                         ('approved', 'build-1', '', self.clock()))
+        self.assertEqual((accepted['account_id'], accepted['how'], accepted['accepted_at']),
+                         (ash[0], 'community', self.clock()))
         account = STORE.account(ash[0])
         self.assertEqual((account['quickened_at'], account['quickened_world']), (self.clock(), self.world_id))
         self.assertIs(self.call('login', {'username': 'ash', 'password': PASSWORD})[1]['account']['quickened'], True)
+        # An admin can still inspect and revoke an unlock if needed.
+        self.assertTrue(STORE.revoke_unlock(self.world_id, ash[0], 'test revoke', self.clock()))
+        self.assertIsNone(STORE.account(ash[0])['quickened_at'])
+        # And a revoked unlock is not claimed again on the next heartbeat.
+        self.clock.advance(60)
+        self.beat(self.host_token, self.stand.port, quickened=[ash[1]])
+        self.assertIsNone(STORE.account(ash[0])['quickened_at'])
+        # Birch, not named in quickened, stays unlocked=False.
+        self.assertIsNone(STORE.account(birch[0])['quickened_at'])
 
     def test_stars_count_only_when_their_givers_confirmed_them(self):
         players = [self.player(n) for n in range(6)]
@@ -2146,107 +2113,15 @@ class ApprovedWorlds(ServerListBase):
         self.approved_beat(stars=[self.give_star(1, 0, confirm=False)])
         self.assertNotIn('stars confirmed', evidence(2, 2))
         self.assertIn('1 of 2 giving accounts that played here', evidence(2, 2))
-        # One confirmed long before the world claimed it doesn't count, nor one heard while the world was not approved.
+        # One confirmed long before the world claimed it doesn't count.
         self.clock.advance(3600)
         self.call('confirm_star', {**body, 'wolf': players[2][1]}, self.sign_in(2))
         self.clock.advance(cs.STAR_MATCH_AFTER + 60)
         self.approved_beat(stars=[self.give_star(2, 0, confirm=False)])
-        self.call('confirm_star', {**body, 'wolf': players[3][1]}, self.sign_in(3))
-        self.clock.advance(60)
-        self.beat(self.host_token, self.stand.port, stars=[self.give_star(3, 0, confirm=False)])   # (Unapproved.)
         self.assertIn('1 of 2 giving accounts', evidence(2, 2))
         # A banned giver's stars stop counting.
         STORE.set_flags(players[1][0], banned=True)
         self.assertIn('0 of 2 stars', evidence(2, 2))
-
-    def test_a_world_losing_approval_has_its_recent_unlocks_flagged(self):
-        ash = self.player(0)
-        self.player(1), self.player(2)
-        self.play(11, 0, 1, 2)
-        stars = [self.give_star(1, 0), self.give_star(2, 0)]
-        self.play(1, 0, 1, 2, quickened=[ash[1]], stars=stars)
-        self.assertIsNotNone(STORE.account(ash[0])['quickened_at'])
-        self.assertEqual(STORE.unlocks(self.world_id, flagged=True), [])
-        self.clock.advance(60)
-        reply = self.approved_beat({**self.prints, 'server': 'e' * 64})
-        self.assertIs(reply['approved'], False)
-        flagged = STORE.unlocks(self.world_id, flagged=True)
-        self.assertEqual([u['account_id'] for u in flagged], [ash[0]])
-        self.assertEqual(flagged[0]['flag_reason'], 'the world lost approval: Its server program differs from release '
-                                                    'build-1: it is not an unmodified release of the world image.')
-        self.assertIsNotNone(STORE.account(ash[0])['quickened_at'], 'flagged for review, still in force')
-        self.clock.advance(60)
-        self.assertIs(self.approved_beat()['approved'], True, 'approved again once it matches (not held off)')
-
-    def test_an_implausible_unlock_rate_holds_the_world_off_approval(self):
-        from unittest import mock
-        players = [self.player(n) for n in range(3)]
-        self.play(1, 0, 1, 2, quickened=[players[0][1]])
-        with mock.patch.object(cs, 'UNLOCK_RATE_MOST', 1):
-            reply = self.play(1, 0, 1, 2, quickened=[p[1] for p in players])
-        self.assertIs(reply['approved'], False)
-        self.assertIn('more than 1 new Quickened accounts claimed in 7 days', reply['approval'])
-        world = STORE.world(self.world_id)
-        self.assertIsNotNone(world['approval_blocked'])
-        self.clock.advance(60)
-        reply = self.approved_beat()
-        self.assertEqual(reply['approved'], False, 'held off until an admin lets it go')
-        self.assertTrue(reply['approval'].startswith('Central holds this world off approval'))
-        STORE.block_approval(self.world_id, None, self.clock())
-        self.clock.advance(60)
-        self.assertIs(self.approved_beat()['approved'], True)
-
-    def test_an_admin_reviews_and_revokes_unlocks(self):
-        ash = self.player(0)
-        self.player(1), self.player(2)
-        self.play(11, 0, 1, 2)
-        self.play(1, 0, 1, 2, quickened=[ash[1]], stars=[self.give_star(1, 0), self.give_star(2, 0)])
-        self.assertEqual(STORE.account(ash[0])['quickened_world'], self.world_id)
-        out = io.StringIO()
-        os.environ['RATW_CENTRAL_DBNAME'] = TEST_DB
-        try:
-            def run(*argv):
-                out.seek(0)
-                out.truncate()
-                with __import__('contextlib').redirect_stdout(out), \
-                        __import__('contextlib').redirect_stderr(io.StringIO()):
-                    code = ratw_central.main(list(argv))
-                return code, out.getvalue().strip().splitlines()
-            code, lines = run('worlds', 'block', self.world_id, '--reason', 'a host bragged about a bot')
-            self.assertEqual((code, lines), (0, [f'{self.world_id} held off approval; 1 recent unlock(s) flagged for '
-                                                 'review']))
-            self.assertIs(json.loads(run('worlds', 'approval', self.world_id)[1][0])['approved'], False)
-            code, lines = run('unlocks', 'list', '--flagged')
-            row = json.loads(lines[0])
-            self.assertEqual((code, row['username'], row['how'], row['flag']),
-                             (0, 'ash', 'approved', 'held off approval by hand: a host bragged about a bot'))
-            code, lines = run('unlocks', 'revoke', self.world_id, 'ash', '--note', 'bot stars')
-            self.assertEqual((code, lines[-1]), (0, f'revoke: ash on {self.world_id}; the account has no Quickened now'))
-            self.assertIsNone(STORE.account(ash[0])['quickened_at'])
-            row = json.loads(run('unlocks', 'list', '--username', 'ash')[1][0])
-            self.assertEqual((row['revoked_note'], row['flagged'] is not None), ('bot stars', True), 'kept, marked')
-            self.assertEqual(run('unlocks', 'list', '--flagged')[1], [], 'no longer standing')
-            self.assertEqual(run('unlocks', 'revoke', self.world_id, 'ash')[0], 1, 'once')
-            self.assertEqual(run('worlds', 'unblock', self.world_id)[0], 0)
-            self.clock.advance(60)
-            self.assertIs(self.approved_beat(quickened=[ash[1]])['approved'], True)
-            self.assertIsNone(STORE.account(ash[0])['quickened_at'], 'a revoked unlock is not claimed again')
-            # The releases by hand: a signed file; an unsigned one only with --unsigned.
-            with tempfile.TemporaryDirectory() as folder:
-                signed, bare = Path(folder) / 'signed.json', Path(folder) / 'bare.json'
-                signed.write_text(json.dumps(self.signed(self.manifest('build-9', self.prints))))
-                bare.write_text(json.dumps(self.manifest('build-8', self.prints)))
-                from unittest import mock
-                with mock.patch.object(central_releases, 'load_keys', lambda path=None: self.release_keys):
-                    self.assertEqual(run('releases', 'add', str(signed)), (0, [f'release build-9 added (signed with {self.kid})']))
-                    self.assertEqual(run('releases', 'add', str(bare))[0], 1)
-                    self.assertEqual(run('releases', 'add', str(bare), '--unsigned'),
-                                     (0, ['release build-8 added (unsigned, by hand)']))
-                self.assertEqual([json.loads(r)['build'] for r in run('releases', 'list')[1]], ['build-1', 'build-9', 'build-8'])
-                self.assertEqual(run('releases', 'withdraw', 'build-9', '--note', 'oops')[0], 0)
-                self.assertEqual(run('releases', 'withdraw', 'build-9')[0], 1)
-        finally:
-            os.environ.pop('RATW_CENTRAL_DBNAME', None)
 
     def test_play_time_counts_from_the_honest_online_list(self):
         ash, birch = self.player(0), self.player(1)
