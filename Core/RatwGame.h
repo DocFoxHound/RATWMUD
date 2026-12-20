@@ -2153,13 +2153,17 @@ class Game
     {
         std::string origin, title, cellId, returnCell;
         Vec2 returnPos;
-        int step = 0, totalSteps = 4;
+        bool clonedFromRealSump = false;
+        int originX0 = 182, originY0 = 49;
+        int step = 0, subPhase = 0, totalSteps = 4;
         double phaseAt = 0.0, spottedGraceUntil = 0.0;
-        bool fightStarted = false, usedListen = false, usedSmell = false;
+        double hiddenSeconds = 0.0, sensesSeconds = 0.0, lastSnapshotPush = 0.0;
+        bool playerLocked = false, usedListen = false, usedSmell = false;
         int spottedCount = 0;
-        std::string constableId;
+        std::string partnerId;
         std::vector<std::string> guardIds;
         std::vector<TutorialPatrol> patrols;
+        Vec2 hideSpot{43.5, 23.8};
         std::string prompt, hint;
     };
     std::unordered_map<std::string, TutorialInstance> tutorials_;
@@ -2170,7 +2174,9 @@ class Game
     void abandonPlayableTutorial(const std::string& playerId);
     void tutorialTick(double real);
     void tutorialSpeak(const std::string& npcId, const std::string& line);
+    bool tutorialLocked(const std::string& playerId) const;
     json::Value tutorialView(const std::string& playerId) const;
+    std::map<std::string, double> lastSensoryPush_;
     // Active /smell & /listen sweep expiry + attentive stillness tracking per player.
     std::map<std::string, double> scentPulseUntil_;
     std::map<std::string, double> listenPulseUntil_;

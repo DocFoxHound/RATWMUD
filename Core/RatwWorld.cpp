@@ -6877,14 +6877,17 @@ std::vector<SoundPulse> World::audibleSounds(const std::string& observerId) cons
 }
 
 bool World::createInstanceCell(const std::string& cellId, const std::string& name, const std::vector<std::string>& rows,
-                               bool outdoors, Weather weather, double windDir, double windStrength)
+                               bool outdoors, Weather weather, double windDir, double windStrength,
+                               const std::string& description)
 {
     if (cellId.empty() || rows.empty() || rows.front().empty())
         return false;
     Cell c;
     c.id = cellId;
     c.name = name;
-    c.description = "Rain lashes the slick cobblestones and timber alleys behind the Sump Watch warehouse.";
+    c.description = description.empty()
+                        ? "Rain lashes the crooked eaves and slick cobbles of Ridgemere's Sump."
+                        : description;
     c.outdoors = outdoors;
     c.weather = weather;
     c.usual = weather;
@@ -6901,6 +6904,39 @@ bool World::createInstanceCell(const std::string& cellId, const std::string& nam
         for (char glyph : row)
             c.tiles.push_back(terrainInfo(glyph) ? fromGlyph(glyph) : fromGlyph('.'));
     }
+    cells_[cellId] = std::move(c);
+    views_.clear();
+    entitiesChanged();
+    return true;
+}
+
+bool World::cloneInstanceRegion(const std::string& sourceCellId, const std::string& cellId, const std::string& name,
+                                const std::string& description, int x0, int y0, int width, int height,
+                                Weather weather, double windDir, double windStrength)
+{
+    const auto* src = cell(sourceCellId);
+    if (!src || cellId.empty() || width <= 0 || height <= 0 || x0 < 0 || y0 < 0 ||
+        x0 + width > src->width || y0 + height > src->height)
+        return false;
+    Cell c;
+    c.id = cellId;
+    c.name = name.empty() ? src->name : name;
+    c.description = description.empty() ? src->description : description;
+    c.outdoors = src->outdoors;
+    c.weather = weather;
+    c.usual = weather;
+    c.seasonalWeather = false;
+    c.wind = {windDir, windStrength, false};
+    c.width = width;
+    c.height = height;
+    c.loaded = true;
+    c.tiles.reserve(std::size_t(width) * std::size_t(height));
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x)
+            if (const auto* t = src->tile(x0 + x, y0 + y))
+                c.tiles.push_back(*t);
+            else
+                c.tiles.push_back(fromGlyph('.'));
     cells_[cellId] = std::move(c);
     views_.clear();
     entitiesChanged();

@@ -768,30 +768,8 @@ export class GamePainter {
         c.restore();
     }
 
-    private drawScent(sx: number, sy: number) {
-        // Gentle directional scent shimmer around the wolf (no harsh icon boxes):
-        // soft lavender mist arc for scented landmarks, misty blue-violet for unseen wolves.
-        const s = this.s, c = this.p.ctx;
-        if (s.worldMap || !contains(s.mapRect, sx, sy) || !s.scentCues.length) return;
-        const focus = s.scentFocus();
-        c.save();
-        for (const cue of s.scentCues) {
-            const angle = cue.sector * Math.PI / 4;
-            const alpha = clamp((0.12 + cue.strength * 0.08) * (0.55 + 0.65 * focus.clarity), 0.08, 0.52);
-            const col = cue.landmark ? rgb(0xb892ec) : rgb(0x88b4cc);
-            const baseR = cue.landmark ? 46 : 38;
-            const spread = (Math.PI / 5) * (1.25 - 0.55 * focus.clarity);
-            for (let ring = 0; ring < 3; ++ring) {
-                c.beginPath();
-                c.arc(sx, sy, baseR + ring * 5, angle - spread, angle + spread);
-                c.strokeStyle = css(withAlpha(col, alpha * (1 - ring * 0.3)));
-                c.lineWidth = 5 - ring * 1.4;
-                c.lineCap = 'round';
-                c.stroke();
-            }
-        }
-        c.restore();
-    }
+    // (Kept as a no-op for legacy callers: scents now appear over trails & POIs rather than sonar arcs around the wolf.)
+    drawScent(_sx: number, _sy: number) {}
 
     /** Soft, drifting misty scent haze rendered over scented POIs, sneaking wolves, and trails.
      *  Accuracy, radius, and opacity scale smoothly with the wolf's Scent skill and how long they stand still scenting. */
@@ -863,79 +841,14 @@ export class GamePainter {
         c.restore();
     }
 
-    /** Translucent directional vision cones in front of patrolling guards, clipped cleanly by walls and cover. */
-    private drawVisionCones(ox: number, oy: number, tile: number) {
-        const s = this.s, c = this.p.ctx;
-        if (s.battle) return;
-        const Rays = 28;
-        const stepTiles = 0.25;
-        for (const e of s.entities.values()) {
-            if (e.self || e.beyond || !e.visionConeRange || !e.visionConeAngle) continue;
-            const range = e.visionConeRange;
-            const half = e.visionConeAngle;
-            const gx = ox + e.x * tile, gy = oy + e.y * tile;
-            const pts: Point[] = [[gx, gy]];
-            for (let i = 0; i <= Rays; ++i) {
-                const ang = e.facing - half + (i / Rays) * half * 2;
-                const dx = Math.cos(ang), dy = Math.sin(ang);
-                let hit = range;
-                for (let d = stepTiles; d <= range; d += stepTiles) {
-                    const tx = Math.floor(e.x + dx * d);
-                    const ty = Math.floor(e.y + dy * d);
-                    const g = s.glyphAt(tx, ty);
-                    if (!g || g === ' ') continue;
-                    const info = terrainInfo(g);
-                    if (info && (info.kind === 'wall' || info.kind === 'cliff' || info.kind === 'table' || info.solid)) {
-                        hit = Math.max(0.25, d);
-                        break;
-                    }
-                }
-                pts.push([ox + (e.x + dx * hit) * tile, oy + (e.y + dy * hit) * tile]);
-            }
-            c.save();
-            const grad = c.createRadialGradient(gx, gy, tile * 0.2, gx, gy, range * tile);
-            grad.addColorStop(0, 'rgba(232, 162, 74, 0.30)');
-            grad.addColorStop(0.7, 'rgba(224, 128, 68, 0.16)');
-            grad.addColorStop(1, 'rgba(218, 96, 62, 0.03)');
-            c.beginPath();
-            c.moveTo(pts[0][0], pts[0][1]);
-            for (let i = 1; i < pts.length; ++i) c.lineTo(pts[i][0], pts[i][1]);
-            c.closePath();
-            c.fillStyle = grad;
-            c.fill();
-            c.strokeStyle = 'rgba(236, 170, 86, 0.38)';
-            c.lineWidth = 1.25;
-            c.stroke();
-            c.restore();
-        }
-    }
-
-    /** Misty atmospheric scent hazes over POIs and sneaking wolves, scaled by Scent skill + stillness focus,
-     *  plus a gentle expanding lavender-amber scent wave when actively smelling. */
+    /** Misty atmospheric scent hazes over POIs and sneaking wolves, scaled by Scent skill + stillness focus. */
     private drawLandmarks(ox: number, oy: number, tile: number) {
-        const s = this.s, c = this.p.ctx;
+        const s = this.s;
         if (s.battle) return;
         const focus = s.scentFocus();
         // Slow sensory reveal factor while actively scenting: smells gradually bloom over ~5s instead of popping in.
         const reveal = clamp(s.scentRevealSeconds / 5.5, 0, 1);
         const scentActive = s.scentingStrength;
-        // Active /smell expanding soft mist wave centered on the wolf.
-        const sweepAge = s.clock - s.scentSweepAt;
-        if (!s.reducedMotion && sweepAge >= 0 && sweepAge < 1.8) {
-            const me = s.entities.get(s.selfId);
-            if (me) {
-                const mx = ox + me.x * tile, my = oy + me.y * tile;
-                const t = sweepAge / 1.8;
-                const radius = tile * (1.0 + t * (9.5 + focus.skill * 6.0));
-                c.save();
-                c.beginPath();
-                c.arc(mx, my, radius, 0, Math.PI * 2);
-                c.strokeStyle = `rgba(196, 164, 240, ${((1 - t) * 0.36).toFixed(3)})`;
-                c.lineWidth = 4.0 - t * 2.6;
-                c.stroke();
-                c.restore();
-            }
-        }
         // 1. Slow-revealing scent trails (behind where wolves WERE) & hiding/unseen wolf hazes when actively scenting.
         if (scentActive > 0.02 || focus.still > 0.35) {
             const modeBoost = scentActive > 0.02 ? scentActive * (0.18 + 0.82 * reveal) : focus.still * 0.35;
@@ -978,92 +891,91 @@ export class GamePainter {
 
     /** Muted-yellow propagating soundwaves during active Listen mode: walls/buildings block & muffle rays,
      *  trees and tall structures dampen & fragment the wavefront, while open streets carry waves cleanly. */
+    /** Water-droplet muted-yellow soundwave ripples radiating FROM EACH SOUND SOURCE (footsteps, voices, fights),
+     *  blocked/attenuated by buildings, stone walls, and trees — never emitted from the player like sonar. */
     private drawSoundWaves(ox: number, oy: number, tile: number) {
         const s = this.s, c = this.p.ctx;
         if (s.battle || s.listeningStrength <= 0.01 || !s.soundWaves.length) return;
         const Rays = 48;
-        const stepTiles = 0.45;
+        const stepTiles = 0.35;
+        const Life = 2.0;
         c.save();
         c.lineCap = 'round';
         c.lineJoin = 'round';
         for (const wave of s.soundWaves) {
             const age = s.clock - wave.bornAt;
-            if (age < 0 || age > 2.2) continue;
-            const maxTiles = (4.5 + wave.loudness * 8.5) * (wave.kind === 'fight' ? 1.25 : wave.kind === 'voice' ? 1.1 : 1.0);
-            const progress = age / 2.2;
-            const curTiles = 0.35 + progress * maxTiles;
-            const fade = Math.pow(1 - progress, 1.15) * s.listeningStrength * (0.45 + 0.55 * wave.loudness);
-            if (fade <= 0.015) continue;
+            if (age < 0 || age > Life) continue;
+            const cx = ox + wave.x * tile, cy = oy + wave.y * tile;
+            const maxTiles = (2.6 + wave.loudness * 4.4) * (wave.kind === 'fight' ? 1.35 : wave.kind === 'voice' ? 1.15 : 1.0);
+            const progress = age / Life;
 
-            // Cast radial wave points attenuated by buildings, walls, cliffs, and trees.
-            const pts: Array<{x: number; y: number; a: number}> = [];
-            for (let i = 0; i < Rays; ++i) {
-                const ang = (i / Rays) * Math.PI * 2;
-                const dx = Math.cos(ang), dy = Math.sin(ang);
-                let trans = 1.0;
-                let reach = curTiles;
-                let lastTileKey = '';
-                for (let d = stepTiles; d <= curTiles; d += stepTiles) {
-                    const tx = Math.floor(wave.x + dx * d);
-                    const ty = Math.floor(wave.y + dy * d);
-                    const key = `${tx},${ty}`;
-                    if (key === lastTileKey) continue;
-                    lastTileKey = key;
-                    const g = s.glyphAt(tx, ty);
-                    if (!g || g === ' ') continue;
-                    const info = terrainInfo(g);
-                    if (!info) continue;
-                    if (info.kind === 'wall' || info.kind === 'cliff') {
-                        // Buildings & stone walls stop the wave sharply with only a tiny muffled bleed.
-                        trans *= 0.14;
-                        reach = Math.min(curTiles, d + 0.35);
-                        break;
-                    }
-                    if (info.solid && (info.kind === 'feature' || info.kind === 'nature')) {
-                        // Trees & thick cover dampen and slightly slow the wave front.
-                        trans *= 0.62;
-                        reach = Math.min(reach, d + (curTiles - d) * 0.78);
-                        if (trans < 0.08) break;
-                    }
-                }
-                pts.push({
-                    x: ox + (wave.x + dx * reach) * tile,
-                    y: oy + (wave.y + dy * reach) * tile,
-                    a: fade * trans,
-                });
-            }
-
-            // Draw connected muted-yellow wavefront arcs (plus a softer trailing inner ring).
-            for (let i = 0; i < Rays; ++i) {
-                const p0 = pts[i], p1 = pts[(i + 1) % Rays];
-                const segAlpha = Math.min(p0.a, p1.a);
-                if (segAlpha < 0.02) continue;
-                // Break arc cleanly where one ray hit a building wall and the neighbor passed an open alley.
-                if (Math.hypot(p1.x - p0.x, p1.y - p0.y) > tile * 2.4) continue;
+            // Subtle glowing droplet impact dot right at the sound source during the first 0.55s.
+            if (age < 0.55) {
+                const dotFade = (1 - age / 0.55) * s.listeningStrength * (0.5 + 0.5 * wave.loudness);
+                const dotR = tile * (0.14 + (age / 0.55) * 0.16);
                 c.beginPath();
-                c.moveTo(p0.x, p0.y);
-                c.lineTo(p1.x, p1.y);
-                c.strokeStyle = `rgba(226, 200, 108, ${(segAlpha * 0.85).toFixed(3)})`;
-                c.lineWidth = 2.2 - progress * 0.8;
-                c.stroke();
+                c.arc(cx, cy, dotR, 0, Math.PI * 2);
+                c.fillStyle = `rgba(235, 210, 118, ${(dotFade * 0.72).toFixed(3)})`;
+                c.fill();
             }
 
-            // Soft secondary trailing ripple slightly behind the main wavefront.
-            if (curTiles > 1.2) {
-                const cx = ox + wave.x * tile, cy = oy + wave.y * tile;
-                const trailRatio = Math.max(0.45, 1 - 0.85 / curTiles);
+            // Three staggered concentric droplet ripples expanding smoothly outward from (wave.x, wave.y).
+            const ringOffsets = [0, 0.22, 0.44];
+            for (let ringIdx = 0; ringIdx < ringOffsets.length; ++ringIdx) {
+                const rp = progress - ringOffsets[ringIdx];
+                if (rp <= 0 || rp >= 1) continue;
+                const ease = 1 - Math.pow(1 - rp, 1.5);
+                const curTiles = 0.18 + ease * maxTiles;
+                const ringFade = Math.pow(1 - rp, 1.25) * s.listeningStrength * (0.45 + 0.55 * wave.loudness) * (1 - ringIdx * 0.24);
+                if (ringFade <= 0.015) continue;
+
+                const pts: Array<{x: number; y: number; a: number}> = [];
+                for (let i = 0; i < Rays; ++i) {
+                    const ang = (i / Rays) * Math.PI * 2;
+                    const dx = Math.cos(ang), dy = Math.sin(ang);
+                    let trans = 1.0;
+                    let reach = curTiles;
+                    let lastTileKey = '';
+                    for (let d = stepTiles; d <= curTiles; d += stepTiles) {
+                        const tx = Math.floor(wave.x + dx * d);
+                        const ty = Math.floor(wave.y + dy * d);
+                        const key = `${tx},${ty}`;
+                        if (key === lastTileKey) continue;
+                        lastTileKey = key;
+                        const g = s.glyphAt(tx, ty);
+                        if (!g || g === ' ') continue;
+                        const info = terrainInfo(g);
+                        if (!info) continue;
+                        if (info.kind === 'wall' || info.kind === 'cliff') {
+                            // Stone walls & buildings stop the droplet ripple sharply.
+                            trans *= 0.12;
+                            reach = Math.min(curTiles, d + 0.25);
+                            break;
+                        }
+                        if (info.solid && (info.kind === 'feature' || info.kind === 'nature')) {
+                            // Trees & solid obstacles dampen and slow the ripple front.
+                            trans *= 0.58;
+                            reach = Math.min(reach, d + (curTiles - d) * 0.76);
+                            if (trans < 0.08) break;
+                        }
+                    }
+                    pts.push({
+                        x: ox + (wave.x + dx * reach) * tile,
+                        y: oy + (wave.y + dy * reach) * tile,
+                        a: ringFade * trans,
+                    });
+                }
+
                 for (let i = 0; i < Rays; ++i) {
                     const p0 = pts[i], p1 = pts[(i + 1) % Rays];
-                    const segAlpha = Math.min(p0.a, p1.a) * 0.42;
-                    if (segAlpha < 0.015) continue;
-                    const x0 = cx + (p0.x - cx) * trailRatio, y0 = cy + (p0.y - cy) * trailRatio;
-                    const x1 = cx + (p1.x - cx) * trailRatio, y1 = cy + (p1.y - cy) * trailRatio;
-                    if (Math.hypot(x1 - x0, y1 - y0) > tile * 2.0) continue;
+                    const segAlpha = Math.min(p0.a, p1.a);
+                    if (segAlpha < 0.02) continue;
+                    if (Math.hypot(p1.x - p0.x, p1.y - p0.y) > tile * 2.1) continue;
                     c.beginPath();
-                    c.moveTo(x0, y0);
-                    c.lineTo(x1, y1);
-                    c.strokeStyle = `rgba(210, 184, 92, ${segAlpha.toFixed(3)})`;
-                    c.lineWidth = 1.2;
+                    c.moveTo(p0.x, p0.y);
+                    c.lineTo(p1.x, p1.y);
+                    c.strokeStyle = `rgba(226, 200, 108, ${(segAlpha * 0.92).toFixed(3)})`;
+                    c.lineWidth = Math.max(0.9, (2.2 - rp * 1.1) * (1 - ringIdx * 0.2));
                     c.stroke();
                 }
             }
@@ -1893,8 +1805,7 @@ export class GamePainter {
             p.text(x - 8, y - 12, '"', 19, wholeCount(resource, 'remaining') > 0 ? Sage : withAlpha(Muted, 0.5), true);
             s.hits.push({rect: rect(x - 14, y - 14, x + 14, y + 14), action: 'target', target: 'herb_patch'});
         }
-        const me2 = s.entities.get(s.selfId);
-        if (me2) this.drawScent(ox + me2.x * tile, oy + me2.y * tile);
+        // (No sonar arcs centered on the player: scents appear over trails/POIs, sound ripples originate at the sound source.)
         let hovered = '';
         // Back from a fight, everyone fades in where it left them (doc 33).
         const fadeIn = clamp((s.clock - s.fightEndedAt) / 0.75, 0, 1);
@@ -1977,7 +1888,6 @@ export class GamePainter {
                 }
             }
         }
-        if (!s.battle) this.drawVisionCones(ox, oy, tile);
         if (!s.battle) this.drawLandmarks(ox, oy, tile);
         if (!s.battle) this.drawSoundWaves(ox, oy, tile);
         if (!s.battle) this.drawBubbles(ox, oy, tile);

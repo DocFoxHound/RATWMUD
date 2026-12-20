@@ -1907,7 +1907,7 @@ export class GameState {
             }
         }
         if (this.soundWaves.length) {
-            this.soundWaves = this.soundWaves.filter(w => time - w.bornAt < 2.3);
+            this.soundWaves = this.soundWaves.filter(w => time - w.bornAt < 2.1);
         }
         const now = this.motionClock - this.motionOffset;
         for (const view of this.entities.values()) {
@@ -2222,9 +2222,9 @@ export class GameState {
             this.inspectedCharacter = {...this.inspectedCharacter, note: fields.text};
     }
 
-    /** Spawns a throttled soundwave ripple for active Listen mode (0.85s rhythm per source). */
+    /** Spawns a throttled water-droplet soundwave ripple at the sound's source (0.65s footstep rhythm). */
     emitSoundWave(x: number, y: number, loudness: number, kind: string, key: string) {
-        const minGap = kind === 'voice' ? 1.1 : 0.85;
+        const minGap = kind === 'voice' ? 0.95 : 0.65;
         const prev = this.lastWaveAt.get(key) ?? -99;
         if (this.clock - prev < minGap) return;
         this.lastWaveAt.set(key, this.clock);

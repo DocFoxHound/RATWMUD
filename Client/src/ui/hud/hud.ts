@@ -401,11 +401,14 @@ export class Hud {
             this.tutorialKey = '';
         }
         const activeModes: string[] = [];
-        if (s.scenting) activeModes.push('SCENTING · Stand still as trails and landmarks slowly appear');
-        if (s.listening) activeModes.push('LISTENING · Stand still to watch soundwaves ripple');
+        if (s.scenting) activeModes.push('SCENTING');
+        if (s.listening) activeModes.push('LISTENING');
         show(this.senseBanner, activeModes.length > 0 && !s.worldMap && !s.battle);
         if (activeModes.length > 0) {
-            setText(this.senseBanner, activeModes.join('   ·   ') + ' (move to stop)');
+            const detail = s.scenting && s.listening ? 'Stand still · trails & sound ripples'
+                : s.scenting ? 'Stand still · trails & scents slowly appear'
+                : 'Stand still · watch sound ripples from sources';
+            setText(this.senseBanner, `${activeModes.join(' + ')} · ${detail} (move to stop)`);
             setClass(this.senseBanner, 'scenting', s.scenting && !s.listening);
             setClass(this.senseBanner, 'listening', s.listening && !s.scenting);
         }

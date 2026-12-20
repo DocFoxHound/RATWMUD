@@ -1985,7 +1985,11 @@ class World
     std::vector<SoundPulse> audibleSounds(const std::string& observerId) const;
     // Private instanced tutorial cell & NPC helpers + directional NPC vision cone checks.
     bool createInstanceCell(const std::string& cellId, const std::string& name, const std::vector<std::string>& rows,
-                            bool outdoors = true, Weather weather = Weather::Rain, double windDir = 0.25, double windStrength = 0.65);
+                            bool outdoors = true, Weather weather = Weather::Rain, double windDir = 0.25, double windStrength = 0.65,
+                            const std::string& description = {});
+    bool cloneInstanceRegion(const std::string& sourceCellId, const std::string& cellId, const std::string& name,
+                             const std::string& description, int x0, int y0, int width, int height,
+                             Weather weather = Weather::Rain, double windDir = 0.25, double windStrength = 0.65);
     void removeInstanceCell(const std::string& cellId);
     bool setInstanceTile(const std::string& cellId, int x, int y, char glyph);
     Entity& addInstanceNpc(const std::string& id, const std::string& name, const std::string& cellId, Vec2 pos, double facing,

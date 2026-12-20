@@ -373,6 +373,8 @@ bool Game::sceneHolds(const Value& state,const std::string& who) const
 
 bool Game::cinematicLocks(const std::string& who) const
 {
+    if (tutorialLocked(who))
+        return true;
     auto* state=visibleCinematic(who);
     return state && sceneHolds(*state,who);
 }

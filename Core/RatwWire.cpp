@@ -246,11 +246,6 @@ Value entity(const Entity& e, double time)
     o.add("x", e.position.x);
     o.add("y", e.position.y);
     o.add("facing", e.facing);
-    if (e.visionConeRange > 0.0 && e.visionConeAngle > 0.0)
-    {
-        o.add("visionConeRange", e.visionConeRange);
-        o.add("visionConeAngle", e.visionConeAngle);
-    }
     o.add("turning", e.turning);
     o.add("moving", std::abs(e.velocity.x) + std::abs(e.velocity.y) > .001 || std::abs(e.input.x) + std::abs(e.input.y) > .001 ||
                         !e.path.empty());
