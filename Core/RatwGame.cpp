@@ -3205,8 +3205,9 @@ bool Game::enterCharacter(Connection* c, const std::string& actor, const std::st
         record(Character, actor);
         if (const auto* spec = origins::find(player.origin))
         {
+            send(c, origins::introEvent(*spec));
             system(c, "Opening Questline — " + spec->name + " (" + spec->region + "):\n" + spec->welcome +
-                          "\n(Your background is never locked—edit your character description anytime in your Profile.)");
+                          "\n(Check the Active Quests tracker on the right, or open your Journal anytime.)");
         }
         world_.recordEvent({"welcome", actor, player.origin, player.cellId, 0, 0, player.origin, 0, 0, player.origin});
     }

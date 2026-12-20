@@ -230,6 +230,31 @@ export function keptByMyScene(post: Post, selfName: string): boolean {
     return post.system || !!post.scene?.mine || !!post.outgoing || post.speaker === selfName || post.to.includes('you');
 }
 
+export interface OriginIntroBeat {
+    kicker: string;
+    speaker: string;
+    text: string;
+}
+
+export interface OriginIntro {
+    origin: string;
+    name: string;
+    region: string;
+    factionName: string;
+    questTitle: string;
+    firstObjective: string;
+    firstAction: string;
+    firstActionLabel: string;
+    beats: OriginIntroBeat[];
+    step: number;
+}
+
+export interface PendingOriginQuest {
+    origin: string;
+    title: string;
+    objective: string;
+}
+
 export class GameState {
     // What the screen is showing.
     readonly cinematic = new Cinematic();
@@ -513,6 +538,11 @@ export class GameState {
     toastUntil = 0;
     // A fanfare (doc 49, 9.1: Quickened opened for the account): a banner in the middle of the screen until closed.
     fanfare: {kind: string; kicker: string; title: string; text: string} | null = null;
+    // Scripted opening welcoming sequence for a fresh wolf's chosen origin questline.
+    originIntro: OriginIntro | null = null;
+    pendingOriginQuest: PendingOriginQuest | null = null;
+    private seenQuests = new Map<string, {status: string; done: number; title: string}>();
+    private seenQuestsReady = false;
 
     readonly send: (command: Json) => void;
     readonly composer: Composer;
@@ -823,6 +853,7 @@ export class GameState {
         }
         for (const id of [...this.entities.keys()])
             if (!present.has(id) && poseTime >= this.latestMotionTime) this.entities.delete(id);
+        this.trackQuestUpdates(s);
         this.movementPending = false;
         if (!this.canFaceAt(this.hover)) this.facingPreview = false;
         // Walking over to talk or trade: the conversation opens on arrival, or the walk gives up.
@@ -1259,6 +1290,41 @@ export class GameState {
         this.movementPending = false;
     }
 
+    /** Watches snapshot.self.journal for new quests, completed objectives, and finished quests so the player
+     *  gets clear immediate feedback (and clears pendingOriginQuest once the live quest arrives). */
+    private trackQuestUpdates(s: Json) {
+        const journal = obj(s, 'self')?.journal;
+        const list = Array.isArray(journal) ? journal.filter(isObject) : [];
+        let hasLiveQuest = false;
+        for (const story of list) {
+            const storyId = str(story, 'id');
+            for (const q of arr(story, 'quests').filter(isObject)) {
+                const qid = `${storyId}:${str(q, 'id')}`;
+                const title = str(q, 'title', str(story, 'title', 'Quest'));
+                const status = str(q, 'status');
+                const done = arr(q, 'objectives').filter(isObject).filter(o => bool(o, 'done')).length;
+                if (status === 'active' || status === 'ready' || status === 'offered') hasLiveQuest = true;
+                const prev = this.seenQuests.get(qid);
+                if (this.seenQuestsReady) {
+                    if (!prev && (status === 'active' || status === 'ready')) {
+                        this.showToast(`Quest started: ${title}`);
+                    } else if (prev && status === 'done' && prev.status !== 'done') {
+                        this.showToast(`Quest complete: ${title}!`);
+                    } else if (prev && status === 'ready' && prev.status === 'active') {
+                        this.showToast(`Quest ready: ${title}`);
+                    } else if (prev && done > prev.done) {
+                        this.showToast(`Objective complete — ${title}`);
+                    }
+                }
+                this.seenQuests.set(qid, {status, done, title});
+            }
+        }
+        if (hasLiveQuest && this.pendingOriginQuest) {
+            this.pendingOriginQuest = null;
+        }
+        this.seenQuestsReady = true;
+    }
+
     private noteSelfPose(x: number, y: number) {
         this.selfPose = [x, y];
         if (!this.inputFrom || Math.hypot(x - this.inputFrom[0], y - this.inputFrom[1]) < 0.01) return;
@@ -1341,6 +1407,29 @@ export class GameState {
         if (type === 'fanfare') {
             this.fanfare = {kind: str(e, 'kind'), kicker: str(e, 'kicker', 'QUICKENED IS OPEN'), title: str(e, 'title', 'Your name runs ahead of you.'),
                 text: str(e, 'text')};
+            return;
+        }
+        if (type === 'origin_intro') {
+            const beats = arr(e, 'beats').filter(isObject).map(b => ({
+                kicker: str(b, 'kicker'), speaker: str(b, 'speaker'), text: str(b, 'text'),
+            })).filter(b => b.text);
+            const questTitle = str(e, 'questTitle', str(e, 'name', 'Opening Quest'));
+            const firstObjective = str(e, 'firstObjective');
+            this.originIntro = {
+                origin: str(e, 'origin'),
+                name: str(e, 'name'),
+                region: str(e, 'region'),
+                factionName: str(e, 'factionName'),
+                questTitle,
+                firstObjective,
+                firstAction: str(e, 'firstAction'),
+                firstActionLabel: str(e, 'firstActionLabel'),
+                beats,
+                step: 0,
+            };
+            if (questTitle) {
+                this.pendingOriginQuest = {origin: str(e, 'origin'), title: questTitle, objective: firstObjective};
+            }
             return;
         }
         if (type === 'tieOffer') {

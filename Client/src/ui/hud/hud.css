@@ -388,3 +388,55 @@
     .game.watching-cinematic > :is(.story,.resizer,.side) { display:none; }
     .game.watching-cinematic > .center { padding-inline:4px; }
 }
+
+/* Scripted multi-beat opening welcome overlay (originIntro.ts): anchors a fresh wolf in their starting quarter
+   over the live world map, introducing local atmosphere, an encounter voice, and their opening quest objective. */
+.origin-intro { position: absolute; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center; padding: 18px;
+    background: radial-gradient(ellipse 68% 58% at 50% 48%, rgba(12, 18, 17, .52) 0%, rgba(6, 10, 11, .76) 100%);
+    animation: hud-fanfare-in .4s ease-out both; }
+.origin-intro-card { width: min(560px, 100%); padding: 24px 28px 22px;
+    background: linear-gradient(180deg, rgba(22, 32, 30, .96), rgba(13, 19, 19, .97));
+    border: 1px solid rgba(217, 182, 123, .32); border-top: 3px solid var(--gold); border-radius: 6px;
+    box-shadow: 0 24px 72px rgba(0, 0, 0, .65), 0 0 48px rgba(217, 182, 123, .12);
+    animation: hud-fanfare-rise .45s cubic-bezier(.2, .8, .2, 1) both; }
+.origin-intro-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.origin-intro-kicker { color: var(--sage); font-size: 11px; letter-spacing: .24em; text-transform: uppercase; }
+.origin-intro-pips { display: flex; gap: 6px; align-items: center; }
+.origin-intro-pip { width: 18px; height: 4px; border-radius: 2px; background: rgba(217, 182, 123, .2); transition: background .25s; }
+.origin-intro-pip.done { background: rgba(217, 182, 123, .52); }
+.origin-intro-pip.active { background: var(--gold); box-shadow: 0 0 8px rgba(217, 182, 123, .55); }
+.origin-intro-title { margin: 0 0 10px; font-size: 26px; font-weight: 500; line-height: 1.15; color: #f3e3c0; }
+.origin-intro-speaker { margin: 0 0 6px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+.origin-intro-text { margin: 0 0 16px; color: var(--paper); font-size: 15px; line-height: 1.58; }
+.origin-intro-quest { margin: 0 0 16px; padding: 11px 14px; border-radius: 4px;
+    background: rgba(217, 182, 123, .08); border: 1px solid rgba(217, 182, 123, .28); border-left: 3px solid var(--gold); }
+.origin-intro-quest-label { font-size: 10px; letter-spacing: .18em; color: var(--sage); margin-bottom: 4px; }
+.origin-intro-quest-title { font-size: 15px; font-weight: 600; color: #f3e3c0; margin-bottom: 4px; }
+.origin-intro-quest-obj { font-size: 13px; line-height: 1.4; color: var(--paper); }
+.origin-intro-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+.origin-intro-skip { padding: 8px 14px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+    background: transparent; border: 1px solid rgba(255, 255, 255, .14); border-radius: 4px; cursor: pointer; }
+.origin-intro-skip:hover { color: var(--paper); border-color: rgba(255, 255, 255, .3); }
+.origin-intro-next { padding: 9px 18px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: #f6e7c4;
+    background: rgba(217, 182, 123, .18); border: 1px solid rgba(217, 182, 123, .6); border-radius: 4px; cursor: pointer; }
+.origin-intro-next:hover { background: rgba(217, 182, 123, .3); }
+
+/* Always-visible, collapsible Active Quests tracker in the right HUD sidebar (questTracker.ts). */
+.quest-tracker { border-left: 2px solid color-mix(in srgb, var(--gold) 65%, transparent); }
+.quest-tracker-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.quest-tracker-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.quest-tracker-toggle { padding: 0 4px; background: transparent; border: 0; color: var(--gold); font-size: 12px; cursor: pointer; line-height: 1; }
+.quest-tracker-journal { padding: 2px 7px; font-size: 10px; letter-spacing: .12em; color: var(--gold); background: rgba(217, 182, 123, .1);
+    border: 1px solid rgba(217, 182, 123, .32); border-radius: 3px; cursor: pointer; }
+.quest-tracker-journal:hover { background: rgba(217, 182, 123, .22); }
+.quest-tracker-body { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; max-height: 220px; overflow-y: auto; }
+.qt-card { padding: 7px 9px; border-radius: 4px; background: rgba(255, 255, 255, .03); border: 1px solid rgba(217, 182, 123, .16); }
+.qt-card.ready { border-color: rgba(156, 207, 134, .45); background: rgba(156, 207, 134, .06); }
+.qt-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.qt-title { font-size: 12.5px; font-weight: 600; color: #f1e2bf; line-height: 1.25; }
+.qt-status { flex: none; font-size: 10px; letter-spacing: .06em; color: var(--sage); text-transform: uppercase; }
+.qt-obj { font-size: 12px; line-height: 1.35; margin: 2px 0; }
+.qt-obj.open { color: var(--paper); }
+.qt-obj.done { color: var(--muted); text-decoration: line-through; opacity: .75; }
+.qt-actions { display: flex; gap: 6px; margin-top: 6px; }
+.qt-more { text-align: center; padding-top: 2px; }

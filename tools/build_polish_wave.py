@@ -20,11 +20,11 @@ LANDMARKS = [
     {
         'id': 'poi_sump_alley_drain',
         'cell': 'w_ridgemere_0_1',
-        'x': 116.0,
-        'y': 136.0,
+        'x': 207.0,
+        'y': 64.0,
         'kind': 'landmark',
         'name': 'The Iron Sump Drain',
-        'description': 'A rusted storm-grate beneath Ridgemere\'s dockside awnings where street-thieves cache brass pins and trade whispered rumours.',
+        'description': 'A rusted storm-grate in the rain-slick Sump alley just north of The Knucklebones where street-thieves cache brass pins and trade whispered rumours.',
         'examine': (
             'Heavy iron bars slick with coal-rain span a sunken runnel beneath the Sump\'s crooked eaves. '
             'Chalk paw-marks scratched under the lip show which Watch patrols turn down the Wharf at dusk—and which alleys stay quiet.'

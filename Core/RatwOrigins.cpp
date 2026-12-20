@@ -74,6 +74,13 @@ std::vector<OriginSpec> loadCatalog()
         spec.startingStanding = item.number("startingStanding", spec.warden ? 25.0 : 12.0);
         spec.hq = item.string("hq");
         spec.welcome = item.string("welcome");
+        spec.questTitle = item.string("questTitle");
+        spec.firstObjective = item.string("firstObjective");
+        spec.firstAction = item.string("firstAction");
+        spec.firstActionLabel = item.string("firstActionLabel");
+        for (const auto& beat : item.array("intro"))
+            if (beat.isObject() && !beat.string("text").empty())
+                spec.intro.push_back({beat.string("kicker"), beat.string("speaker"), beat.string("text")});
         for (const auto& t : item.array("teaches"))
             if (t.isString() && !t.asString().empty())
                 spec.teaches.push_back(t.asString());
@@ -138,5 +145,38 @@ json::Value catalogView()
         arr.push(std::move(o));
     }
     return arr;
+}
+
+json::Value introEvent(const OriginSpec& spec)
+{
+    auto e = json::Value::object();
+    e.add("type", "origin_intro");
+    e.add("origin", spec.id);
+    e.add("name", spec.name);
+    e.add("region", spec.region);
+    e.add("factionName", spec.factionName);
+    e.add("questTitle", spec.questTitle.empty() ? spec.name : spec.questTitle);
+    e.add("firstObjective", spec.firstObjective.empty() ? spec.welcome : spec.firstObjective);
+    e.add("firstAction", spec.firstAction);
+    e.add("firstActionLabel", spec.firstActionLabel);
+    auto beats = json::Value::array();
+    for (const auto& b : spec.intro)
+    {
+        auto o = json::Value::object();
+        o.add("kicker", b.kicker);
+        o.add("speaker", b.speaker);
+        o.add("text", b.text);
+        beats.push(std::move(o));
+    }
+    if (beats.items().empty() && !spec.welcome.empty())
+    {
+        auto o = json::Value::object();
+        o.add("kicker", spec.region);
+        o.add("speaker", "");
+        o.add("text", spec.welcome);
+        beats.push(std::move(o));
+    }
+    e.add("beats", std::move(beats));
+    return e;
 }
 } // namespace ratw::origins

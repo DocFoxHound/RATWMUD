@@ -17,16 +17,37 @@
       "spawns": [
         {
           "cell": "w_ridgemere_0_1",
-          "x": 118.0,
-          "y": 134.0,
-          "label": "Ridgemere Sump & Wharf Alleys"
+          "x": 207.0,
+          "y": 67.0,
+          "label": "Ridgemere Sump \u2014 Outside The Knucklebones"
         }
       ],
-      "welcome": "Rain drips from the iron awnings of Ridgemere's Sump. Smell the Iron Sump Drain right beside you to spot hidden dead-drops and Watch routes, then speak with Theodora Ropemarsh on the Wharf to begin your street-thief opening quest.",
+      "welcome": "Cold rain hammers the crooked eaves outside The Knucklebones in Ridgemere's Sump. Smell the Iron Sump Drain three paces north of you to read hidden dead-drops and Watch routes, then find Theodora Ropemarsh on the Wharf.",
       "faction": "sump_syndicate",
       "factionName": "The Sump Syndicate",
       "startingStanding": 12,
-      "hq": "The Knucklebones (Ridgemere Sump)"
+      "hq": "The Knucklebones (Ridgemere Sump)",
+      "questTitle": "Alley Shadows of the Sump",
+      "firstObjective": "Smell the Iron Sump Drain three paces north of you outside The Knucklebones.",
+      "firstAction": "smell",
+      "firstActionLabel": "Smell the Sump Drain & Begin",
+      "intro": [
+        {
+          "kicker": "THE SUMP \u00b7 RIDGEMERE",
+          "speaker": "",
+          "text": "Cold harbour rain hammers the crooked tin eaves of Ridgemere's Sump. Beneath your paws, black flagstones run slick with coal-soot and brine right outside the scarred timber door of The Knucklebones. Empty pockets, sharp ears, and a nose that catches oiled Watch-leather half a lane off\u2014these backstreets raised you."
+        },
+        {
+          "kicker": "A WHISPER AT THE GRATE",
+          "speaker": "Sump Runner",
+          "text": "A lean grey-muzzled runner slips out of the cistern shadow, raps two quick claws against the Iron Sump Drain three paces north of you, and mutters low under the rain: \"Watch patrol just turned down Salt Row, pup. Chalk's still dry under the grate lip if you've got a nose for it\u2014read the mark, then find Theodora Ropemarsh on the Wharf before the tide shifts.\""
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "The runner melts back into the alley fog, leaving the rain-slick storm-grate humming just north of your paws. Your opening quest is now live in the Active Quests tracker on the right. Use your wolf's nose to smell the Iron Sump Drain and step straight into the Sump."
+        }
+      ]
     },
     {
       "id": "normal_noble",
@@ -49,11 +70,32 @@
           "label": "Ridgemere Heights & Commons"
         }
       ],
-      "welcome": "Bell-chimes roll down from Ridgemere's Heights. Introduce yourself to residents around the Commons, speak with Orla Rainworth or Oda Marrowby, and learn how reputation and vouching open doors across the city.",
+      "welcome": "Bell-chimes roll down from Ridgemere's Heights across the stone Commons. Introduce yourself to nearby wolves so your name carries weight, then speak with Orla Rainworth and Oda Marrowby.",
       "faction": "council_of_houses",
       "factionName": "The Ridgemere Administration",
       "startingStanding": 12,
-      "hq": "City Office & Ridgemere Commons"
+      "hq": "City Office & Ridgemere Commons",
+      "questTitle": "Steps of the Heights",
+      "firstObjective": "Introduce yourself to another wolf in Ridgemere Commons, then speak with Orla Rainworth.",
+      "firstAction": "look",
+      "firstActionLabel": "Survey the Commons & Begin",
+      "intro": [
+        {
+          "kicker": "THE HEIGHTS & COMMONS \u00b7 RIDGEMERE",
+          "speaker": "",
+          "text": "Bronze bell-chimes roll down from Ridgemere's terraced stone Heights. Rain-washed limestone steps lead straight into the bustle of the Commons, where House retainers, timber-factors, and merchants measure every wolf by their bearing and the weight of their name."
+        },
+        {
+          "kicker": "A QUIET WORD ON THE STEPS",
+          "speaker": "House Retainer",
+          "text": "An elderly wolf in a dry wool cloak pauses beside the bell-step and inclines their muzzle: \"A coat opens the gate, young wolf, but only a spoken name opens doors. Introduce yourself in the Commons first\u2014then call on Orla Rainworth and Oda Marrowby before the afternoon accounts close.\""
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "The retainer climbs back toward the upper terraces, leaving the Commons market spread out before you. Your opening quest is live in the Active Quests tracker on the right\u2014right-click any wolf to introduce yourself and step into city politics."
+        }
+      ]
     },
     {
       "id": "normal_farmer",
@@ -76,11 +118,32 @@
           "label": "Sunfields Hillside Farmstead"
         }
       ],
-      "welcome": "Warm wind sweeps across the distant Sunfields hillside. Forage the slope, smell the Abandoned Hillside Apiary, and bring your findings to Factor Maren Sunfield right down the lane before travelling north-west toward Ridgemere.",
+      "welcome": "Warm wind sweeps across the distant Sunfields hillside. Forage the slope, smell the Abandoned Hillside Apiary, and carry your harvest down the lane to Factor Maren Sunfield.",
       "faction": "wharf_caravan_guild",
       "factionName": "The Wharf & Caravan Guild",
       "startingStanding": 12,
-      "hq": "Timberland Wharf Office (Ridgemere Wharf)"
+      "hq": "Timberland Wharf Office (Ridgemere Wharf)",
+      "questTitle": "Road from Sunfields",
+      "firstObjective": "Forage the Sunfields hillside (right-click ground -> Forage), then smell the Abandoned Hillside Apiary.",
+      "firstAction": "forage",
+      "firstActionLabel": "Forage the Hillside & Begin",
+      "intro": [
+        {
+          "kicker": "SUNFIELDS HILLSIDE \u00b7 DISTANT SHIRE",
+          "speaker": "",
+          "text": "Warm valley wind ripples across the golden grass and orchard rows of Sunfields, far south-east of Ridgemere's chimney-smoke. Dew still clings to the wild herbs along the stone terrace wall, and the wooden hives of the old hillside apiary sit just beyond the ridge."
+        },
+        {
+          "kicker": "CALL FROM THE LANE",
+          "speaker": "Factor Maren Sunfield",
+          "text": "Down by the wain-track, Factor Maren Sunfield waves a folded ledger overhead: \"Morning, neighbour! The produce wain pulls out for Ridgemere before dusk\u2014forage whatever fresh herbs the slope's giving up, check the old apiary with your nose, and bring your bundle down the lane!\""
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "The sunlit slopes stretch wide and quiet around you. Your opening quest is live in the Active Quests tracker on the right\u2014forage the hillside right beneath your paws to gather your first country yield."
+        }
+      ]
     },
     {
       "id": "normal_wagon_guard",
@@ -115,11 +178,32 @@
           "label": "Slate Tarn Torn Supply-Sled (Northern Mountain Route)"
         }
       ],
-      "welcome": "Splintered wagon timber and cold blood surround you\u2014everyone else in your escort crew is dead, and the brigands vanished with the cargo. Smell the wreck for their scent, examine it for the dead driver's waybill, forage rations for the road, and report to Orla Rainworth in Ridgemere or Caravan-Master Darek Ochre if you are out in the Ochre Pass.",
+      "welcome": "Splintered wagon timber and cold blood surround you\u2014everyone else in your escort crew is dead, and the brigands vanished with the cargo. Smell the wreck for their trail, examine it for the driver's waybill, and survive the road back to Ridgemere.",
       "faction": "wharf_caravan_guild",
       "factionName": "The Wharf & Caravan Guild",
       "startingStanding": 12,
-      "hq": "Timberland Wharf Office (Ridgemere Wharf)"
+      "hq": "Timberland Wharf Office (Ridgemere Wharf)",
+      "questTitle": "Ashes of the Escort Wagon",
+      "firstObjective": "Smell the shattered wagon wreckage beside you to read the brigands' scent trail.",
+      "firstAction": "smell",
+      "firstActionLabel": "Scent the Wreckage & Begin",
+      "intro": [
+        {
+          "kicker": "THE AMBUSH SITE \u00b7 TRADE ROAD",
+          "speaker": "",
+          "text": "Smoke stings your nostrils as you haul yourself out from under a cracked oak axle. Splintered cargo crates, overturned lantern oil, and the bodies of your escort crew litter the gravel road. The brigands struck fast, killed everyone else, and left you for dead in the ditch."
+        },
+        {
+          "kicker": "THE LAST BREATH OF THE ROAD",
+          "speaker": "",
+          "text": "A torn strip of wax-sealed parchment flutters beneath the shattered driver's seat\u2014the merchant waybill. The killers' boot-tar and wet fur still hang heavy on the wind around the wreckage, waiting for a wolf's nose to read which way they fled."
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "You are the lone survivor. Your opening quest is live in the Active Quests tracker on the right\u2014smell the wreckage first to catch the brigands' scent, examine the splintered boards for the waybill, and carry word back to Caravan-Master Darek Ochre or Orla Rainworth."
+        }
+      ]
     },
     {
       "id": "normal_fenshore_mariner",
@@ -142,11 +226,32 @@
           "label": "Fenshore Skiff Landing"
         }
       ],
-      "welcome": "Marsh mist hangs low over the half-sunk lantern skiffs of Fenshore. Smell the skiff wreck for salvage scents, then report to Bailiff Korin Fen right by the landing before setting north for Ridgemere's Wharf.",
+      "welcome": "Marsh mist hangs low over the half-sunk lantern skiffs of Fenshore. Smell the skiff wreck for salvage scents, then report to Bailiff Korin Fen right by the landing.",
       "faction": "wharf_caravan_guild",
       "factionName": "The Wharf & Caravan Guild",
       "startingStanding": 12,
-      "hq": "Timberland Wharf Office (Ridgemere Wharf)"
+      "hq": "Timberland Wharf Office (Ridgemere Wharf)",
+      "questTitle": "Lanterns Over Fenshore",
+      "firstObjective": "Smell the Half-Sunk Lantern Skiff beside the landing to pick up salvage clues.",
+      "firstAction": "smell",
+      "firstActionLabel": "Smell the Skiff & Begin",
+      "intro": [
+        {
+          "kicker": "FENSHORE LANDING \u00b7 SOUTHERN MARSHES",
+          "speaker": "",
+          "text": "Cool coastal fog rolls off the reed-channels of Fenshore, blurring the oil-lanterns bobbing along the timber jetty. Beside the pilings, a half-sunk flat-bottom skiff tilts in the dark tide with rope-ends trailing across the mud."
+        },
+        {
+          "kicker": "VOICE FROM THE JETTY",
+          "speaker": "Bailiff Korin Fen",
+          "text": "Bailiff Korin Fen taps the wet planks with a brass boat-hook: \"Good timing, boat-hand. That skiff drifted in before dawn with nobody aboard\u2014give the hull a good sniff for pine-tar or foreign brine, then come tell me what your nose makes of it before you head north to Ridgemere.\""
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "Salt-mist curls around your muzzle as the tide laps the pilings. Your opening quest is live in the Active Quests tracker on the right\u2014smell the Half-Sunk Lantern Skiff to begin."
+        }
+      ]
     },
     {
       "id": "normal_highmere_trapper",
@@ -169,11 +274,32 @@
           "label": "Highmere Northern Foothills"
         }
       ],
-      "welcome": "Cold pine air rolls off the Highmere ridges. Click Smell and Track on the map to read fresh game trails, try a solo or pack Hunt, and explore the hermitage before heading down toward Ridgemere.",
+      "welcome": "Cold pine air rolls off the Highmere ridges. Click Smell around the Highmere Hermitage to read fresh game trails, then use Track and Hunt to bag your first quarry.",
       "faction": "wildwood_trackers",
       "factionName": "The Wildwood Trackers",
       "startingStanding": 12,
-      "hq": "Wildwood Trackers' Lodge (Greenholt)"
+      "hq": "Wildwood Trackers' Lodge (Greenholt)",
+      "questTitle": "Snowline Trails of Highmere",
+      "firstObjective": "Click Smell around the Highmere Hermitage to pick up fresh mountain scents, then Track and Hunt.",
+      "firstAction": "smell",
+      "firstActionLabel": "Smell the Pine Wind & Begin",
+      "intro": [
+        {
+          "kicker": "HIGHMERE FOOTHILLS \u00b7 NORTHERN PEAKS",
+          "speaker": "",
+          "text": "Crisp mountain wind sweeps down from the Whitefang snowline, carrying resin, wet lichen, and the sharp musk of hill-deer through the pines of Highmere. Ahead in the timber stands the stone shelter of the old hermitage."
+        },
+        {
+          "kicker": "FRESH TRACKS IN THE FROST",
+          "speaker": "",
+          "text": "Cloven hoofprints cut fresh across the frost-rimed needles along the slope. Up here, a wolf lives by nose and patience\u2014read the wind with Smell, switch on Track to follow the spoor, and bring down your quarry solo or alongside a hunting pack."
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "The northern ridge lies open beneath the pale sky. Your opening quest is live in the Active Quests tracker on the right\u2014smell the air around the Highmere Hermitage first to pick up the trail."
+        }
+      ]
     },
     {
       "id": "gifted_platoon_soldier",
@@ -196,11 +322,32 @@
           "label": "Hollow Watchtower Forward Patrol"
         }
       ],
-      "welcome": "Sergeant Bramwell Ashpaw and your forward platoon are poised right beside you outside the Hollow Watchtower. Speak with Bramwell, test your Gifted ability, and smell the ruins to prepare your assault on the brigands.",
+      "welcome": "Sergeant Bramwell Ashpaw and your forward platoon are poised right beside you outside the Hollow Watchtower. Speak with Bramwell, test your Gifted ability, and smell the ruins before moving on the brigands.",
       "faction": "ridgemere_watch",
       "factionName": "The Ridgemere Watch",
       "startingStanding": 12,
-      "hq": "The Watch House (Ridgemere)"
+      "hq": "The Watch House (Ridgemere)",
+      "questTitle": "Platoon at the Hollow Watchtower",
+      "firstObjective": "Speak with Sergeant Bramwell Ashpaw right beside you outside the Hollow Watchtower.",
+      "firstAction": "look",
+      "firstActionLabel": "Check the Platoon & Begin",
+      "intro": [
+        {
+          "kicker": "FORWARD PATROL CAMP \u00b7 HOLLOW WATCHTOWER",
+          "speaker": "",
+          "text": "Wet mist clings to the broken stonework of the Hollow Watchtower as Ridgemere's forward platoon crouches behind the ridge-line. Iron buckles clink quietly; every wolf around you carries field-steel, and they are looking to you\u2014the platoon's Gifted specialist."
+        },
+        {
+          "kicker": "BRIEFING ON THE RIDGE",
+          "speaker": "Sergeant Bramwell Ashpaw",
+          "text": "Sergeant Bramwell Ashpaw jerks a scarred ear toward the ruined tower: \"Brigand scouts were through these stones before sunrise. Report in with me, warm up that Gift of yours cleanly, and sweep the ruins with your nose before we move on their hold.\""
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "Your platoon waits on your readiness. Your opening quest is live in the Active Quests tracker on the right\u2014right-click Sergeant Bramwell Ashpaw to speak with him and launch the operation."
+        }
+      ]
     },
     {
       "id": "gifted_port_merchant",
@@ -218,16 +365,37 @@
       "spawns": [
         {
           "cell": "w_ridgemere_0_1",
-          "x": 126.0,
-          "y": 122.0,
-          "label": "Ridgemere Harbour Wharf"
+          "x": 195.0,
+          "y": 96.0,
+          "label": "Ridgemere Harbour Wharf \u2014 Timberland Office"
         }
       ],
-      "welcome": "Salt spray and wet timber welcome you onto Ridgemere's Wharf after a long coastal voyage. Speak with Wharf merchants like Theodora Ropemarsh, test your Gift cleanly at work, and click Smell to catch harbour scents.",
+      "welcome": "Salt spray and wet timber welcome you onto Ridgemere's Wharf outside the Timberland Office. Click Smell to read harbour scents, test your Gift cleanly, and speak with Theodora Ropemarsh.",
       "faction": "wharf_caravan_guild",
       "factionName": "The Wharf & Caravan Guild",
       "startingStanding": 12,
-      "hq": "Timberland Wharf Office (Ridgemere Wharf)"
+      "hq": "Timberland Wharf Office (Ridgemere Wharf)",
+      "questTitle": "Cargo on the Ridgemere Wharf",
+      "firstObjective": "Smell the harbour air on Ridgemere's Wharf, test your Gift, and speak with Theodora Ropemarsh.",
+      "firstAction": "smell",
+      "firstActionLabel": "Take In the Wharf & Begin",
+      "intro": [
+        {
+          "kicker": "TIMBERLAND WHARF \u00b7 RIDGEMERE HARBOUR",
+          "speaker": "",
+          "text": "Gangplanks groan under iron-bound crates as your coastal coaster settles against Ridgemere's wet stone piers. Right ahead stands the Timberland Wharf Office, flanked by cranes, tar-barrels, and shouting harbour factors."
+        },
+        {
+          "kicker": "WHARF-SIDE GREETING",
+          "speaker": "Harbour Clerk",
+          "text": "A damp-furred clerk checks off your passage slip with a charcoal stub: \"Welcome to Ridgemere, trader. Keep your Gift neat and your ledger sharper\u2014Theodora Ropemarsh is down along the Sump-Wharf lane buying coastal news, and the harbour wind tells half the market's secrets if you smell it.\""
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "The harbour hums with trade and rumour. Your opening quest is live in the Active Quests tracker on the right\u2014catch the wharf scents with Smell to orient yourself on the piers."
+        }
+      ]
     },
     {
       "id": "gifted_stone_scholar",
@@ -250,11 +418,32 @@
           "label": "The Ring of Seven Stones"
         }
       ],
-      "welcome": "Ancient runes hum softly around the Ring of Seven Stones. Click Smell and right-click Examine on the stones, channel your Gift once in measured study, and carry your findings west toward Ridgemere.",
+      "welcome": "Ancient runes hum softly around the Ring of Seven Stones. Click Smell and examine the stones, channel your Gift once in measured study, and carry your findings west toward Ridgemere.",
       "faction": "old_stones_circle",
       "factionName": "Keepers of the Old Stones",
       "startingStanding": 12,
-      "hq": "The Records Office & Ring of Seven Stones"
+      "hq": "The Records Office & Ring of Seven Stones",
+      "questTitle": "Resonance of the Seven Stones",
+      "firstObjective": "Smell and examine the Ring of Seven Stones beside you, then channel your Gift once in study.",
+      "firstAction": "smell",
+      "firstActionLabel": "Sense the Stones & Begin",
+      "intro": [
+        {
+          "kicker": "THE RING OF SEVEN STONES \u00b7 UPPER MERE",
+          "speaker": "",
+          "text": "Seven weathered monoliths rise out of the mossy turf in a silent circle, carved with pre-Concord glyphs worn smooth by centuries of rain. Even before you lift your paws, your Gift answers the stones with a faint, steady hum along your spine."
+        },
+        {
+          "kicker": "ECHOES OF OLD OATHS",
+          "speaker": "",
+          "text": "Ozone, wet granite, and a trace of ancient hearth-ash linger in the centre of the ring. Keepers of the Old Stones believe every landmark remembers the wolves who stood beside it\u2014if a scholar takes the patience to scent, examine, and listen."
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "Your field study begins right here inside the ring. Your opening quest is live in the Active Quests tracker on the right\u2014click Smell to read the stones' lingering aura."
+        }
+      ]
     },
     {
       "id": "gifted_wildwood_scout",
@@ -281,7 +470,28 @@
       "faction": "wildwood_trackers",
       "factionName": "The Wildwood Trackers",
       "startingStanding": 12,
-      "hq": "Wildwood Trackers' Lodge (Greenholt)"
+      "hq": "Wildwood Trackers' Lodge (Greenholt)",
+      "questTitle": "Eyes Beneath the Rainwood",
+      "firstObjective": "Click Smell beneath Greenholt's Hunter's Blind to sweep the bracken, then test your Gift and Track.",
+      "firstAction": "smell",
+      "firstActionLabel": "Sweep the Bracken & Begin",
+      "intro": [
+        {
+          "kicker": "GREENHOLT HUNTER'S BLIND \u00b7 THE RAINWOOD",
+          "speaker": "",
+          "text": "Steady droplets patter off woven cedar boughs onto the fern-carpet of the deep Rainwood. From Greenholt's mossy hunter's blind, narrow game-runs disappear into emerald mist\u2014ideal ground for a wolf who pairs keen senses with a quiet Gift."
+        },
+        {
+          "kicker": "WHISPER THROUGH THE FERNS",
+          "speaker": "",
+          "text": "Fresh earth, wet stag-hide, and pine-pitch drift beneath the canopy. Trackers out of Greenholt teach one rule above all others: never step onto a forest trail before reading the wind with your nose."
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "The Rainwood waits quietly around the blind. Your opening quest is live in the Active Quests tracker on the right\u2014smell the bracken to catch your first woodland trail."
+        }
+      ]
     },
     {
       "id": "gifted_caravan_outrider",
@@ -304,11 +514,32 @@
           "label": "Ochre Caravan Crossing"
         }
       ],
-      "welcome": "Dry ochre dust blows across the bleached caravan ribs of the eastern pass. Click Smell to check the wind, test your Gift against the canyon stillness, and chart the trade road west toward Ridgemere.",
+      "welcome": "Dry ochre dust blows across the bleached caravan ribs of the eastern pass. Click Smell to check the wind, test your Gift against the canyon stillness, and speak with Caravan-Master Darek Ochre.",
       "faction": "wharf_caravan_guild",
       "factionName": "The Wharf & Caravan Guild",
       "startingStanding": 12,
-      "hq": "Timberland Wharf Office (Ridgemere Wharf)"
+      "hq": "Timberland Wharf Office (Ridgemere Wharf)",
+      "questTitle": "Dust of the Ochre Crossing",
+      "firstObjective": "Click Smell at the Ochre Caravan Crossing to check the canyon wind and test your Gift.",
+      "firstAction": "smell",
+      "firstActionLabel": "Read the Canyon Wind & Begin",
+      "intro": [
+        {
+          "kicker": "OCHRE CANYON CROSSING \u00b7 EASTERN PASS",
+          "speaker": "",
+          "text": "Sun-baked red sandstone towers above the caravan road where salt-wagons pause before the long haul west toward Ridgemere. Dry dust curls past bleached wagon-ribs and water-casks lashed tight against the heat."
+        },
+        {
+          "kicker": "OUTRIDER'S WATCH",
+          "speaker": "Caravan-Master Darek Ochre",
+          "text": "Caravan-Master Darek Ochre shades his eyes and nods your way: \"Glad to have a Gifted outrider on point. Raiders love these switchbacks\u2014read the canyon wind with your nose, check your Gift's reach, and step over for your road orders.\""
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "The eastern pass shimmers in the sun. Your opening quest is live in the Active Quests tracker on the right\u2014smell the canyon wind first to make sure the crossing is clear."
+        }
+      ]
     },
     {
       "id": "warden_whitefang_outpost",
@@ -331,11 +562,32 @@
           "label": "Whitefang Warden Outpost Hall"
         }
       ],
-      "welcome": "Snow sleets past the stone slits of the Whitefang Warden Outpost. Speak with Marshal Aldric Frosthem, examine the Black-Wax Dispatch Board, and claim your first Maverick dossier directly from the prompt below your map.",
+      "welcome": "Snow sleets past the stone slits of the Whitefang Warden Outpost. Speak with Marshal Aldric Frosthem, examine the Black-Wax Dispatch Board, and claim your first Maverick dossier.",
       "faction": "warden_order",
       "factionName": "The Warden Order",
       "startingStanding": 25,
-      "hq": "Whitefang Warden Outpost (Northern Peaks)"
+      "hq": "Whitefang Warden Outpost (Northern Peaks)",
+      "questTitle": "Oath of the Silver Hem",
+      "firstObjective": "Speak with Marshal Aldric Frosthem and examine the Black-Wax Dispatch Board inside the Outpost.",
+      "firstAction": "look",
+      "firstActionLabel": "Report to the Outpost & Begin",
+      "intro": [
+        {
+          "kicker": "WHITEFANG WARDEN OUTPOST \u00b7 NORTHERN PEAKS",
+          "speaker": "",
+          "text": "Wind howls beyond the narrow arrow-slits of the Whitefang Warden Outpost, far from Upper Accord. Hearthfire glints off the silver hem of your black cloak and the dark wax seals pinned across the stone Dispatch Board."
+        },
+        {
+          "kicker": "SUMMONS OF THE MARSHAL",
+          "speaker": "Marshal Aldric Frosthem",
+          "text": "Marshal Aldric Frosthem looks up from a stack of parchment dossiers, eyes steady and unreadable: \"You wear the silver hem now, Warden. Speak with me, read the Black-Wax Dispatch Board, and learn how the Order tracks unbound Quickened across the realm\u2014by rumor, by scent, and by judgment.\""
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "The Order's mandate rests on your shoulders. Your opening quest is live in the Active Quests tracker on the right\u2014speak with Marshal Aldric Frosthem to begin your Warden briefing."
+        }
+      ]
     },
     {
       "id": "warden_coastal_envoy",
@@ -353,16 +605,37 @@
       "spawns": [
         {
           "cell": "w_ridgemere_0_1",
-          "x": 122.0,
-          "y": 130.0,
-          "label": "Ridgemere Sump & Wharf"
+          "x": 190.0,
+          "y": 132.0,
+          "label": "Ridgemere Wharf \u2014 Outside Customs House"
         }
       ],
-      "welcome": "Rain slicks the silver hem of your black cloak in Ridgemere's Sump. Practice controlled Quickened power, meet Gorm Plankgate at the Sump Infirmary, and right-click residents to question them for Maverick rumors whenever you hold a dossier.",
+      "welcome": "Rain slicks the silver hem of your black cloak outside Ridgemere's Customs House. Sweep the harbour air, meet Gorm Plankgate, and question locals whenever you carry a Maverick dossier.",
       "faction": "warden_order",
       "factionName": "The Warden Order",
       "startingStanding": 25,
-      "hq": "Whitefang Warden Outpost & Sump Infirmary"
+      "hq": "Whitefang Warden Outpost & Sump Infirmary",
+      "questTitle": "The Coastal Eye of Ridgemere",
+      "firstObjective": "Practice controlled Quickened composure on Ridgemere's Wharf, then meet Gorm Plankgate.",
+      "firstAction": "smell",
+      "firstActionLabel": "Sweep the Wharf & Begin",
+      "intro": [
+        {
+          "kicker": "RIDGEMERE WHARF \u00b7 WARDEN ENVOY POST",
+          "speaker": "",
+          "text": "Harbour drizzle beads across the silver hem of your black Warden cloak outside Ridgemere's Customs House. Dockhands lower their voices as you step onto the wet cobbles\u2014everyone knows the Order carries Concord jurisdiction wherever it walks."
+        },
+        {
+          "kicker": "SEALED FIELD DISPATCH",
+          "speaker": "Order Courier",
+          "text": "A rain-soaked courier presses a black-waxed strip into your paw before slipping into the crowd: \"The Marshal's orders are plain, Envoy. Keep your Quickening measured in the crowds, check in with Gorm Plankgate, and remember\u2014every rumour of an unbound spark starts in the mouths of locals.\""
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "Ridgemere's Wharf and Sump stretch out under the rain. Your opening quest is live in the Active Quests tracker on the right\u2014smell the harbour air to sweep for unusual trails."
+        }
+      ]
     },
     {
       "id": "warden_border_sentinel",
@@ -385,11 +658,32 @@
           "label": "Frostwatch Signal Tower"
         }
       ],
-      "welcome": "Biting snow whips past the Frostwatch Signal Tower east of the Whitefang Outpost. Click Smell to sweep the pass, test your Quickened Gift cleanly, and report west to Marshal Aldric at the Outpost.",
+      "welcome": "Biting snow whips past the Frostwatch Signal Tower east of the Whitefang Outpost. Click Smell to sweep the pass, test your Quickened Gift cleanly, and report west to Marshal Aldric.",
       "faction": "warden_order",
       "factionName": "The Warden Order",
       "startingStanding": 25,
-      "hq": "Whitefang Warden Outpost (Northern Peaks)"
+      "hq": "Whitefang Warden Outpost (Northern Peaks)",
+      "questTitle": "Watch Along the Frostwatch Ridge",
+      "firstObjective": "Click Smell along the Frostwatch Signal Tower pass, test your Quickened Gift, and report to Marshal Aldric.",
+      "firstAction": "smell",
+      "firstActionLabel": "Sweep the Ridge & Begin",
+      "intro": [
+        {
+          "kicker": "FROSTWATCH SIGNAL TOWER \u00b7 WHITEFANG PASS",
+          "speaker": "",
+          "text": "Biting snow whips across the stone parapet of Frostwatch Signal Tower, high along the eastern ridge above the timberline. Far below, narrow passes wind south toward the shires\u2014the favourite crossings of unbound Quickened trying to slip the Order's gaze."
+        },
+        {
+          "kicker": "SIGNALS IN THE SNOW",
+          "speaker": "",
+          "text": "Your black cloak snaps in the gale. A Border Sentinel relies on sharp scenting across the snow-crust and disciplined Quickened power\u2014always offering Candidateship first before bringing any Maverick into custody."
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "The high pass lies silent under driving snow. Your opening quest is live in the Active Quests tracker on the right\u2014smell the mountain pass to sweep for tracks."
+        }
+      ]
     },
     {
       "id": "maverick_alley_spark",
@@ -412,11 +706,32 @@
           "label": "Smugglers' Sea-Cave Coast"
         }
       ],
-      "welcome": "Salt wind hides your scent by the Sea-Cave south of Ridgemere. Remember: NPCs who witness your Quickening report you to the Whitefang Warden Outpost! Test your power here out of sight, watch for Maverick Alerts under your map, and stay crouched or hooded near crowds.",
+      "welcome": "Salt wind hides your scent by the Sea-Cave south of Ridgemere. Test your Quickened Gift here away from NPC witnesses, watch for Maverick Alerts under your map, and stay hidden near crowds.",
       "faction": "sump_syndicate",
       "factionName": "The Sump Syndicate",
       "startingStanding": 12,
-      "hq": "The Knucklebones (Ridgemere Sump)"
+      "hq": "The Knucklebones (Ridgemere Sump)",
+      "questTitle": "Sparks in the Sea-Cave Shadow",
+      "firstObjective": "Test your Quickened Gift safely out of NPC sight here along the Sea-Cave coast and click Smell.",
+      "firstAction": "smell",
+      "firstActionLabel": "Check the Coast & Begin",
+      "intro": [
+        {
+          "kicker": "SMUGGLERS' SEA-CAVE \u00b7 SOUTH COAST",
+          "speaker": "",
+          "text": "Cold surf crashes against the dark sea-cave ledges south of Ridgemere, swallowing sound and scent alike. Lightning-bright power hums beneath your ribs\u2014you are Quickened, and you have sworn never to kneel to the Warden Order's silver hem."
+        },
+        {
+          "kicker": "THE FIRST RULE OF A MAVERICK",
+          "speaker": "",
+          "text": "Every resident who sees you unleash Quickened power can carry word back to the Whitefang Warden Outpost. Out here along the empty shore, nobody is watching\u2014test your power in secret, read the wind with Smell, and watch for Maverick Alerts whenever you slip into town."
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "You are free\u2014and hunted if careless. Your opening quest is live in the Active Quests tracker on the right\u2014smell the salt air first to confirm you are alone."
+        }
+      ]
     },
     {
       "id": "maverick_hermit_awakening",
@@ -439,11 +754,32 @@
           "label": "The Highmere Hermitage"
         }
       ],
-      "welcome": "The Whitefang Warden Outpost lies just one ridge north-east\u2014stay sharp! Practice your Quickened Gift here away from town witnesses, click Smell to read the mountain wind, and guard your real name from strangers.",
+      "welcome": "The Whitefang Warden Outpost lies just one ridge north-east\u2014stay sharp! Click Smell to read the mountain wind, practice your Quickened Gift safely away from witnesses, and guard your real name.",
       "faction": "wildwood_trackers",
       "factionName": "The Wildwood Trackers",
       "startingStanding": 12,
-      "hq": "Wildwood Trackers' Lodge (Greenholt)"
+      "hq": "Wildwood Trackers' Lodge (Greenholt)",
+      "questTitle": "Unbound Under the Peaks",
+      "firstObjective": "Click Smell around the Highmere Hermitage to check for patrols and practice your Quickened Gift in solitude.",
+      "firstAction": "smell",
+      "firstActionLabel": "Read the Ridge Wind & Begin",
+      "intro": [
+        {
+          "kicker": "HIGHMERE HERMITAGE \u00b7 SHADOW OF THE WHITEFANGS",
+          "speaker": "",
+          "text": "Pine resin and wood-smoke curl around the lonely stone walls of the Highmere Hermitage. Just one snow-capped ridge to the north-east sits the Whitefang Warden Outpost\u2014close enough that a careless flare of Quickened power could draw black cloaks down the slope."
+        },
+        {
+          "kicker": "SILENCE IS SURVIVAL",
+          "speaker": "",
+          "text": "In the mountains, the wind warns a sharp wolf long before boots crunch on gravel. Keep your true name close, read the pines with Smell, and hone your unbound Quickening only while no town eyes look on."
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "Your solitary training begins now. Your opening quest is live in the Active Quests tracker on the right\u2014smell the ridge wind to make sure the slope is clear."
+        }
+      ]
     },
     {
       "id": "maverick_waste_exile",
@@ -466,11 +802,32 @@
           "label": "The Shaded Willow Oasis"
         }
       ],
-      "welcome": "Quiet willow shade shelters you far out in the Red Waste\u2014no Warden eyes reach here yet. Hone your Quickened Gift freely in the wilds, watch for warning notices near settlements, and remember custody is always voluntary.",
+      "welcome": "Quiet willow shade shelters you far out in the Red Waste\u2014no Warden eyes reach here yet. Hone your Quickened Gift freely in the wilds, click Smell, and approach settlements discreetly.",
       "faction": "old_stones_circle",
       "factionName": "Keepers of the Old Stones",
       "startingStanding": 12,
-      "hq": "The Records Office & Ring of Seven Stones"
+      "hq": "The Records Office & Ring of Seven Stones",
+      "questTitle": "Mirage of the Shaded Willow",
+      "firstObjective": "Click Smell at the Shaded Willow Oasis and test your Quickened Gift far from Order eyes.",
+      "firstAction": "smell",
+      "firstActionLabel": "Sense the Oasis & Begin",
+      "intro": [
+        {
+          "kicker": "SHADED WILLOW OASIS \u00b7 THE RED WASTE",
+          "speaker": "",
+          "text": "Cool spring water glints beneath drooping willow branches in the heart of the Red Waste, leagues beyond the reach of Upper Accord. Heat shimmers across the canyon rim\u2014out here, an unbound Quickened wolf can finally breathe."
+        },
+        {
+          "kicker": "FAR OFF THE ORDER'S GRID",
+          "speaker": "",
+          "text": "No Wardens patrol these dunes yet, though rumours travel fast once you cross west toward the shires. Master your Quickening in the desert quiet, watch for Maverick Alerts near settlements, and remember your path is always your own."
+        },
+        {
+          "kicker": "OPENING QUEST STARTED",
+          "speaker": "",
+          "text": "The desert oasis rests quietly around you. Your opening quest is live in the Active Quests tracker on the right\u2014smell the oasis air to begin."
+        }
+      ]
     }
   ]
 }

@@ -35,7 +35,7 @@
       "repeat": "once",
       "summary": "Learn the rain-slick backstreets of Ridgemere's Sump: test your nose by clicking Smell, talk with Wharf locals, and make your first introduction without drawing the Watch.",
       "objectives": [
-        {"id": "o_st_smell", "label": "Smell the Iron Sump Drain right beside you in Ridgemere's Sump to read hidden dead-drops and patrol routes.", "on": "poi smelled", "match": {"target": "poi_sump_alley_drain"}},
+        {"id": "o_st_smell", "label": "Smell the Iron Sump Drain three paces north of you outside The Knucklebones to read hidden dead-drops and patrol routes.", "on": "poi smelled", "match": {"target": "poi_sump_alley_drain"}},
         {"id": "o_st_wharf", "label": "Speak with Theodora Ropemarsh on Ridgemere's Wharf to learn how street rumors move.", "on": "conversation", "match": {"target": "rm_theodora_ropemarsh"}, "after": ["o_st_smell"]},
         {"id": "o_st_intro", "label": "Introduce yourself to another wolf in-character (or right-click -> Introduce yourself).", "on": "introduced", "after": ["o_st_wharf"]}
       ],
@@ -136,7 +136,8 @@
       "actions": [
         {"do": "turn on", "var": "st_street"},
         {"do": "effect", "effect": {"kind": "quest.start", "quest": "q_normal_street_thief", "player": "$actor"}},
-        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Your street-thief opening quest has begun in Ridgemere's Sump! Smell the Iron Sump Drain right beside you, speak with Theodora Ropemarsh on the Wharf, and edit your character description anytime in your Profile."}}
+        {"do": "effect", "effect": {"kind": "story.ping", "cell": "w_ridgemere_0_1", "x": 207, "y": 64, "label": "Iron Sump Drain", "minutes": 60, "player": "$actor"}},
+        {"do": "effect", "effect": {"kind": "story.tell", "to": "wolf", "player": "$actor", "text": "Your street-thief opening quest has begun outside The Knucklebones in Ridgemere's Sump! Smell the Iron Sump Drain three paces north of you, then speak with Theodora Ropemarsh on the Wharf."}}
       ]
     },
     {

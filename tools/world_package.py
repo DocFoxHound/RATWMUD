@@ -91,7 +91,7 @@ import world_db as W
 ROOT = Path(__file__).resolve().parent.parent
 FORMAT = 2
 READS = (1, 2)                      # Format 1: slice 1's packages, without the map source (read as ever).
-PARTS = ('world.json.gz', 'live.json.gz', 'build.tar.gz', 'snapshot.json.gz', 'terrain.json.gz', 'map.json.gz')
+PARTS = ('world.json.gz', 'live.json.gz', 'build.tar.gz', 'snapshot.json.gz', 'terrain.json.gz', 'map.json.gz', 'stories.json.gz')
 NEEDED = ('world.json.gz', 'live.json.gz', 'build.tar.gz')
 SOURCE_PARTS = ('terrain.json.gz', 'map.json.gz')   # (Format 2's: the map's source, doc 78, 10.1.)
 SUMS = 'SHA256SUMS'
@@ -1375,7 +1375,8 @@ MB = 1 << 20
 # unpacked, nearly all of it the build).
 PART_MOST = {'world.json.gz': (8 * MB, 64 * MB), 'live.json.gz': (64 * MB, 256 * MB),
              'snapshot.json.gz': (128 * MB, 1024 * MB), 'terrain.json.gz': (128 * MB, 512 * MB),
-             'map.json.gz': (8 * MB * len(MAP_TABLES), 8 * MB * len(MAP_TABLES)), 'build.tar.gz': (1024 * MB, 4096 * MB)}
+             'map.json.gz': (8 * MB * len(MAP_TABLES), 8 * MB * len(MAP_TABLES)), 'build.tar.gz': (1024 * MB, 4096 * MB),
+             'stories.json.gz': (32 * MB, 256 * MB)}
 TABLE_MOST = 8 * MB                 # A map table's rows, as JSON (today's largest, world.interiors, 0.65 MB).
 BUILD_FILE_MOST = 64 * MB           # One file of a build (a cell's is about 0.3 MB).
 # Rows a table may hold (Atlas's own limits, map_editor.check_project and section 10.3's: 65,536 cells and interiors,
@@ -1713,6 +1714,18 @@ def export(key: str, out: Path, with_snapshot=True, version=None, log=print, tra
                                                      {'tables': {t: source['source'][t] for t in MAP_TABLES}})
                 if source['snapshot'] is not None:
                     sizes['snapshot.json.gz'] = write_json_gz(work / 'snapshot.json.gz', source['snapshot'])
+                stories = []
+                if conn.execute("SELECT to_regclass('dm.story_releases') IS NOT NULL").fetchone()[0]:
+                    stories = [
+                        r[0] for r in conn.execute(
+                            "SELECT program FROM dm.story_releases WHERE world_id = %s AND status = 'running' "
+                            "ORDER BY program->>'id'",
+                            (source['world_id'],),
+                        ).fetchall()
+                        if isinstance(r[0], dict)
+                    ]
+                if stories:
+                    sizes['stories.json.gz'] = write_json_gz(work / 'stories.json.gz', {'stories': stories})
                 with tarfile.open(work / 'build.tar.gz', 'w:gz', compresslevel=6) as tar:
                     sizes['build.tar.gz'] = stream_build(conn, source['build']['id'], source['build']['manifest'], tar)
         made = datetime.datetime.now(datetime.timezone.utc)

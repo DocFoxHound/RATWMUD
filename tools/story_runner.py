@@ -6172,17 +6172,55 @@ def context(conn, world, npc):
     }
 
 
+def seed_packaged_stories(conn, world, path):
+    """Seeds running world story programs shipped in a world package (stories.json.gz) once the game has saved its
+    first checkpoint. Idempotent: skips any story program id that already has a release in dm.story_releases."""
+    import gzip
+
+    if not conn.execute('SELECT 1 FROM game.checkpoints WHERE world_id=%s', (world,)).fetchone():
+        return False
+    p = Path(path)
+    if not p.is_file():
+        return True
+    raw = gzip.open(p, 'rt', encoding='utf-8').read() if p.suffix == '.gz' else p.read_text(encoding='utf-8')
+    doc = json.loads(raw)
+    programs = doc.get('stories') if isinstance(doc, dict) else doc
+    if not isinstance(programs, list):
+        return True
+    existing = {
+        r[0] for r in conn.execute("SELECT DISTINCT program->>'id' FROM dm.story_releases WHERE world_id=%s", (world,)).fetchall()
+        if r[0]
+    }
+    started, skipped = 0, 0
+    for program in programs:
+        if not isinstance(program, dict) or not program.get('id') or program['id'] in existing:
+            continue
+        try:
+            with conn.transaction():
+                res = approve(conn, world, 'package', program, rules.digest(program))
+                publish(conn, world, res['ticket'])
+            existing.add(program['id'])
+            started += 1
+        except Exception as exc:
+            skipped += 1
+            print(f"story_runner: seed skipped {program.get('id')!r}: {exc}", file=sys.stderr, flush=True)
+    if started or skipped:
+        print(f'story_runner: seeded {started} packaged stories ({skipped} skipped) for world {world}', file=sys.stderr, flush=True)
+    return True
+
+
 def main():
     import world_db
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--world', required=True, help='Registered world key')
     parser.add_argument('--once', action='store_true')
+    parser.add_argument('--seed-stories', default='', help='Optional path to packaged stories.json.gz to launch on fresh worlds')
     args = parser.parse_args()
     if not rules.triggers.story_native.interpreter():
         parser.error('Build ratw_server and its ratw_story library, or set RATW_STORY_LIBRARY to that library.')
     with world_db.connect(args.world, 'dm') as conn:
-        serve(conn, world_id(conn), once=args.once)
+        serve(conn, world_id(conn), once=args.once, seed_stories=args.seed_stories or None)
 
 
 IDLE_SECONDS = 2.0      # (With nothing to do and nothing heard: looked at again this often, as before Phase 7.)
@@ -6190,7 +6228,7 @@ ANSWER_SECONDS = 0.05   # (Waiting for the game's answer to an order: looked at 
 PRUNE_SECONDS = 3600
 
 
-def serve(conn, world, once=False, stop=None):
+def serve(conn, world, once=False, stop=None, seed_stories=None):
     """The runner's loop (doc 85, Phase 7). Woken by the world's events reaching the log (channel ratw_events, which the
     game's saves and its event writes notify), by a command from the console (ratw_story), or by its own timeout: at
     once while a run still has events to read, every ANSWER_SECONDS while one waits for the game, every IDLE_SECONDS
@@ -6198,7 +6236,10 @@ def serve(conn, world, once=False, stop=None):
     conn.execute('LISTEN ratw_events')
     conn.execute('LISTEN ratw_story')
     pruned = 0.0
+    seeded = not bool(seed_stories)
     while True:
+        if not seeded:
+            seeded = seed_packaged_stories(conn, world, seed_stories)
         left = tick(conn, world)
         if time.monotonic() - pruned >= PRUNE_SECONDS:
             pruned = time.monotonic()

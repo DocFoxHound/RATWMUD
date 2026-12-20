@@ -18,6 +18,13 @@ struct SpawnSpot
     std::string label;
 };
 
+struct IntroBeat
+{
+    std::string kicker;
+    std::string speaker;
+    std::string text;
+};
+
 struct OriginSpec
 {
     std::string id;
@@ -34,10 +41,16 @@ struct OriginSpec
     std::vector<std::string> teaches;
     std::vector<SpawnSpot> spawns;
     std::string welcome;
+    std::string questTitle;
+    std::string firstObjective;
+    std::string firstAction;
+    std::string firstActionLabel;
+    std::vector<IntroBeat> intro;
 };
 
 const std::vector<OriginSpec>& catalog();
 const OriginSpec* find(const std::string& id);
 bool matchesTier(const OriginSpec& spec, const std::string& tier, bool warden);
 json::Value catalogView();
+json::Value introEvent(const OriginSpec& spec);
 } // namespace ratw::origins

@@ -36,6 +36,8 @@ import {TablePanel} from './table.ts';
 import {FestivalPanel} from './festival.ts';
 import {CampPanel} from './camp.ts';
 import {DevConsole} from './devConsole.ts';
+import {OriginIntroPanel} from './originIntro.ts';
+import {QuestTrackerPanel} from './questTracker.ts';
 import {noRect, StoryPanel} from './story.ts';
 
 const HostileRed = rgb(0xe0695e);
@@ -156,8 +158,12 @@ export class Hud {
     private table!: TablePanel;
     private festival!: FestivalPanel;
     private camp: CampPanel;
+    private questTracker: QuestTrackerPanel;
+    private originIntro: OriginIntroPanel;
     private devConsole: DevConsole;
     private devButton: HTMLButtonElement;
+    private journalButton: HTMLButtonElement;
+    private journalCount: HTMLElement;
     private friendsButton: HTMLButtonElement;
     private friendsCount: HTMLElement;
 
@@ -231,7 +237,8 @@ export class Hud {
         page('character', 'CHARACTER', 'Character (C)', () => act('character'));
         page('chapter', 'CHAPTER', 'Chapter', () => act('chapter_window'));
         page('inventory', 'INVENTORY', 'Inventory (I)', () => act('inventory'));
-        page('journal', 'JOURNAL', 'Journal: your stories under way, and what you have found out', () => state.send({type: 'journal'}));
+        this.journalButton = page('journal', 'JOURNAL', 'Journal: your stories under way, and what you have found out', () => state.send({type: 'journal'}));
+        this.journalCount = el('span', 'nav-count', this.journalButton);
         // Friends (doc 50): the count of requests waiting, when there are any.
         this.friendsButton = page('friends', 'FRIENDS', 'Friends', () => act('people'));
         this.friendsCount = el('span', 'nav-count', this.friendsButton);
@@ -265,6 +272,7 @@ export class Hud {
             e.preventDefault();
             state.miniZoom = Math.max(0, Math.min(MapScales.length - 1, state.miniZoom + (e.deltaY < 0 ? 1 : -1)));
         }, {passive: false});
+        this.questTracker = new QuestTrackerPanel(side, state);
         this.party = new PartyPanel(side, state);
         this.place = new PlacePanel(side, state);
         this.lodging = new LodgingPanel(side, state);
@@ -328,6 +336,7 @@ export class Hud {
         this.tipWhat = el('div', 'what', this.tooltip);
         this.tipWhy = el('div', 'why', this.tooltip);
         show(this.tooltip, false);
+        this.originIntro = new OriginIntroPanel(this.mapWrap, state);
         this.dialogs = new Dialogs(this.root, state, portraits);
         this.cinematic = new CinematicPanel(this.mapWrap,state,portraits);
         this.dialogue = new DialogueWindow(this.mapWrap, state, portraits);   // (Talk and Trade: doc 83.)
@@ -374,6 +383,11 @@ export class Hud {
         this.combat.update();
         this.fight.update();
         this.tie.update();
+        const activeQuests = this.questTracker.update();
+        setText(this.journalCount, activeQuests ? String(activeQuests) : '');
+        this.journalButton.title = activeQuests ? `Journal · ${activeQuests} active quest${activeQuests === 1 ? '' : 's'}` : 'Journal: your stories under way, and what you have found out';
+        setClass(this.journalButton, 'unread', activeQuests > 0);
+        this.originIntro.update();
         this.party.update();
         this.place.update();
         this.lodging.update();
