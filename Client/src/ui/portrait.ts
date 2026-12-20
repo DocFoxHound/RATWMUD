@@ -6,7 +6,7 @@ import {isObject, type Json} from '../game/json.ts';
 import {artCache} from './artwork.ts';
 import {AllDolls, AllFaces, buildOf, dollOf, faceExpressionKey, faceKey, furOf, readFur, sexOf, type Build, type DollKey, type Fur, type Sex} from './fur.ts';
 import type {ExpressionId} from '../game/expressions.ts';
-import {PaintedWolves, resolveEquipmentOverlays, WolfPaper, type Painting} from './wolfPaint.ts';
+import {PaintedWolves, WolfPaper, type Painting} from './wolfPaint.ts';
 
 export interface Appearance {
     species: string;
@@ -167,8 +167,7 @@ export function drawPortrait(ctx: CanvasRenderingContext2D, portraits: Portraits
         ctx.translate(2 * x + w, 0);
         ctx.scale(-1, 1);
     }
-    const overlays = isFace ? undefined : resolveEquipmentOverlays(options.worn);
-    const drawn = wolves.draw(ctx, painting, look.fur, x + pad, y + pad, w - 2 * pad, h - 2 * pad, overlays);
+    const drawn = wolves.draw(ctx, painting, look.fur, x + pad, y + pad, w - 2 * pad, h - 2 * pad);
     ctx.restore();
     return drawn;
 }

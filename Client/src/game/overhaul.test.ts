@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GameState} from './state.ts';
 import type {Json} from './json.ts';
-import {resolveEquipmentOverlays} from '../ui/wolfPaint.ts';
 import {SoundCues} from '../ui/sound.ts';
 
 function makeState() {
@@ -11,17 +10,6 @@ function makeState() {
     const state = new GameState(c => commands.push(c), composer);
     return {state, commands};
 }
-
-test('resolveEquipmentOverlays maps satchel, leather leg armor, and Warden cloak cleanly in layer order', () => {
-    assert.deepEqual(resolveEquipmentOverlays({chest_left: 'satchel'}), ['satchel']);
-    assert.deepEqual(resolveEquipmentOverlays({paws: 'leg_guards'}), ['leather_leg_armor']);
-    assert.deepEqual(resolveEquipmentOverlays({back: 'warden_cloak'}), ['warden_cloak']);
-    assert.deepEqual(
-        resolveEquipmentOverlays({back: 'warden_cloak', chest_left: 'satchel', paws: 'leg_guards'}),
-        ['leather_leg_armor', 'satchel', 'warden_cloak'],
-    );
-    assert.deepEqual(resolveEquipmentOverlays({}), []);
-});
 
 test('origin_intro freezes movement until dismissed and carries interactive choices, starter kit, and lessons', () => {
     const {state, commands} = makeState();
