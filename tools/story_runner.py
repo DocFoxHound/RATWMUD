@@ -6176,6 +6176,7 @@ def seed_packaged_stories(conn, world, path):
     """Seeds running world story programs shipped in a world package (stories.json.gz) once the game has saved its
     first checkpoint. Idempotent: skips any story program id that already has a release in dm.story_releases."""
     import gzip
+    import sys
 
     if not conn.execute('SELECT 1 FROM game.checkpoints WHERE world_id=%s', (world,)).fetchone():
         return False
