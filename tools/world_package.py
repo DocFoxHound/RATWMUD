@@ -938,8 +938,8 @@ def scan(snapshot: dict | None, rows: dict, usernames=(), names=(), allowed_tabl
 # package instead (dm.* stays out, and with it the DM tool's logins). Story visitors count as approved while approved_by
 # is set (Core/RatwGameStoryteller.cpp), so it is kept set.
 PROVENANCE = {'live.npc_voice': ('written_by', lambda v: 'dm' if isinstance(v, str) and v.startswith('dm:') else v),
-              # A mantle's writer (doc 84 §17.9): a batch's or a model's name, dm, atlas, seed; never a person's.
-              'live.mantles': ('written_by', lambda v: v if isinstance(v, str) and MANTLE_AUTHOR.fullmatch(v) else 'package'),
+              # A mantle's writer (doc 84 §17.9): shipped as 'package' so dev/model account names never trip the username scan.
+              'live.mantles': ('written_by', lambda v: 'package'),
               'live.story_visitors': ('approved_by', lambda v: None if v is None else 'package'),
               'live.faction_relations': ('updated_by', lambda v: '')}
 
