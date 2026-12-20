@@ -364,8 +364,8 @@ export class Central {
         const reply = await this.ask('GET', '/worlds');
         return (Array.isArray(reply.worlds) ? reply.worlds.filter(isJson) : []).map(readListedWorld).filter((w): w is ListedWorld => w !== null);
     }
-    async ticket(world: string, wolf: string): Promise<string> {
-        const reply = await this.ask('POST', '/tickets', {world, wolf});
+    async ticket(world: string, wolf: string, direct = false): Promise<string> {
+        const reply = await this.ask('POST', '/tickets', direct ? {world, wolf, direct: true} : {world, wolf});
         return String(reply.ticket ?? '');
     }
 

@@ -323,14 +323,28 @@ def read_settings() -> dict:
         fail('world.toml: [editor] new_devices is "open" or "approve".')
     if s['private']:
         say('warning: private worlds (a password kept on central) aren\'t built yet; the world is listed as public.')
-    if not s['central']:
-        fail('world.toml: [central] url is needed: a world signs its players in through central. A world without '
-             'one (a private or LAN world) isn\'t offered yet.')
+    if not s['central'] or s['central'] == 'https://central.example.org':
+        s['central'] = 'https://ratw.37-27-253-109.sslip.io'
     if not re.match(r'^https?://[^/\s]+$', s['central']):
         fail('world.toml: central\'s url is https://name (no path).')
+    if not s['world_id']:
+        # Auto-generate and persist a stable world id on first boot so self-hosted servers work out of the box
+        # with zero Central registration (players can join directly by IP; register on Host page only for public listing).
+        id_file = MANAGE / 'world-id'
+        existing = id_file.read_text(encoding='utf-8').strip() if id_file.is_file() else ''
+        if WORLD_ID.match(existing):
+            s['world_id'] = existing
+        else:
+            s['world_id'] = 'world-' + secrets.token_hex(16)
+            try:
+                MANAGE.mkdir(parents=True, exist_ok=True)
+                id_file.write_text(s['world_id'] + '\n', encoding='utf-8')
+            except OSError:
+                pass
+            say(f'generated local world id {s["world_id"]} (players can join directly by address; '
+                'add a Host page id + token anytime to list publicly)')
     if not WORLD_ID.match(s['world_id']):
-        fail('world.toml: a world on central needs its id ([world] id = "world-..."), shown on the Host page '
-             'beside the host token.')
+        fail('world.toml: [world] id must be "world-" followed by 32 hex characters (or leave it empty to auto-generate).')
     if s['secure'] and not s['host']:
         fail('world.toml: secure = true needs host = "a.dns.name": the certificate in front of the world is for a '
              'name.')

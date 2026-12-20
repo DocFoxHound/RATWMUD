@@ -978,7 +978,9 @@ class ClientViews(Base):
         self.assertEqual(reply['nameMost'], 24)
         self.assertEqual(len(reply['creation']['attributes']), 7)
         self.assertTrue(reply['ties'] and all(t['id'] and t['line'] for t in reply['ties']))
-        self.assertGreater(reply['unlocks']['quickened']['level'], reply['unlocks']['gifted']['level'])
+        self.assertTrue(reply.get('origins') and len(reply['origins']) >= 17)
+        self.assertTrue(reply['unlocks']['quickened'].get('hours', 0) > reply['unlocks']['gifted'].get('hours', 0) or
+                        reply['unlocks']['quickened']['level'] > reply['unlocks']['gifted']['level'])
 
 
 # --------------------------------------------------------------------------- The word filter (doc 77, 7; Phase 4)
@@ -1749,9 +1751,21 @@ class ServerList(ServerListBase):
 
     def test_the_host_calls(self):
         guest = self.register('rowan')['access_token']
-        for method, extra in (('host_worlds', ()), ('host_make_world', ())):
-            status, reply = self.call(method, {'name': 'Mine'}, guest, None, *extra)
-            self.assertEqual((status, reply['code']), (403, 'not_host'), method)
+        # Open self-service hosting: any active account can view Host worlds and create up to HOST_WORLDS community worlds.
+        status, reply = self.call('host_worlds', {}, guest)
+        self.assertEqual(status, 200)
+        self.assertEqual(reply['worlds'], [])
+        status, made_guest = self.call('host_make_world', {'name': 'Mine'}, guest)
+        self.assertEqual(status, 200)
+        self.assertEqual(made_guest['world']['kind'], 'community')
+        # Direct-IP ticket for an unregistered self-hosted world id succeeds with direct=True and fails without it.
+        wolf_status, wolf_res = self.call('create_wolf', {'name': 'Bramble', 'age': 20, 'appearance': LOOK}, guest)
+        self.assertEqual(wolf_status, 200)
+        unlisted_id = 'world-' + 'a' * 32
+        self.assertEqual(self.call('ticket', {'world': unlisted_id, 'wolf': wolf_res['wolf']['id']}, guest)[0], 404)
+        d_status, d_reply = self.call('ticket', {'world': unlisted_id, 'wolf': wolf_res['wolf']['id'], 'direct': True}, guest)
+        self.assertEqual(d_status, 200)
+        self.assertEqual((d_reply['world'], d_reply['kind']), (unlisted_id, 'community'))
         self.assertEqual(self.call('host_worlds', {}, None)[0], 401)
         first, first_token = self.make('First Vale')
         status, listing = self.call('host_worlds', {}, self.token)

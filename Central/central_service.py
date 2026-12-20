@@ -523,7 +523,7 @@ class Central:
     def _public_account(account: dict) -> dict:
         # `quickened`: the account has Quickened, for every world (doc 49, 9.1); `quickened_announced`: the client has
         # shown its fanfare (once per account, POST /account/quickened/announced).
-        return {'id': account['id'], 'username': account['username'], 'host': account['host'],
+        return {'id': account['id'], 'username': account['username'], 'host': True,
                 'admin': account['admin'], 'quickened': account.get('quickened_at') is not None,
                 'quickened_announced': account.get('quickened_announced_at') is not None}
 
@@ -805,31 +805,43 @@ class Central:
     # ---------------------------------------------------------------- Tickets and keys
 
     def ticket(self, address: str, token, body: dict) -> tuple[int, dict]:
-        """{"world", "wolf"} -> a signed ticket for that wolf on that world (doc 77, 5): about 60 s, used once."""
+        """{"world", "wolf", "direct"?} -> a signed ticket for that wolf on that world (doc 77, 5): about 60 s, used once.
+        With direct=true, a player joining an unlisted self-hosted server by IP/address gets a standard community
+        ticket scoped to that server's world id with zero Central registration required."""
         _, account = self._account(token)
         world_id, wolf_id = body.get('world'), body.get('wolf')
+        direct = body.get('direct') is True
         if not isinstance(world_id, str) or not WORLD_ID.match(world_id) or not isinstance(wolf_id, str) or \
                 not WOLF_ID.match(wolf_id):
             raise refused(400, 'Name a world and one of your wolves.', 'invalid')
         self._limit(('tickets', account['id']), self.settings.limits.tickets_per_account, 'joins')
         world = self.store.world(world_id)
-        if world is None or world['delisted'] or world['removed']:
-            raise refused(404, 'That world is not open.', 'no_world')
+        if world is None:
+            if not direct:
+                raise refused(404, 'That world is not open.', 'no_world')
+            world_kind = 'community'
+            listing = {}
+            world_name = world_id
+        else:
+            if world['delisted'] or world['removed']:
+                raise refused(404, 'That world is not open.', 'no_world')
+            world_kind = world['kind']
+            listing = world['listing'] if isinstance(world.get('listing'), dict) else {}
+            world_name = listing.get('name') or world['name']
         wolf = self.store.wolf(wolf_id)
         if wolf is None or wolf['account_id'] != account['id']:
             raise refused(404, 'That wolf is not on this account.', 'not_found')
         # A world's host may turn Quickened wolves off (doc 49, 9.1: world.toml's quickened_wolves, in its heartbeat);
         # the world refuses one too, as a backstop.
-        listing = world['listing'] if isinstance(world.get('listing'), dict) else {}
         if wolf.get('quickened') is True and listing.get('quickenedWolves') is False:
-            raise refused(403, f'{listing.get("name") or world["name"]} does not take Quickened wolves (its host has '
+            raise refused(403, f'{world_name} does not take Quickened wolves (its host has '
                                'turned them off). Choose another wolf, or another world.', 'quickened_off')
         self._limit(('tickets-world', world_id), self.settings.limits.tickets_per_world, 'joins to this world')
         now = int(self.clock())
-        sub = account['id'] if world['kind'] == 'official' else \
+        sub = account['id'] if world_kind == 'official' else \
             central_tickets.pairwise_id(self.keys.pairwise_secret(), account['id'], world_id)
         claims = {'sub': sub, 'wolf': wolf['id'], 'name': wolf['name'], 'sex': wolf['sex'], 'age': wolf['age'],
-                  'look': wolf['appearance'], 'gift': wolf['family'], 'aud': world_id, 'kind': world['kind'],
+                  'look': wolf['appearance'], 'gift': wolf['family'], 'aud': world_id, 'kind': world_kind,
                   'tier': wolf_tier(wolf),
                   'jti': secrets.token_hex(16), 'iat': now, 'exp': now + central_tickets.LIFETIME}
         # Signed at central's own clock, not the whole second the claims carry: in the second a key was made its
@@ -837,7 +849,7 @@ class Central:
         # (found by Phase 2's join test, doc 77).
         ticket, kid = self.keys.sign(claims, self.clock())
         self.store.record_ticket(claims['jti'], world_id, wolf['id'], account['id'], kid, now, claims['exp'])
-        return ok(ticket=ticket, expires=claims['exp'], world=world_id, kind=world['kind'])
+        return ok(ticket=ticket, expires=claims['exp'], world=world_id, kind=world_kind)
 
     # ---------------------------------------------------------------- What the client shows
 
@@ -1327,9 +1339,7 @@ class Central:
 
     def _host(self, token) -> dict:
         _, account = self._account(token)
-        if not account['host']:
-            raise refused(403, 'This account cannot host worlds. In the closed beta, hosts are approved by hand.',
-                          'not_host')
+        # Open self-service hosting: any signed-in non-banned account may register up to HOST_WORLDS community worlds.
         return account
 
     @staticmethod

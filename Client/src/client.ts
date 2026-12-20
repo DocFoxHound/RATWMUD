@@ -401,7 +401,8 @@ export class ClientApp {
         if (fit.fit !== 'ok' && fit.fit !== 'unknown') return this.fail(fit.note);
         if (!target.address.secure && !isLoopback(target.address.host) && this.door)
             this.door.setMessage(`Joining ${target.name}: not encrypted, so others on the way can read what you do there.`);
-        const ticket = await this.central.ticket(target.id, wolf);
+        const isDirect = !str(c, 'world') || !this.listed.some(w => w.id === target!.id);
+        const ticket = await this.central.ticket(target.id, wolf, isDirect);
         this.wolf = wolf;
         this.joinedWolf = wolf;
         this.connect(target, ticket);
