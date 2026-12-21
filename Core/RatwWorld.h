@@ -1997,6 +1997,7 @@ class World
     void removeInstanceNpc(const std::string& id);
     bool inVisionCone(const Entity& watcher, const Entity& target) const;
     Result startTutorialBattle(const std::string& attacker, const std::string& target);
+    void endTutorialBattle(const std::string& playerId);
     void reviveTutorialEntity(const std::string& id, double health);
 
   private:

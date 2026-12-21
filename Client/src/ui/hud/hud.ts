@@ -102,6 +102,7 @@ export class Hud {
     private tutorialPips: HTMLElement;
     private tutorialPrompt: HTMLElement;
     private tutorialHint: HTMLElement;
+    private tutorialChoices: HTMLElement;
     private tutorialKey = '';
     private trackingHint: HTMLElement;
     private trackingWords: HTMLElement;
@@ -218,13 +219,16 @@ export class Hud {
         this.keysHelp = el('span', 'env-icon keys-help', head);
         setIcon(this.keysHelp, NavIcons.help, MapKeys);
         this.tutorialBar = el('div', 'tutorial-bar', center);
-        const tutLeft = el('div', 'tutorial-bar-left', this.tutorialBar);
+        const tutTop = el('div', 'tutorial-bar-top', this.tutorialBar);
+        const tutLeft = el('div', 'tutorial-bar-left', tutTop);
         this.tutorialPips = el('div', 'tutorial-pips', tutLeft);
         const tutCopy = el('div', 'tutorial-copy', tutLeft);
         this.tutorialPrompt = el('div', 'tutorial-prompt', tutCopy);
         this.tutorialHint = el('div', 'tutorial-hint', tutCopy);
-        button('Skip', 'tutorial-skip', this.tutorialBar, () => state.send({type: 'tutorial_skip'})).title =
+        button('Skip', 'tutorial-skip', tutTop, () => state.send({type: 'tutorial_skip'})).title =
             'Skip the opening tutorial and step straight into Ridgemere with your starting kit';
+        this.tutorialChoices = el('div', 'tutorial-choices', this.tutorialBar);
+        show(this.tutorialChoices, false);
         show(this.tutorialBar, false);
         this.mapWrap = el('div', 'map', center);
         this.canvas = el('canvas', '', this.mapWrap);
@@ -386,7 +390,8 @@ export class Hud {
             const total = Math.max(1, Math.trunc(num(tut, 'total', 4)));
             const prompt = str(tut, 'prompt');
             const hint = str(tut, 'hint');
-            const tKey = `${step}|${total}|${prompt}|${hint}`;
+            const choices = arr(tut, 'choices').filter((x): x is string => typeof x === 'string' && x.length > 0);
+            const tKey = `${step}|${total}|${prompt}|${hint}|${choices.join('\0')}`;
             if (tKey !== this.tutorialKey) {
                 this.tutorialKey = tKey;
                 this.tutorialPips.replaceChildren();
@@ -396,6 +401,14 @@ export class Hud {
                 setText(this.tutorialPrompt, prompt);
                 setText(this.tutorialHint, hint);
                 show(this.tutorialHint, !!hint);
+                this.tutorialChoices.replaceChildren();
+                choices.forEach((line, idx) => {
+                    const btn = button('', 'tutorial-choice', this.tutorialChoices, () =>
+                        s.send({type: 'tutorial_reply', index: idx}));
+                    el('span', 'tutorial-choice-num', btn, String(idx + 1));
+                    el('span', '', btn, `“${line}”`);
+                });
+                show(this.tutorialChoices, choices.length > 0);
             }
         } else {
             this.tutorialKey = '';

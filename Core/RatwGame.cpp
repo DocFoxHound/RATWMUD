@@ -6994,6 +6994,11 @@ void Game::command(Connection* c, const std::string& raw)
         finishPlayableTutorial(c, id, true);
         result = {true, {}, {}};
     }
+    else if (type == "tutorial_reply")
+    {
+        onTutorialReply(c, id, int(num("index")));
+        result = {true, {}, {}};
+    }
     else if (type == "gather" || type == "eat")
     {
         result = type == "gather" ? world_.gather(id) : world_.eat(id);

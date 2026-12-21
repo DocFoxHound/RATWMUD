@@ -7047,6 +7047,21 @@ Result World::startTutorialBattle(const std::string& attacker, const std::string
     return startBattle(attacker, target, false, "spar");
 }
 
+void World::endTutorialBattle(const std::string& playerId)
+{
+    if (auto* b = battleFor(playerId); b && !b->over)
+    {
+        const std::string bid = b->id;
+        b->over = true;
+        b->banner = "The alley scuffle breaks off";
+        finishBattle(*b);
+        battles_.erase(std::remove_if(battles_.begin(), battles_.end(),
+                                      [&](const Battle& x) { return x.id == bid; }),
+                       battles_.end());
+        entitiesChanged();
+    }
+}
+
 void World::reviveTutorialEntity(const std::string& id, double health)
 {
     if (auto* e = entity(id))
