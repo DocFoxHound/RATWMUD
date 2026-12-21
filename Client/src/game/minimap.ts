@@ -430,6 +430,21 @@ export class MapRenderer {
                 c.fill();
                 this.sceneMarks.push({x, y, text: `a howl${h.wolves > 1 ? ` of ${h.wolves} wolves` : ''}${h.status ? ` · ${h.status}` : ''} · ${h.band}`});
             }
+        // Tutorial destination beacon (e.g. Beat 4 escape street in Out of the Sump): crisp pulsing gold ring on the minimap.
+        const tutExit = obj(obj(obj(s.snapshot, 'self'), 'tutorial'), 'exit');
+        if (tutExit) {
+            const tx = toX(ox + num(tutExit, 'x')), ty = toY(oy + num(tutExit, 'y'));
+            const x = Math.max(box.x + 6, Math.min(box.x + box.w - 6, tx));
+            const y = Math.max(box.y + 6, Math.min(box.y + box.h - 6, ty));
+            const pulse = s.reducedMotion ? 1 : 0.72 + 0.28 * Math.sin(s.clock * 2.6);
+            c.strokeStyle = `rgba(246, 214, 134, ${(0.95 * pulse).toFixed(2)})`;
+            c.lineWidth = 2;
+            c.beginPath(); c.arc(x, y, 5.5, 0, Math.PI * 2); c.stroke();
+            c.fillStyle = '#ffe1a1';
+            c.beginPath(); c.arc(x, y, 2.5, 0, Math.PI * 2); c.fill();
+            c.lineWidth = 1;
+            this.sceneMarks.push({x, y, text: str(tutExit, 'label', 'Escape')});
+        }
         this.drawMates(c, mates, box, labels);
         this.drawPings(c, s, box, here, toX, toY, scale, labels);
         if (me) {

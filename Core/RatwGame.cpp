@@ -6768,7 +6768,7 @@ void Game::command(Connection* c, const std::string& raw)
         world_.setClientWalks(id, false);
         c->movementMode = std::max<std::uint8_t>(c->movementMode, HeldMovement);
         result = world_.moveTo(id, num("x"), num("y"));
-        report = !result.ok;
+        report = !result.ok && !tutorials_.count(id);
     }
     else if (type == "face")
     {

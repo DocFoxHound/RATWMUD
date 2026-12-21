@@ -472,8 +472,8 @@
 .sense-icon.scent.active { color: #d5b4ff; filter: drop-shadow(0 0 6px rgba(188, 138, 248, .75)); }
 .sense-icon.hearing.active { color: #e8cf7a; filter: drop-shadow(0 0 6px rgba(224, 198, 108, .75)); }
 .listen-tab.active { color: #f3e2a6; border-color: rgba(224, 198, 108, .75); background: rgba(224, 198, 108, .18); }
-.sense-banner { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; pointer-events: none;
-    max-width: calc(100% - 20px); text-align: center;
+.sense-banner { position: absolute; right: 12px; top: 10px; z-index: 6; pointer-events: none;
+    max-width: calc(100% - 210px); text-align: right;
     padding: 5px 12px; border-radius: 999px; font-size: 11px; letter-spacing: .08em; color: #f2e8d4;
     background: rgba(16, 22, 24, .82); border: 1px solid rgba(217, 182, 123, .38);
     box-shadow: 0 4px 18px rgba(0, 0, 0, .45); }

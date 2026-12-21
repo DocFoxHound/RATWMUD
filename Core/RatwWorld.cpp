@@ -6797,7 +6797,8 @@ std::vector<ScentInterestPoint> World::wolfTrailPoints(const std::string& observ
         return {};
     const auto wind = windAt(c->id);
     const double envScent = environmentAt(c->id, observer->position).scent;
-    const double maxDist = (activeSweep ? 26.0 : 16.0) * (0.65 + 0.55 * skill) * std::clamp(envScent, 0.4, 1.5);
+    const double maxDist = (activeSweep ? 26.0 : 16.0) * (0.65 + 0.55 * skill) *
+                           std::clamp(envScent, activeSweep ? 0.72 : 0.4, 1.5);
     std::vector<ScentInterestPoint> out;
     for (const auto& [wolfId, trail] : wolfTrails_)
     {

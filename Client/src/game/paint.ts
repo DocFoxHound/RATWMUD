@@ -682,6 +682,12 @@ export class GamePainter {
             return {x: x - bw / 2, y: y - 22 - h, w: bw, h};
         });
         const placed = stackBubbles(wanted, 5);
+        // Clamp every bubble cleanly inside the map viewport so lines near edges never clip off-screen!
+        const map = s.mapRect;
+        for (const box of placed) {
+            box.x = clamp(box.x, map.left + 8, Math.max(map.left + 8, map.right - box.w - 8));
+            box.y = clamp(box.y, map.top + 8, Math.max(map.top + 8, map.bottom - box.h - 8));
+        }
         shown.forEach((b, i) => {
             const box = placed[i], view = b.view, colour = speakingColor(b.typing ? view.color : view.saidColor ?? view.color);
             const x = ox + view.x * tile;
@@ -1911,6 +1917,58 @@ export class GamePainter {
             const x = ox + num(tracked, 'x') * tile, y = oy + num(tracked, 'y') * tile;
             p.text(x - 5, y - 8, '◆', 14, withAlpha(Amber, 0.9), true);
             p.text(x - 30, y + 12, str(tracked, 'label').slice(0, 30), 9, withAlpha(Amber, 0.8));
+        }
+        // Tutorial escape / destination lantern marker (e.g. Beat 4 exit street in Out of the Sump):
+        // warm pulsing lantern ring on the map when in view, or a subtle glowing directional arrow at the viewport edge.
+        const tutExit = obj(obj(obj(s.snapshot, 'self'), 'tutorial'), 'exit');
+        if (tutExit && !s.battle) {
+            const ex = ox + num(tutExit, 'x') * tile, ey = oy + num(tutExit, 'y') * tile;
+            const exLabel = str(tutExit, 'label', 'ESCAPE');
+            const pulse = s.reducedMotion ? 1 : 0.72 + 0.28 * Math.sin(s.clock * 2.6);
+            const c = p.ctx;
+            const onScreen = ex >= map.left + 14 && ex <= map.right - 14 && ey >= map.top + 14 && ey <= map.bottom - 14;
+            c.save();
+            if (onScreen) {
+                const grad = c.createRadialGradient(ex, ey, 3, ex, ey, tile * 1.9);
+                grad.addColorStop(0, `rgba(246, 214, 134, ${(0.34 * pulse).toFixed(3)})`);
+                grad.addColorStop(1, 'rgba(246, 214, 134, 0)');
+                c.fillStyle = grad;
+                c.beginPath();
+                c.arc(ex, ey, tile * 1.9, 0, Math.PI * 2);
+                c.fill();
+                c.strokeStyle = `rgba(246, 214, 134, ${(0.88 * pulse).toFixed(3)})`;
+                c.lineWidth = 2;
+                c.setLineDash?.([5, 3]);
+                c.beginPath();
+                c.arc(ex, ey, tile * 0.85, 0, Math.PI * 2);
+                c.stroke();
+                c.setLineDash?.([]);
+                const text = `◆ ${exLabel}`;
+                const [tw, th] = p.measure(text, 9.5, true);
+                const lx = clamp(ex - tw / 2, map.left + 10, map.right - tw - 14);
+                const ly = clamp(ey - tile * 1.15 - th, map.top + 10, map.bottom - th - 10);
+                p.box(lx - 5, ly - 2, tw + 10, th + 5, withAlpha(Ink, 0.88));
+                p.text(lx, ly, text, 9.5, withAlpha(Amber, 0.96), true);
+            } else {
+                // Clamp a crisp directional beacon pill to the edge toward the exit street.
+                const cx = (map.left + map.right) / 2, cy = (map.top + map.bottom) / 2;
+                const ang = Math.atan2(ey - cy, ex - cx);
+                const dir = Math.cos(ang) < -0.35 ? '← ' : Math.cos(ang) > 0.35 ? '→ ' : Math.sin(ang) < 0 ? '↑ ' : '↓ ';
+                const text = `${dir}${exLabel}`;
+                const [tw, th] = p.measure(text, 9.5, true);
+                const pillW = tw + 14, pillH = th + 8;
+                const px = clamp(ex - pillW / 2, map.left + 12, map.right - pillW - 12);
+                const py = clamp(ey - pillH / 2, map.top + 46, map.bottom - pillH - 42);
+                c.fillStyle = 'rgba(22, 26, 22, 0.92)';
+                c.strokeStyle = `rgba(246, 214, 134, ${(0.82 * pulse).toFixed(3)})`;
+                c.lineWidth = 1.4;
+                c.beginPath();
+                c.roundRect(px, py, pillW, pillH, 999);
+                c.fill();
+                c.stroke();
+                p.text(px + 7, py + 4, text, 9.5, withAlpha(Amber, 0.96), true);
+            }
+            c.restore();
         }
         if (s.battle) this.drawArena(s.battle, ox, oy, tile);
         else this.drawFights(ox, oy, tile);
