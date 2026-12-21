@@ -6724,8 +6724,8 @@ void Game::command(Connection* c, const std::string& raw)
     }
     else if (sceneMovement && cinematicLocks(id))
     {
-        result = {false, "Your character is holding position for the scene.", {}};
-        report = type != "move" && type != "pose";
+        result = {false, tutorialLocked(id) ? std::string{} : std::string("Your character is holding position for the scene."), {}};
+        report = !tutorialLocked(id) && type != "move" && type != "pose";
     }
     else if (walkingCommand && c->movementMode == Fighting)
     {

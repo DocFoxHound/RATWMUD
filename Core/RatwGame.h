@@ -2163,7 +2163,8 @@ class Game
         std::string partnerId;
         std::vector<std::string> guardIds;
         std::vector<TutorialPatrol> patrols;
-        Vec2 hideSpot{43.5, 23.8};
+        Vec2 hideSpot{36.5, 29.0};
+        Vec2 slipSpot{51.5, 27.5};
         std::string prompt, hint;
     };
     std::unordered_map<std::string, TutorialInstance> tutorials_;

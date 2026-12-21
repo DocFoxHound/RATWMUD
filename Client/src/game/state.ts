@@ -581,9 +581,9 @@ export class GameState {
     readonly send: (command: Json) => void;
     readonly composer: Composer;
 
-    /** True whenever a scripted scene (cinematic or opening origin intro) freezes player movement. */
+    /** True whenever a scripted scene (cinematic, opening origin intro, or tutorial hold) freezes player movement. */
     get sceneLocked(): boolean {
-        return this.cinematic.locked || !!this.originIntro;
+        return this.cinematic.locked || !!this.originIntro || bool(obj(obj(this.snapshot, 'self'), 'tutorial'), 'locked');
     }
 
     constructor(send: (command: Json) => void, composer: Composer) {
