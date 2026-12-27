@@ -3734,19 +3734,24 @@ bool Game::makeWolf(Connection* c, const NewWolf& w)
         // Warm starting personal standing (+12) with the origin's matching faction (never forced membership!).
         if (!spec->faction.empty() && !(w.warden && w.tier == "quickened"))
             player.factionStanding[spec->faction] = spec->startingStanding;
-        // Every fresh wolf starts with basic non-weapon travel gear (both when playing the tutorial AND when skipping it).
-        if (world_.society().canCreate(newId, "satchel", 1))
+        // Every fresh wolf starts with basic non-weapon travel gear — except Street Thief playing the opening tutorial,
+        // who physically loots their starting kit out of Pip's Syndicate Stash Crate in Space 1 (and receives it on Skip).
+        const bool deferredTutorialKit = (w.origin == "normal_street_thief" && !w.skipTutorial);
+        if (!deferredTutorialKit)
         {
-            world_.society().create(newId, "satchel", 1, "starting travel kit");
-            player.worn["chest_left"] = "satchel";
+            if (world_.society().canCreate(newId, "satchel", 1))
+            {
+                world_.society().create(newId, "satchel", 1, "starting travel kit");
+                player.worn["chest_left"] = "satchel";
+            }
+            if (world_.society().canCreate(newId, "leg_guards", 1))
+            {
+                world_.society().create(newId, "leg_guards", 1, "starting travel kit");
+                player.worn["paws"] = "leg_guards";
+            }
+            if (world_.society().canCreate(newId, "meal", 2))
+                world_.society().create(newId, "meal", 2, "starting travel kit");
         }
-        if (world_.society().canCreate(newId, "leg_guards", 1))
-        {
-            world_.society().create(newId, "leg_guards", 1, "starting travel kit");
-            player.worn["paws"] = "leg_guards";
-        }
-        if (world_.society().canCreate(newId, "meal", 2))
-            world_.society().create(newId, "meal", 2, "starting travel kit");
     }
     World::applyBuild(player, w.build);
     if (auto& person = personOf(c->accountUsername); person.firstCharacter.empty())
@@ -5181,17 +5186,17 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
             j.set("rel", "chapter");
             j.set("colour", relations.colour);
         }
-        else if (const auto* member = e.npc ? factions_.memberOf(e.id) : nullptr; member && enemyFactions.count(member->first))
+        else if (!e.dead && e.downedLeft <= 0.0 && e.npc && factions_.memberOf(e.id) && enemyFactions.count(factions_.memberOf(e.id)->first))
         {
             j.set("rel", "hostile");                  // A faction at war with their Chapter, or marked hostile by it (doc 32, 2.4).
-            j.set("why", enemyFactions.at(member->first));
+            j.set("why", enemyFactions.at(factions_.memberOf(e.id)->first));
         }
-        else if (const auto found = relations.hostile.find(e.id); found != relations.hostile.end())
+        else if (const auto found = relations.hostile.find(e.id); !e.dead && e.downedLeft <= 0.0 && found != relations.hostile.end())
         {
             j.set("rel", "hostile");
             j.set("why", found->second);
         }
-        else if (e.transient && world_.hostile(e.id))
+        else if (!e.dead && e.downedLeft <= 0.0 && e.transient && world_.hostile(e.id))
         {
             j.set("rel", "hostile");
             j.set("why", world_.storyFoeOf(e.id) ? "a foe" : "bandit");   // (Doc 86, C10: a story's foe is no bandit.)
@@ -5536,6 +5541,37 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
         }
     root.add("structures", structuresView(id, view.cell.id));   // Camps, Halls and Holds here (doc 32, 5.7).
     root.add("stores", storesView(view.cell.id));                // A home's larder, chest, wardrobe and woodpile (doc 36).
+    if (const auto cts = world_.containersIn(view.cell.id); !cts.empty())
+    {
+        auto arr = Value::array();
+        for (const auto* ct : cts)
+        {
+            auto o = Value::object();
+            o.add("id", ct->id);
+            o.add("name", ct->name);
+            o.add("kind", ct->kind);
+            o.add("description", ct->description);
+            o.add("x", ct->x);
+            o.add("y", ct->y);
+            o.add("locked", ct->locked);
+            auto itemsArr = Value::array();
+            for (const auto& [iid, qty] : ct->items)
+            {
+                auto it = Value::object();
+                const auto* cat = items::good(iid);
+                it.add("id", iid);
+                it.add("name", cat && !cat->name.empty() ? cat->name : iid);
+                it.add("description", cat ? cat->desc : std::string{});
+                it.add("count", qty);
+                if (const auto* w = items::wearable(iid))
+                    it.add("slot", w->slot);
+                itemsArr.push(std::move(it));
+            }
+            o.add("items", std::move(itemsArr));
+            arr.push(std::move(o));
+        }
+        root.add("containers", std::move(arr));
+    }
     root.add("boards", boardsView(view.cell.id));                // The town's notice board (doc 54, 2).
     root.add("stalls", stallsView(view.cell.id));                // Players' market stalls (doc 54, 3).
     root.add("isometric", view.isometric);
@@ -5554,7 +5590,12 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
             i.add("scent", smell);                  // (Meals and herbs too: doc 55.)
         inventory.push(i);
     };
-    item("starter_satchel", "Shoulder satchel", "bag", "A small travel bag made for a wolf's shoulders.", true, 1);
+    const auto tutIt = tutorials_.find(id);
+    const bool awaitingStashSatchel =
+        tutIt != tutorials_.end() && tutIt->second.origin == "normal_street_thief" && !tutIt->second.kitTaken;
+    const bool hasRealSatchel = purse && Society::stock(*purse, "satchel") > 0;
+    if (!hasRealSatchel && !awaitingStashSatchel)
+        item("starter_satchel", "Shoulder satchel", "bag", "A small travel bag made for a wolf's shoulders.", true, 1);
     if (purse)
     {
         const int herbs = Society::stock(*purse, "herbs"), meals = Society::stock(*purse, "meal");
@@ -6998,6 +7039,17 @@ void Game::command(Connection* c, const std::string& raw)
     {
         onTutorialReply(c, id, int(num("index")));
         result = {true, {}, {}};
+    }
+    else if (type == "container_take")
+    {
+        result = world_.takeFromContainer(id, j.string("container"), j.string("item"), j.boolean("all"));
+        report = true;
+        if (result.ok)
+        {
+            record(Economy | Character, id);
+            onTutorialAction(id, "container_take");
+            sendSnapshot(c);
+        }
     }
     else if (type == "gather" || type == "eat")
     {

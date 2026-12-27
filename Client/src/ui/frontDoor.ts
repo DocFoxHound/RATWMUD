@@ -17,6 +17,7 @@ import {baseLayerColour, buildOf, BuildNames, Builds, BuildStature, clawColour, 
 import {Expressions, type ExpressionId} from '../game/expressions.ts';
 import {artCache, sendPortrait, squarePixels} from './artwork.ts';
 import {ask, askText} from './dialog.ts';
+import {fadeToBlackBeforeEnter, resetIntroCurtain} from './introCurtain.ts';
 import {EditorDoor} from './editorDoor.ts';
 import {currentLayerColour, layerChanged, nameProblem, NameMost, resetLayer, resetLayers, setLayerColour, tierCards} from './creatorRules.ts';
 import {hostOf, type EditorBridge} from '../net/editor.ts';
@@ -388,6 +389,7 @@ export class FrontDoor {
         // say; the footnote under the page says it already, so it isn't said twice.
         const said = str(event, 'message');
         this.setMessage(ok && event.localOnly === true && /^Local development accounts only\b/.test(said) ? '' : said, !ok);
+        if (!ok) resetIntroCurtain();
         if (this.password) this.password.value = '';
         if (next === 'worlds') {
             // Central mode: the server list (client.ts).
@@ -977,8 +979,14 @@ export class FrontDoor {
     /** A browser on a password world: the chosen character goes in. */
     enter() {
         if (!this.selected() || this.busy || this.mode !== 'world') return;
+        const id = this.selectedId;
+        this.busy = true;
+        this.root.classList.add('busy');
         this.setMessage('Joining the world…');
-        this.submit({type: 'character_enter', id: this.selectedId});
+        fadeToBlackBeforeEnter(() => {
+            this.busy = false;
+            this.submit({type: 'character_enter', id});
+        });
     }
 
     // ------------------------------------------------------------------ A wolf's strengths and tie (central mode)

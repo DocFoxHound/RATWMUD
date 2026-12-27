@@ -421,7 +421,10 @@ void Game::sendJournal(Connection* c)
     std::map<std::string, int> byTown;
     for (const auto& cell : e->places)
     {
-        const auto town = world_.lawTown(cell);
+        std::string town = world_.lawTown(cell);
+        if (town.empty())
+            if (const auto* c = world_.cell(cell); c && !c->region.empty() && c->region != "unassigned")
+                town = c->region;
         ++byTown[town.empty() ? std::string() : townWords(town)];
     }
     auto places = Value::array();

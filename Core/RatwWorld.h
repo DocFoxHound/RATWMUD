@@ -618,6 +618,14 @@ struct LandmarkScentHit
     double clarity = 0;
 };
 
+struct WorldContainer
+{
+    std::string id, cellId, name, kind, description;
+    double x = 0.0, y = 0.0;
+    bool locked = false;
+    std::vector<std::pair<std::string, int>> items;
+};
+
 // The ground beyond a cell's edges, from the cells beside it outdoors at the same level (Docs/Design/70-the-realm.md,
 // "Sight across seams"): a band `width` tiles wide all round, so the map runs on over a seam. In rows from the top,
 // as `bandIndex` numbers them: the `width` rows above the cell and the `width` below it whole (the band, the cell's
@@ -1973,6 +1981,11 @@ class World
     std::vector<const Landmark*> landmarksInCell(const std::string& cellId) const;
     void addLandmark(Landmark landmark);
     bool removeLandmark(const std::string& id);
+    WorldContainer& addContainer(WorldContainer container);
+    const WorldContainer* container(const std::string& id) const;
+    std::vector<const WorldContainer*> containersIn(const std::string& cellId) const;
+    Result takeFromContainer(const std::string& entityId, const std::string& containerId,
+                             const std::string& itemId, bool takeAll = false);
     void pruneExpiredLandmarks();
     int countAuthorLandmarks(const std::string& authorId) const;
     std::string oldestAuthorLandmark(const std::string& authorId) const;
@@ -3251,6 +3264,7 @@ class World
     std::string herbCell_ = "exterior";
     Vec2 herbPatch_{17.5, 7.5};
     std::vector<Landmark> landmarks_;
+    std::vector<WorldContainer> containers_;
     struct WolfTrailSample
     {
         std::string cellId;

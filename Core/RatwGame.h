@@ -2156,12 +2156,13 @@ class Game
         bool clonedFromRealSump = false;
         int originX0 = 182, originY0 = 49;
         int step = 0, subPhase = 0, totalSteps = 4;
-        double phaseAt = 0.0, spottedGraceUntil = 0.0;
+        double phaseAt = 0.0, spottedGraceUntil = 0.0, alertUntil = 0.0;
         double hiddenSeconds = 0.0, sensesSeconds = 0.0, lastSnapshotPush = 0.0;
-        bool playerLocked = false, usedListen = false, usedSmell = false, pipFleeing = false;
+        bool playerLocked = false, usedListen = false, usedSmell = false, pipFleeing = false, kitTaken = false;
         int spottedCount = 0, lastReply = -1;
-        std::string partnerId;
+        std::string partnerId, containerId, alertGuardId;
         std::vector<std::string> guardIds;
+        std::set<std::string> downedGuards;
         std::vector<TutorialPatrol> patrols;
         Vec2 hideSpot{36.5, 29.0};
         Vec2 slipSpot{51.5, 27.5};

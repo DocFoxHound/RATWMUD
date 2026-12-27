@@ -128,6 +128,8 @@ export class CombatScreen {
     private groupHeads: HTMLElement[] = [];
     private cardsKey = '';
     private litCard = '';
+    private wasPlacing = false;
+    private placingEndedAt = -10;
     // Under the map: what this wolf can do.
     private bar: HTMLElement;
     private barKey = '';
@@ -607,10 +609,16 @@ export class CombatScreen {
         const planning = !mine && b.planning;
         const plan = b.plan;
         const notYet = mine ? '' : planning ? ' · planned now, played as your turn comes' : ' (on your turn)';
+        if (this.wasPlacing && !b.placing) this.placingEndedAt = s.clock;
+        this.wasPlacing = b.placing;
         const end: Action = {id: 'end', key: 'Space', icon: 'end', label: mine ? 'End turn' : plan ? 'Planned' : 'Waiting', sub: '',
             tip: mine ? 'End your turn now (Space): your bar starts filling again at once, sooner if you held back'
                 : 'Your bar is filling. Plan your turn meanwhile: click where to go, a foe to strike, or an action',
-            enabled: mine, kind: 'end', run: () => s.sendBattle('wait')};
+            enabled: mine, kind: 'end', run: () => {
+                // Brief lockout right after Take Your Ground ends so clicking Ready? never double-fires into End turn!
+                if (s.clock - this.placingEndedAt < 0.45) return;
+                s.sendBattle('wait');
+            }};
         if (me.status === 'downed') {
             out.push({id: 'struggle', key: '1', icon: 'rise', label: 'Struggle up', sub: b.canStruggle ? 'once a day' : 'spent',
                 tip: b.canStruggle ? 'Spend your turn to rise at the start of the next, if nothing hits you (1)'
@@ -697,9 +705,16 @@ export class CombatScreen {
         if (!b.truceBy)
             out.push({id: 'truce', key: '7', icon: 'truce', label: 'Truce', sub: '', tip: 'Offer a truce (7): the fight ends if everyone standing agrees',
                 enabled: mine && !acted, kind: '', run: () => s.sendBattle('truce')});
-        out.push({id: 'flee', key: '8', icon: 'flee', label: 'Flee', sub: '', kind: '',
-            tip: `Flee (8): from the arena's edge only (the red band), out of this fight for good${notYet}`,
-            enabled: free, run: doOr('flee', () => s.sendBattle('flee')), planned: isPlanned('flee')});
+        const onEdge = me.x <= b.arena.x || me.x >= b.arena.x + b.arena.w - 1 || me.y <= b.arena.y || me.y >= b.arena.y + b.arena.h - 1;
+        out.push({id: 'flee', key: '8', icon: 'flee', label: 'Flee', sub: onEdge ? 'at edge' : 'edge only', kind: '',
+            tip: `Flee (8): from the arena's edge only (the red band), out of this fight for good${onEdge ? '' : ' · step to the red edge first'}${notYet}`,
+            enabled: free, run: () => {
+                if (!onEdge && mine) {
+                    s.showToast("Step onto the arena's red edge first to Flee.");
+                    return;
+                }
+                doOr('flee', () => s.sendBattle('flee'))();
+            }, planned: isPlanned('flee')});
         if (!b.yieldBy)
             out.push({id: 'yield', key: '9', icon: 'yield', label: 'Yield', sub: '', kind: '',
                 tip: 'Yield (9), at any time: you are out of the fight on your feet, if the other side lets you be (residents and the watch do)',
@@ -759,7 +774,7 @@ export class CombatScreen {
     /** A key on the map while the fight screen shows: true when it was one of its actions. */
     private key(code: string): boolean {
         if (!this.s.battle) return false;
-        const pressed = code === 'Space' ? 'Space' : code === 'KeyR' ? 'R' : code === 'KeyG' ? 'G' : code === 'KeyF' ? 'F' : code === 'KeyC' ? 'C' : code === 'KeyZ' ? 'Z'
+        const pressed = code === 'Space' ? 'Space' : code === 'KeyR' ? 'R' : code === 'KeyG' ? 'G' : code === 'KeyF' ? 'F' : code === 'KeyC' ? 'C' : code === 'KeyZ' ? 'Z' : code === 'KeyP' ? 'P'
             : /^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1];
         if (!pressed) return false;
         const a = this.actions.find(x => x.key === pressed);

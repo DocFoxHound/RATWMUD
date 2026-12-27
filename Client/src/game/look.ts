@@ -1,6 +1,6 @@
 // Looking at something with the pointer (Docs/Design/29-client-polish.md, phase 3): what is under it, in words, from
 // what the client already holds (never asking the server, so it can't reveal anything the wolf doesn't know).
-import {bool, num, objects, str} from './json.ts';
+import {arr, bool, num, objects, str} from './json.ts';
 import {terrainInfo} from './terrainLayer.ts';
 import type {EntityView, GameState} from './state.ts';
 
@@ -16,7 +16,8 @@ const upperFirst = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 export function describeWolf(e: EntityView): Look {
     const what = e.self ? `${e.name || 'You'} (you)` : e.name || 'Someone';
     const kind = e.self ? '' : e.kind === 'npc' ? (e.work ? upperFirst(e.work) : 'A resident') : 'A player';
-    const doing = e.state && e.state !== 'standing' ? e.state : e.moving ? 'moving' : 'standing';
+    const doing = e.state === 'crouching' ? (e.moving ? 'crouching · sneaking' : 'crouching · low profile')
+        : (e.state && e.state !== 'standing' ? e.state : e.moving ? 'moving' : 'standing');
     // A player's status and Currently line (doc 50): what they have chosen to show.
     const status = ({ooc: 'out of character', lfs: 'looking for a scene', quill: 'storyteller'} as Record<string, string>)[e.rp ?? ''] ?? '';
     return {key: `wolf:${e.id}`, what, why: [kind, e.handle ? `friend · ${e.handle}` : '', e.rel === 'party' ? 'your party' : '', e.hostile ? (e.why ? `hostile · ${e.why}` : 'hostile') : '', e.lifeStage !== 'adult' ? e.lifeStage : '',
@@ -37,6 +38,18 @@ export function lookAt(s: GameState, point: [number, number]): Look | null {
         if (d < best) [best, nearest] = [d, e];
     }
     if (nearest) return describeWolf(nearest);
+    for (const ct of objects(s.snapshot, 'containers')) {
+        const d = Math.hypot(ox + num(ct, 'x') * tile - point[0], oy + num(ct, 'y') * tile - point[1]);
+        if (d < 16) {
+            const count = arr(ct, 'items').length;
+            const name = str(ct, 'name', 'Container');
+            return {
+                key: `container:${str(ct, 'id')}`,
+                what: name,
+                why: count > 0 ? `${count} ${count === 1 ? 'item' : 'items'} inside · click to open` : 'Empty',
+            };
+        }
+    }
     for (const door of objects(s.snapshot, 'doors')) {
         const d = Math.hypot(ox + num(door, 'x') * tile - point[0], oy + num(door, 'y') * tile - point[1]);
         if (d < 15) {

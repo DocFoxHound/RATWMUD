@@ -293,6 +293,12 @@ void Game::companionTick(double dt)
                 leaving.emplace_back(c.id, "", "", "they have died.");
                 continue;
             }
+            if (npc->cellId.rfind("inst_", 0) == 0)
+            {
+                // Scripted instance companions (e.g. Pip in Out of the Sump) keep their own choreography & battle leaderId.
+                npc->activity = "travelling with a party";
+                continue;
+            }
             npc->leaderId = "party:" + partyId;
             npc->activity = c.waiting ? "waiting for their party" : "travelling with a party";
             // Following, a little apart from each other.

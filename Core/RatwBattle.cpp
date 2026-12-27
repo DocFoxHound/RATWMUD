@@ -568,7 +568,7 @@ Result World::startBattle(const std::string& attacker, const std::string& target
         return {false, "You are down.", {}};
     if (custodyOf(attacker))
         return {false, "You are held in the gaol.", {}};
-    if (!t || t->id == attacker || (t->transient && !campOf(target)))
+    if (!t || t->id == attacker || (t->transient && !campOf(target) && t->cellId.rfind("inst_", 0) != 0))
         return {false, "There is no call to fight them.", target};
     if (t->dead || t->downedLeft > 0)
         return {false, t->name + " is already down.", target};
@@ -611,7 +611,7 @@ Result World::startBattle(const std::string& attacker, const std::string& target
         else
             enc->fighting = true;
     }
-    else if (t->npc && !a->npc && b.terms != "spar")
+    else if (t->npc && !a->npc && b.terms != "spar" && a->cellId.rfind("inst_", 0) != 0)
     {
         auto& inc = openIncident("assault", attacker, target);
         recordEvent({"assault", attacker, target, inc.cell, 0, 0, {}, 0, 0, inc.id});

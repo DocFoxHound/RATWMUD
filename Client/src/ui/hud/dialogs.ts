@@ -160,6 +160,7 @@ export class Dialogs {
             m === 'people' ? [s.friends, s.friendRequestsIn, s.friendRequestsOut, s.account, s.peopleTab, s.knownWolves, s.knownOpen, this.knownFilter,
                 s.circles, s.circleInvites] : '',
             m === 'stories' ? [s.shelf] : '', m === 'book' ? [s.bookOpen, s.circles] : '',
+            m === 'container' ? [s.openContainerId, arr(s.snapshot, 'containers')] : '',
             m === 'inspect' ? s.safetyMarks : '', m === 'their_equipment' ? [s.inspectedCharacter, this.spot] : '', m === 'character' ? [stableSelfKey(self, false), s.reputation] : '',
             m === 'missions' ? s.missionBoard : '', m === 'mission_offer' ? s.missionOffer : '',
             m === 'letters' ? [s.lettersCase, s.letterDraftVersion, obj(self, 'names'), arr(s.snapshot, 'inventory')] : '',
@@ -207,6 +208,8 @@ export class Dialogs {
         else if (m === 'people') this.people();
         else if (m === 'stories') this.bookshelf();
         else if (m === 'book') this.book();
+        else if (m === 'container') this.containerSheet();
+        else if (m === 'help') this.helpSheet();
         else this.inspect();
         if (typing && this.aliasInput.isConnected) this.aliasInput.focus();
     }
@@ -218,6 +221,87 @@ export class Dialogs {
     private heading(kicker: string, title: string) {
         el('div', 'label gold', this.panel, kicker);
         el('h1', '', this.panel, title);
+    }
+
+    /** Quick Controls & Map Legend modal opened by clicking the `?` icon in the map header. */
+    private helpSheet() {
+        this.heading('QUICK GUIDE', 'Controls & Map Legend');
+        el('div', 'label gold', this.panel, 'MOVEMENT & INTERACTION');
+        const controls: Array<[string, string]> = [
+            ['W A S D / Click ground', 'Move or walk to a clicked tile'],
+            ['Mouse wheel / PgUp · PgDn', 'Adjust pace (walk, trot, sprint)'],
+            ['X  (or SNEAK below map)', 'Crouch / sneak quietly — harder to hear and spot behind cover'],
+            ['N  (or SMELL below map)', 'Smell — stand still to catch wind-borne scents, lingering trails, and points of interest'],
+            ['L  (or LISTEN below map)', 'Listen — stand still to see muted-yellow sound ripples bend around corners'],
+            ['Right-click', 'Open the radial action wheel on ground, wolves, or objects'],
+            ['1 – 9', 'Pick numbered dialogue replies or radial menu choices'],
+            ['Enter', 'Focus the story composer to speak or emote (/happy, /angry, …)'],
+            ['C / I / M / Esc', 'Character sheet, Inventory, World Map, or close any window'],
+        ];
+        const cList = el('div', 'container-list', this.panel);
+        for (const [k, desc] of controls) {
+            const row = el('div', 'container-row', cList);
+            el('span', 'label gold', row, k);
+            el('span', 'small muted', row, desc);
+        }
+        el('div', 'label gold', this.panel, 'MAP SYMBOLS');
+        const legend: Array<[string, string]> = [
+            ['W  (with arrow)', 'A wolf and the direction they are facing (you are highlighted)'],
+            ['#  /  ▒', 'Solid walls, stone tenements, and structures blocking sight & movement'],
+            ['+  /  ≡', 'Doors, gates, and railings'],
+            ['Wooden crate icon', 'Interactive stash or chest — click to walk over and loot'],
+            ['Yellow ripples', 'Soundwaves spreading outward from movement or speech while Listening'],
+            ['Lavender haze', 'Fresh scent trails carried on the wind while Smelling'],
+        ];
+        const lList = el('div', 'container-list', this.panel);
+        for (const [sym, desc] of legend) {
+            const row = el('div', 'container-row', lList);
+            el('span', 'label gold', row, sym);
+            el('span', 'small muted', row, desc);
+        }
+    }
+
+    /** Interactive world container (chest, stash crate, supply box): inspect contents and take individual items or Take All. */
+    private containerSheet() {
+        const s = this.s;
+        const ct = arr(s.snapshot, 'containers').filter(isObject).find(c => str(c, 'id') === s.openContainerId);
+        if (!ct) {
+            this.act('close');
+            return;
+        }
+        const id = str(ct, 'id');
+        const kind = str(ct, 'kind', 'container').toUpperCase();
+        this.heading(kind, str(ct, 'name', 'Container'));
+        const desc = str(ct, 'description');
+        if (desc) el('p', 'muted small', this.panel, desc);
+        const items = arr(ct, 'items').filter(isObject);
+        if (!items.length) {
+            el('p', 'muted', this.panel, 'Nothing left inside.');
+            const foot = el('div', 'row', this.panel);
+            button('Close', 'secondary', foot, () => this.act('close'));
+            return;
+        }
+        const list = el('div', 'container-list', this.panel);
+        for (const it of items) {
+            const iid = str(it, 'id');
+            const qty = Math.max(1, Math.trunc(num(it, 'count', 1)));
+            const slot = str(it, 'slot');
+            const row = el('div', 'container-row', list);
+            const info = el('div', 'container-item-info', row);
+            el('div', 'container-item-name', info, `${str(it, 'name', iid)}${qty > 1 ? ` ×${qty}` : ''}`);
+            const meta = [slot ? `Worn (${slot})` : '', str(it, 'description')].filter(Boolean).join(' · ');
+            if (meta) el('div', 'muted small', info, meta);
+            button('Take', 'small', row, () => {
+                s.send({type: 'container_take', container: id, item: iid});
+                if (items.length <= 1) this.act('close');
+            });
+        }
+        const foot = el('div', 'row', this.panel);
+        button('Take All', 'primary', foot, () => {
+            s.send({type: 'container_take', container: id, all: true});
+            this.act('close');
+        });
+        button('Close', 'secondary', foot, () => this.act('close'));
     }
 
     /** A wolf as character select shows one (doc 81): its painted face beside a line or two, its profile below, both in

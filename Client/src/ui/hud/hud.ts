@@ -16,6 +16,7 @@ import {NavIcons, SenseIcons, TimeIcons, WeatherIcons, senseLevel, timeOfDay, we
 import './hud.css';
 import {describeWolf, lookAt, type Look} from '../../game/look.ts';
 import {Dialogs} from './dialogs.ts';
+import {liftIntroCurtain, playIntroTitleCard} from '../introCurtain.ts';
 import {CinematicPanel} from './cinematic.ts';
 import {DialogueWindow} from './dialogue.ts';
 import {SceneStage} from './stage.ts';
@@ -96,14 +97,20 @@ export class Hud {
     private keysHelp: HTMLElement;
     private localTab: HTMLButtonElement;
     private worldTab: HTMLButtonElement;
-    private listenTab: HTMLButtonElement;
+    private sneakBtn: HTMLButtonElement;
+    private sneakWord: HTMLElement;
+    private smellBtn: HTMLButtonElement;
+    private smellWord: HTMLElement;
+    private listenBtn: HTMLButtonElement;
+    private listenWord: HTMLElement;
     private senseBanner: HTMLElement;
-    private tutorialBar: HTMLElement;
-    private tutorialPips: HTMLElement;
+    private tutorialWhisper: HTMLElement;
     private tutorialPrompt: HTMLElement;
-    private tutorialHint: HTMLElement;
     private tutorialChoices: HTMLElement;
+    private tutorialSkipBtn: HTMLButtonElement;
     private tutorialKey = '';
+    private seenIntroKey = '';
+    private liftedCurtain = false;
     private trackingHint: HTMLElement;
     private trackingWords: HTMLElement;
     private huntButton: HTMLButtonElement;
@@ -213,60 +220,89 @@ export class Hud {
         button('+', 'tab zoom', views, () => act('zoom', 'in')).title = 'Zoom in (=)';
         this.localTab = button('LOCAL MAP', 'tab', views, () => act('local'));
         this.worldTab = button('WORLD MAP', 'tab', views, () => act('world'));
-        this.listenTab = button('LISTEN', 'tab listen-tab', views, () => state.toggleListening());
-        this.listenTab.title = 'Stay still and listen: movement and voices emit muted-yellow soundwaves affected by trees and buildings (L)';
-        // The keys, on the pointer (what the bottom bar used to say).
+        // Quiet subtle skip link tucked in the map header (only visible while an opening intro is running).
+        this.tutorialSkipBtn = button('Skip intro', 'tab tutorial-skip-link', views, () => state.send({type: 'tutorial_skip'}));
+        this.tutorialSkipBtn.title = 'Skip the opening sequence and step straight into Ridgemere with your starting kit';
+        show(this.tutorialSkipBtn, false);
+        // Clickable controls & map symbols legend button (plus hover tip).
         this.keysHelp = el('span', 'env-icon keys-help', head);
-        setIcon(this.keysHelp, NavIcons.help, MapKeys);
-        this.tutorialBar = el('div', 'tutorial-bar', center);
-        const tutTop = el('div', 'tutorial-bar-top', this.tutorialBar);
-        const tutLeft = el('div', 'tutorial-bar-left', tutTop);
-        this.tutorialPips = el('div', 'tutorial-pips', tutLeft);
-        const tutCopy = el('div', 'tutorial-copy', tutLeft);
-        this.tutorialPrompt = el('div', 'tutorial-prompt', tutCopy);
-        this.tutorialHint = el('div', 'tutorial-hint', tutCopy);
-        button('Skip', 'tutorial-skip', tutTop, () => state.send({type: 'tutorial_skip'})).title =
-            'Skip the opening tutorial and step straight into Ridgemere with your starting kit';
-        this.tutorialChoices = el('div', 'tutorial-choices', this.tutorialBar);
-        show(this.tutorialChoices, false);
-        show(this.tutorialBar, false);
+        this.keysHelp.style.cursor = 'pointer';
+        this.keysHelp.addEventListener('click', () => {
+            state.modal = state.modal === 'help' ? '' : 'help';
+        });
+        setIcon(this.keysHelp, NavIcons.help, `${MapKeys} · Click for Controls & Map Legend`);
         this.mapWrap = el('div', 'map', center);
         this.canvas = el('canvas', '', this.mapWrap);
         this.canvas.tabIndex = 0;
         this.canvas.setAttribute('aria-label', 'The world. WASD to move, Enter to write, right-click for what you can do.');
         this.senseBanner = el('div', 'sense-banner', this.mapWrap);
         show(this.senseBanner, false);
+        // Subtle floating tutorial whisper & reply pills overlaid at the bottom-center of the map
+        // (zero layout shift on the map canvas and never triggers stray tile tooltips).
+        this.tutorialWhisper = el('div', 'tutorial-whisper', this.mapWrap);
+        this.tutorialChoices = el('div', 'tutorial-choices', this.tutorialWhisper);
+        this.tutorialPrompt = el('div', 'tutorial-whisper-text', this.tutorialWhisper);
+        show(this.tutorialWhisper, false);
         this.trackingHint = el('div', 'tracking-hint', center);
         this.trackingWords = el('span', '', this.trackingHint);
         this.huntButton = button('HUNT', 'act', this.trackingHint, () => state.send({type: 'hunt'}));
         this.fight = new FightPanel(center, state);
         this.tie = new TiePanel(center, state);
         this.looking = el('div', 'looking muted', center);
-        el('span', 'label muted', this.looking, 'LOOKING AT  ');
-        this.lookWhat = el('span', 'what', this.looking);
-        this.lookWhy = el('span', '', this.looking);
+        const lookText = el('div', 'looking-text', this.looking);
+        el('span', 'label muted', lookText, 'LOOKING AT  ');
+        this.lookWhat = el('span', 'what', lookText);
+        this.lookWhy = el('span', '', lookText);
+        // Unified wolf stealth & senses action strip tucked cleanly on the right of the map footer (hidden in combat).
+        const wolfActions = el('div', 'wolf-actions', this.looking);
+        const makeWolfBtn = (cls: string, label: string, key: string, tip: string, run: () => void) => {
+            const b = button('', `wolf-btn ${cls}`, wolfActions, run);
+            const word = el('span', 'wolf-word', b, label);
+            el('kbd', 'wolf-key', b, key);
+            b.title = tip;
+            return {btn: b, word};
+        };
+        const sneak = makeWolfBtn('sneak', 'SNEAK', 'X',
+            'Crouch low to move quietly and stay harder to spot behind cover (X)', () => {
+                const crouching = str(obj(state.snapshot, 'self'), 'posture', 'standing') === 'crouching';
+                state.sendAction(crouching ? 'stand' : 'crouch');
+            });
+        this.sneakBtn = sneak.btn;
+        this.sneakWord = sneak.word;
+        const smell = makeWolfBtn('smell', 'SMELL', 'N',
+            'Stand still and smell: catch wind-borne scents and lingering trails (N)', () => state.toggleScenting());
+        this.smellBtn = smell.btn;
+        this.smellWord = smell.word;
+        const listen = makeWolfBtn('listen', 'LISTEN', 'L',
+            'Stand still and listen: footsteps and voices bend around corners as sound ripples (L)', () => state.toggleListening());
+        this.listenBtn = listen.btn;
+        this.listenWord = listen.word;
         const side = el('aside', 'side', this.root);
         // The pages (what the top bar held): small buttons with their pictures, their names on the pointer.
         const nav = el('nav', 'side-nav', side);
-        const page = (icon: NavIcon, label: string, tip: string, run: () => void) => {
+        const page = (icon: NavIcon, label: string, shortLabel: string, tip: string, run: () => void) => {
             const b = button('', `nav-button ${icon}`, nav, run);
-            setIcon(b, NavIcons[icon], tip);
+            const iconBox = el('span', 'nav-icon', b);
+            setIcon(iconBox, NavIcons[icon], tip);
+            el('span', 'nav-label', b, shortLabel);
+            b.title = tip;
+            b.dataset.tip = tip;
             b.dataset.page = label;
             return b;
         };
-        page('character', 'CHARACTER', 'Character (C)', () => act('character'));
-        page('chapter', 'CHAPTER', 'Chapter', () => act('chapter_window'));
-        page('inventory', 'INVENTORY', 'Inventory (I)', () => act('inventory'));
-        this.journalButton = page('journal', 'JOURNAL', 'Journal: your stories under way, and what you have found out', () => state.send({type: 'journal'}));
+        page('character', 'CHARACTER', 'Char', 'Character (C)', () => act('character'));
+        page('chapter', 'CHAPTER', 'Chap', 'Chapter', () => act('chapter_window'));
+        page('inventory', 'INVENTORY', 'Pack', 'Inventory (I)', () => act('inventory'));
+        this.journalButton = page('journal', 'JOURNAL', 'Jour', 'Journal & Quests', () => state.send({type: 'journal'}));
         this.journalCount = el('span', 'nav-count', this.journalButton);
         // Friends (doc 50): the count of requests waiting, when there are any.
-        this.friendsButton = page('friends', 'FRIENDS', 'Friends', () => act('people'));
+        this.friendsButton = page('friends', 'FRIENDS', 'Folk', 'Friends', () => act('people'));
         this.friendsCount = el('span', 'nav-count', this.friendsButton);
-        page('settings', 'SETTINGS', 'Settings', () => act('settings'));
+        page('settings', 'SETTINGS', 'Opts', 'Settings', () => act('settings'));
         // Approved storytellers (doc 58); a player marked Dungeon Master (the Dungeon Master app): the Dev Console, also `.
-        this.tellerButton = page('storyteller', 'STORYTELLER', 'Storyteller: your tales', () => act('storyteller'));
+        this.tellerButton = page('storyteller', 'STORYTELLER', 'Tale', 'Storyteller: your tales', () => act('storyteller'));
         show(this.tellerButton, false);
-        this.devButton = page('dev', 'DEV CONSOLE', 'The Dev Console (`): commands for Dungeon Masters', () => act('dev_console'));
+        this.devButton = page('dev', 'DEV CONSOLE', 'DM', 'The Dev Console (`): commands for Dungeon Masters', () => act('dev_console'));
         show(this.devButton, false);
         // The minimap: a click on it travels there (the user, 2026-11-20: "click to a location on the minimap and the
         // characters should travel all the way there"); the tabs above and M switch to the World Map.
@@ -381,26 +417,45 @@ export class Hud {
         this.updateSurroundings();
         setClass(this.localTab, 'active', !s.worldMap);
         setClass(this.worldTab, 'active', s.worldMap);
-        setClass(this.listenTab, 'active', s.listening);
+        const sneaking = str(self, 'posture', 'standing') === 'crouching';
+        setClass(this.sneakBtn, 'active', sneaking);
+        setText(this.sneakWord, sneaking ? 'SNEAKING' : 'SNEAK');
+        setClass(this.smellBtn, 'active', s.scenting);
+        setText(this.smellWord, s.scenting ? 'SMELLING' : 'SMELL');
+        setClass(this.listenBtn, 'active', s.listening);
+        setText(this.listenWord, s.listening ? 'LISTENING' : 'LISTEN');
         const tut = obj(self, 'tutorial');
+        if (s.snapshot && !this.liftedCurtain) {
+            this.liftedCurtain = true;
+            if (tut) {
+                const introKey = `${s.cellId}|${str(tut, 'origin')}`;
+                if (introKey !== this.seenIntroKey) {
+                    this.seenIntroKey = introKey;
+                    playIntroTitleCard({
+                        location: str(tut, 'location', s.cellName),
+                        title: str(tut, 'title', 'Opening'),
+                        subtitle: str(tut, 'subtitle'),
+                    });
+                }
+            } else {
+                liftIntroCurtain();
+            }
+        }
         const showTut = !!tut && !s.worldMap;
-        show(this.tutorialBar, showTut);
-        if (showTut) {
-            const step = Math.max(1, Math.trunc(num(tut, 'step', 1)));
-            const total = Math.max(1, Math.trunc(num(tut, 'total', 4)));
+        show(this.tutorialSkipBtn, showTut);
+        if (showTut && !s.battle) {
             const prompt = str(tut, 'prompt');
             const hint = str(tut, 'hint');
             const choices = arr(tut, 'choices').filter((x): x is string => typeof x === 'string' && x.length > 0);
-            const tKey = `${step}|${total}|${prompt}|${hint}|${choices.join('\0')}`;
+            const whisperText = hint || prompt;
+            const showWhisper = !!whisperText || choices.length > 0;
+            show(this.tutorialWhisper, showWhisper);
+            setClass(this.tutorialWhisper, 'top', choices.length === 0);
+            const tKey = `${whisperText}|${choices.join('\0')}`;
             if (tKey !== this.tutorialKey) {
                 this.tutorialKey = tKey;
-                this.tutorialPips.replaceChildren();
-                for (let i = 1; i <= total; ++i) {
-                    el('span', `tutorial-pip${i === step ? ' active' : i < step ? ' done' : ''}`, this.tutorialPips);
-                }
-                setText(this.tutorialPrompt, prompt);
-                setText(this.tutorialHint, hint);
-                show(this.tutorialHint, !!hint);
+                setText(this.tutorialPrompt, whisperText);
+                show(this.tutorialPrompt, !!whisperText);
                 this.tutorialChoices.replaceChildren();
                 choices.forEach((line, idx) => {
                     const btn = button('', 'tutorial-choice', this.tutorialChoices, () =>
@@ -411,6 +466,7 @@ export class Hud {
                 show(this.tutorialChoices, choices.length > 0);
             }
         } else {
+            show(this.tutorialWhisper, false);
             this.tutorialKey = '';
         }
         const activeModes: string[] = [];
@@ -418,10 +474,10 @@ export class Hud {
         if (s.listening) activeModes.push('LISTENING');
         show(this.senseBanner, activeModes.length > 0 && !s.worldMap && !s.battle);
         if (activeModes.length > 0) {
-            const detail = s.scenting && s.listening ? 'Stand still · trails & sound ripples'
-                : s.scenting ? 'Stand still · trails & scents slowly appear'
-                : 'Stand still · watch sound ripples from sources';
-            setText(this.senseBanner, `${activeModes.join(' + ')} · ${detail} (move to stop)`);
+            const detail = s.scenting && s.listening ? 'Stand still · trails & waves'
+                : s.scenting ? 'Stand still · scent trails waft in'
+                : 'Stand still · listen for ripples';
+            setText(this.senseBanner, `${activeModes.join(' + ')} · ${detail}`);
             setClass(this.senseBanner, 'scenting', s.scenting && !s.listening);
             setClass(this.senseBanner, 'listening', s.listening && !s.scenting);
         }
@@ -446,9 +502,11 @@ export class Hud {
         this.combat.update();
         this.fight.update();
         this.tie.update();
-        const activeQuests = this.questTracker.update();
+        const activeQuests = this.questTracker.update() + (tut ? 1 : 0);
         setText(this.journalCount, activeQuests ? String(activeQuests) : '');
-        this.journalButton.title = activeQuests ? `Journal · ${activeQuests} active quest${activeQuests === 1 ? '' : 's'}` : 'Journal: your stories under way, and what you have found out';
+        const jTip = activeQuests ? `Journal · ${activeQuests} active quest${activeQuests === 1 ? '' : 's'}` : 'Journal & Quests';
+        this.journalButton.title = jTip;
+        this.journalButton.dataset.tip = jTip;
         setClass(this.journalButton, 'unread', activeQuests > 0);
         this.originIntro.update();
         this.party.update();
@@ -513,16 +571,22 @@ export class Hud {
         }
         setText(this.lookWhat, look ? look.what : '');
         setText(this.lookWhy, look ? (look.why ? `  —  ${look.why}` : '') : 'Point at anything on the map to see what it is.');
-        // Beside the pointer too, after a moment's rest, unless a menu or sheet is open or the player turned it off.
-        const tip = !!look && !pointed && !s.battle && s.hoverTooltips && !s.modal && !s.contextTarget && s.clock - this.lookSince >= 0.15;
+        // Beside the pointer too, after a moment's rest, unless moving with keyboard, a menu/sheet is open, or turned off.
+        const tip = !!look && !pointed && !s.hoverHidden && !s.battle && s.hoverTooltips && !s.modal && !s.contextTarget && s.clock - this.lookSince >= 0.15;
         show(this.tooltip, tip);
         if (!tip || !look) return;
         setText(this.tipWhat, look.what);
         setText(this.tipWhy, look.why);
         const r = this.canvas.getBoundingClientRect();
-        const x = r.left + s.hover[0] + 16, y = r.top + s.hover[1] + 18;
-        setStyle(this.tooltip, 'left', `${Math.min(window.innerWidth - 290, x)}px`);
-        setStyle(this.tooltip, 'top', `${Math.min(window.innerHeight - 70, y)}px`);
+        const tipW = Math.max(180, this.tooltip.offsetWidth || 240);
+        const rawX = r.left + s.hover[0] + 16;
+        // Flip tooltip left of the pointer when near the east border so it never bleeds over the right sidebar!
+        const x = rawX + tipW > r.right - 8
+            ? Math.max(r.left + 8, r.left + s.hover[0] - tipW - 14)
+            : rawX;
+        const y = Math.min(r.bottom - 62, r.top + s.hover[1] + 18);
+        setStyle(this.tooltip, 'left', `${x}px`);
+        setStyle(this.tooltip, 'top', `${y}px`);
     }
 
     // ------------------------------------------------------------------ Who is in sight
@@ -709,7 +773,12 @@ export class Hud {
         setIcon(this.timeIcon, TimeIcons[time.icon], when);
         const weather = weatherIcon(e.weather, e.intensity, s.outdoors);
         const light = s.outdoors ? '' : e.illumination < 0.25 ? 'Unlit' : e.glowStrength > 0.05 ? `${upperFirst(e.lightingTone)} light` : '';
-        setIcon(this.weatherIcon, WeatherIcons[weather.icon], [weather.words, light].filter(Boolean).join(' · '));
+        // Hide the bright daytime sun icon when outdoor rain/storm/snow/overcast obscures the sky,
+        // so the top bar never displays a contradictory sun beside a raincloud; fold time-of-day into its tooltip.
+        const sunObscured = s.outdoors && e.phase === 'day' && time.icon === 'sun' && e.weather !== 'clear';
+        show(this.timeIcon, !sunObscured);
+        const weatherTip = [sunObscured ? when : '', weather.words, light].filter(Boolean).join(' · ');
+        setIcon(this.weatherIcon, WeatherIcons[weather.icon], weatherTip);
         const day = dayLabel(s.snapshot);
         setText(this.day, day);
         show(this.day, !!day);
@@ -719,8 +788,8 @@ export class Hud {
             setClass(icon, 'alert', alert);
         };
         sense('sight', e.sight);
-        sense('hearing', e.hearing, s.listening ? 'Actively listening (move to stop)' : s.movementHeard ? 'Unseen pawsteps nearby' : 'Click to listen', s.listening || s.movementHeard);
-        sense('scent', e.scent, s.scenting ? 'Actively scenting (move to stop)' : upperFirst(scentLabel(s.scentCues).replace(/^SCENT · /, '')), s.scenting || s.scentCues.length > 0);
+        sense('hearing', e.hearing, s.listening ? 'Actively listening (move to stop)' : s.movementHeard ? 'Unseen pawsteps nearby' : 'Click to listen', s.listening);
+        sense('scent', e.scent, s.scenting ? 'Actively scenting (move to stop)' : upperFirst(scentLabel(s.scentCues).replace(/^SCENT · /, '')), s.scenting);
         setClass(this.senseIcons.get('hearing')!, 'active', s.listening);
         setClass(this.senseIcons.get('scent')!, 'active', s.scenting);
     }

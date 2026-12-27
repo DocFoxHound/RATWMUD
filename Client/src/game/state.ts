@@ -101,12 +101,22 @@ export interface ScentInterestPoint {
     age?: number;
 }
 
+export interface AcousticField {
+    x0: number;
+    y0: number;
+    w: number;
+    h: number;
+    dist: Float32Array;
+    wallBounce: Uint8Array;
+}
+
 export interface SoundWave {
     x: number;
     y: number;
     bornAt: number;
     loudness: number; // 0.25..1.0
     kind: string;     // 'step' | 'voice' | 'fight'
+    field?: AcousticField;
 }
 
 export interface DiscoveredLandmarkPin {
@@ -354,6 +364,7 @@ export class GameState {
     mapOrigin: [number, number] = [0, 0];
     tileSize = 23;
     hover: [number, number] = [-1000, -1000];
+    hoverHidden = false;
     mapPan: [number, number] = [0, 0];
     // After a change of cell, the camera starts where the last one left the wolf on screen and slides home.
     cameraShift: [number, number] = [0, 0];
@@ -425,6 +436,8 @@ export class GameState {
     shopVersion = 0;
     /** Trade chosen on a keeper out of reach: walking there, the window opening on arrival (until the clock passes). */
     pendingTrade: {target: string; until: number} | null = null;
+    openContainerId = '';
+    pendingContainer: {id: string; x: number; y: number; until: number} | null = null;
     slashPick = 0;                          // The command/expression chosen in the popup above the box.
     slashDismissedAt = '';                  // Draft text at which the user hit Esc to hide the inline popup.
     stageCollapsed = false;                 // Whether the Scene Stage portrait strip at the foot of the map is tucked away.
@@ -722,7 +735,7 @@ export class GameState {
                 const sx = num(sp, 'x'), sy = num(sp, 'y');
                 const loud = Math.max(0.2, Math.min(1, num(sp, 'loudness', 0.6)));
                 const skind = str(sp, 'kind', 'step');
-                this.emitSoundWave(sx, sy, loud, skind, `srv:${Math.round(sx * 0.5)},${Math.round(sy * 0.5)}:${skind}`);
+                this.emitSoundWave(sx, sy, loud, skind, `snd:${Math.round(sx * 0.4)},${Math.round(sy * 0.4)}:${skind}`);
             }
         }
         const pulse = num(obj(s, 'self'), 'scentPulse');
@@ -876,7 +889,11 @@ export class GameState {
             }
             view.name = str(e, 'name');
             view.kind = str(e, 'kind', bool(e, 'npc') ? 'npc' : 'player');
-            view.state = str(e, 'state', str(e, 'posture', 'standing'));
+            const rawState = str(e, 'state');
+            const posture = str(e, 'posture', id === this.selfId ? str(self, 'posture') : '');
+            view.state = bool(e, 'downed')
+                ? 'downed'
+                : (rawState && rawState !== 'standing') ? rawState : (posture || rawState || 'standing');
             view.work = str(e, 'work');
             view.rel = str(e, 'rel');
             view.why = str(e, 'why');
@@ -941,6 +958,25 @@ export class GameState {
                 const e = this.entities.get(pending.target);
                 this.showToast(e ? `${e.name} can't be reached to trade just now.` : 'The keeper is no longer in sight.');
             }
+        }
+        // Walking over to a world container (chest / crate / stash): opens the container sheet once within reach.
+        if (this.pendingContainer) {
+            const pending = this.pendingContainer;
+            const ct = objects(s, 'containers').find(c => str(c, 'id') === pending.id);
+            const me = this.entities.get(this.selfId);
+            if (!ct || this.battle || this.clock > pending.until) {
+                this.pendingContainer = null;
+            } else if (me && Math.hypot(me.x - num(ct, 'x'), me.y - num(ct, 'y')) <= 2.25) {
+                this.pendingContainer = null;
+                this.send({type: 'stop'});
+                this.openContainerId = pending.id;
+                this.modal = 'container';
+                this.contextTarget = '';
+            }
+        }
+        if (this.modal === 'container' && !objects(s, 'containers').some(c => str(c, 'id') === this.openContainerId)) {
+            this.modal = '';
+            this.openContainerId = '';
         }
         this.applyFight();
     }
@@ -1836,7 +1872,7 @@ export class GameState {
             // Its bubble (the user, 2026-11-14): what was said, as far as this wolf heard it (the server sends only
             // that, and the speaker's id only when this wolf's screen shows them), trailing off past a length.
             const words = post.channel === 'ic' && !post.faint && post.kind === 'roleplay'
-                ? bubbleText(spokenWords(segments.map(part => ({kind: str(part, 'kind'), text: str(part, 'text')})), post.text)) : '';
+                ? bubbleText(spokenWords(segments.map(part => ({kind: str(part, 'kind'), text: str(part, 'text')})), post.text), 130) : '';
             if (words) {
                 const dur = Math.max(bubbleSeconds(words), post.expressionTimeline?.duration ?? 0);
                 view.said = words;
@@ -1899,15 +1935,16 @@ export class GameState {
                     if (e.self || e.beyond) continue;
                     const dist = Math.hypot(e.x - meStill.x, e.y - meStill.y);
                     if (dist > 28) continue;
-                    if (e.speaking) this.emitSoundWave(e.x, e.y, 0.85, 'voice', `ent:${e.id}:voice`);
-                    else if (e.moving) this.emitSoundWave(e.x, e.y, e.state === 'crouching' ? 0.28 : 0.65, 'step', `ent:${e.id}:step`);
+                    const sk = `snd:${Math.round(e.x * 0.4)},${Math.round(e.y * 0.4)}`;
+                    if (e.speaking) this.emitSoundWave(e.x, e.y, 0.85, 'voice', `${sk}:voice`);
+                    else if (e.moving) this.emitSoundWave(e.x, e.y, e.state === 'crouching' ? 0.28 : 0.62, 'step', `${sk}:step`);
                 }
             } else {
                 this.listeningStrength = Math.max(0, this.listeningStrength - dt / 0.55);
             }
         }
         if (this.soundWaves.length) {
-            this.soundWaves = this.soundWaves.filter(w => time - w.bornAt < 2.1);
+            this.soundWaves = this.soundWaves.filter(w => time - w.bornAt < 2.95);
         }
         const now = this.motionClock - this.motionOffset;
         for (const view of this.entities.values()) {
@@ -2222,15 +2259,20 @@ export class GameState {
             this.inspectedCharacter = {...this.inspectedCharacter, note: fields.text};
     }
 
-    /** Spawns a throttled water-droplet soundwave ripple at the sound's source (0.65s footstep rhythm). */
+    /** Spawns a throttled, natural-cadence soundwave pulse at an active sound source (footstep/speech/fight). */
     emitSoundWave(x: number, y: number, loudness: number, kind: string, key: string) {
-        const minGap = kind === 'voice' ? 0.95 : 0.65;
+        const minGap = kind === 'voice' ? 1.60 : kind === 'fight' ? 1.05 : 1.45;
         const prev = this.lastWaveAt.get(key) ?? -99;
         if (this.clock - prev < minGap) return;
+        // Also avoid stacking waves from nearly identical coordinates within a short beat.
+        for (let i = this.soundWaves.length - 1; i >= 0; --i) {
+            const w = this.soundWaves[i];
+            if (this.clock - w.bornAt < 0.95 && Math.hypot(w.x - x, w.y - y) < 2.2) return;
+        }
         this.lastWaveAt.set(key, this.clock);
         if (this.lastWaveAt.size > 120) this.lastWaveAt.clear();
         this.soundWaves.push({x, y, bornAt: this.clock, loudness, kind});
-        if (this.soundWaves.length > 48) this.soundWaves.shift();
+        if (this.soundWaves.length > 24) this.soundWaves.shift();
     }
 
     /** Toggles active Smell mode (stays active until the player moves or toggles off). */
@@ -2712,6 +2754,19 @@ export class GameState {
                 return true;
             }
         }
+        // Number keys 1–9 pick active tutorial reply choices when no radial menu, modal, dialogue, or combat is open.
+        if (!this.battle && !this.dialogue && !this.contextTarget) {
+            const tutChoices = arr(obj(obj(this.snapshot, 'self'), 'tutorial'), 'choices')
+                .filter((x): x is string => typeof x === 'string' && x.length > 0);
+            if (tutChoices.length > 0) {
+                const pick = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+                const idx = pick ? +pick[1] - 1 : -1;
+                if (idx >= 0 && idx < tutChoices.length) {
+                    this.send({type: 'tutorial_reply', index: idx});
+                    return true;
+                }
+            }
+        }
         // The fight screen's keys (doc 37): 1–8 its actions, Space to end the turn (ui/hud/combat.ts).
         if (this.battle && this.fightKeys?.(code)) return true;
         if (this.battle && (code === 'KeyQ' || code === 'KeyE')) {
@@ -2731,6 +2786,7 @@ export class GameState {
             return true;
         }
         if (MovementKeys.includes(code)) {
+            this.hoverHidden = true;
             this.heldKeys.add(code);
             this.pendingTrade = null;                // (Walking off: no window on arrival.)
             this.pendingDialogue = null;
@@ -2749,8 +2805,12 @@ export class GameState {
             this.modal = this.modal === page ? '' : page;
             return true;
         }
-        if (code === 'KeyL') {
+        if (code === 'KeyL' && !this.battle) {
             this.toggleListening();
+            return true;
+        }
+        if (code === 'KeyN' && !this.battle) {
+            this.toggleScenting();
             return true;
         }
         if (code === 'KeyX' && !this.battle) {
@@ -2930,6 +2990,7 @@ export class GameState {
 
     mouseMove(point: [number, number], alt: boolean) {
         this.hover = point;
+        this.hoverHidden = false;
         if (this.worldDrag) {
             const k = this.worldScaleShown || 1, d = this.worldDrag;
             d.moved = Math.max(d.moved, Math.hypot(point[0] - d.from[0], point[1] - d.from[1]));
@@ -3013,6 +3074,10 @@ export class GameState {
 
     /** A click. Returns where keyboard focus should go: the composer or the map. */
     mouseDown(point: [number, number], left: boolean, alt: boolean, ctrl: boolean): 'composer' | 'map' {
+        // Brief click-through guard right after combat ends so a click on a foe's final blow never walks you away!
+        if (left && !this.battle && !this.worldMap && !this.modal && this.clock - this.fightEndedAt < 0.55) {
+            return 'map';
+        }
         // Modifier clicks own map input, entities and doors included. An unavailable facing action must never fall
         // through into pathing, inspection or an action menu.
         // In a fight, pressing on one's own wolf on one's turn begins a drag to turn it (let go: mouseUp).
@@ -3083,6 +3148,7 @@ export class GameState {
             }
             this.movementPending = true;
             this.pendingTrade = null;
+            this.pendingContainer = null;
             this.send({type: 'path', x: wx, y: wy});
             return 'map';
         }
@@ -3108,6 +3174,23 @@ export class GameState {
         this.facingPreview = false;
         const a = h.action;
         if (a === 'hunt' || a === 'forage' || a === 'leaveHunt') this.send({type: a});   // Out in the wild (doc 41).
+        if (a === 'container') {
+            const ct = objects(this.snapshot, 'containers').find(c => str(c, 'id') === h.target);
+            if (!ct) return;
+            const me = this.entities.get(this.selfId);
+            const cx = num(ct, 'x'), cy = num(ct, 'y');
+            if (this.chat) this.setChat(false);
+            this.contextTarget = '';
+            if (me && Math.hypot(me.x - cx, me.y - cy) <= 2.65) {
+                this.pendingContainer = null;
+                this.openContainerId = h.target;
+                this.modal = 'container';
+            } else {
+                this.pendingContainer = {id: h.target, x: cx, y: cy, until: this.clock + 15};
+                this.send({type: 'path', x: cx, y: cy});
+            }
+            return;
+        }
         if (a === 'post') this.send({type: 'post'});   // A training ground's practice post (doc 53).
         if (a === 'groomSelf') this.send({type: 'groom', target: 'self'});   // Grooming oneself (doc 55, 7).
         if (a === 'board') this.send({type: 'board', verb: 'read'});   // The notice board (doc 54).

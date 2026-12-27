@@ -69,6 +69,8 @@ export class StoryPanel {
     }>();
     private channel = '';
     private stick = true;                   // Following the newest post (until the reader scrolls up).
+    private lastFeedH = 0;
+    private wasFighting = false;
 
     private portraits?: Portraits;
 
@@ -117,7 +119,15 @@ export class StoryPanel {
         this.empty = el('p', 'feed-empty', this.feed,
             'The scene is yours to enter. Listen to the room, approach someone, or press Enter to begin a conversation.');
         this.feed.addEventListener('scroll', () => {
-            this.stick = this.feed.scrollHeight - this.feed.scrollTop - this.feed.clientHeight < 24;
+            // Layout resizes (e.g. opening/closing combat pane) fire scroll events with a new clientHeight;
+            // keep auto-scroll pinned instead of detaching `this.stick`!
+            const h = this.feed.clientHeight;
+            if (h !== this.lastFeedH) {
+                this.lastFeedH = h;
+                if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
+                return;
+            }
+            this.stick = this.feed.scrollHeight - this.feed.scrollTop - h < 24;
         });
         const bar = el('div', 'composer-bar', this.root);
         this.mode = el('span', 'label', bar);
@@ -474,7 +484,7 @@ export class StoryPanel {
             else button('KNOCK', 'small', row, () => s.sendSocial({verb: 'knock', session: str(n, 'id')})).title =
                 'Ask to join: one of its wolves may let you in';
         }
-        if (ended) {
+        if (ended && !(bool(ended, 'fight') && obj(obj(s.snapshot, 'self'), 'tutorial'))) {
             const row = el('div', 'scene-ended', this.sceneBar);
             const fight = bool(ended, 'fight');
             const session = str(ended, 'id');
@@ -638,6 +648,19 @@ export class StoryPanel {
             for (const {row} of this.shown.values()) row.remove();
             this.shown.clear();
             this.stick = true;
+        }
+        const fighting = !!s.battle;
+        if (fighting !== this.wasFighting) {
+            this.wasFighting = fighting;
+            if (!fighting) {
+                // Re-pin the story feed to the bottom when combat closes so post-fight dialogue is never missed!
+                this.stick = true;
+            }
+        }
+        const hNow = this.feed.clientHeight;
+        if (hNow !== this.lastFeedH) {
+            this.lastFeedH = hNow;
+            if (this.stick) this.feed.scrollTop = this.feed.scrollHeight;
         }
         const keep = new Set<Post>();
         let waiting = 0, added = false;

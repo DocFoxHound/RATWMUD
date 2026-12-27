@@ -145,11 +145,21 @@ export function renderJournal(panel: HTMLElement, s: GameState) {
     const j = s.journalView;
     el('div', 'label gold', panel, 'THE JOURNAL');
     el('h1', '', panel, 'Your stories, and what you have found out');
-    // Stories (doc 58, 2): under way, then done.
+    // Stories (doc 58, 2): under way, then done. Include an active playable opening tutorial right at the top.
     const stories = arr(obj(s.snapshot, 'self'), 'journal').filter(isObject);
     const going = stories.filter(t => ['running', 'paused', 'draft'].includes(str(t, 'state')));
+    const tut = obj(obj(s.snapshot, 'self'), 'tutorial');
     el('div', 'label gold', panel, 'UNDER WAY');
-    if (!going.length) el('p', 'muted small', panel, 'No stories under way. Ties, residents\' troubles and good work start them.');
+    if (tut) {
+        const box = el('div', 'letter', panel);
+        const head = el('div', 'letter-head', box);
+        el('span', 'label', head, str(tut, 'title', 'Opening').toUpperCase());
+        el('span', 'muted small', head, ` · ${str(tut, 'location', 'Ridgemere')} · Opening Story`);
+        if (str(tut, 'subtitle')) el('div', 'muted small', box, str(tut, 'subtitle'));
+        const cur = str(tut, 'hint') || str(tut, 'prompt') || 'Continue through the opening scene.';
+        el('div', 'small', box, `● ${cur}`);
+    }
+    if (!going.length && !tut) el('p', 'muted small', panel, 'No stories under way. Ties, residents\' troubles and good work start them.');
     for (const t of going) renderStoryline(el('div', 'letter', panel), s, t);
     // Calls on this town's board (doc 58, 6): ask to join; its storyteller admits.
     const calls = arr(obj(obj(s.snapshot, 'self'), 'storyteller'), 'calls').filter(isObject);

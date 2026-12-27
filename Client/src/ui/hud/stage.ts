@@ -63,7 +63,7 @@ export class SceneStage {
     /** Gather wolves currently in our active scene or who spoke/emoted nearby recently. */
     private actors(): StageActor[] {
         const s = this.s;
-        if (s.battle || s.dialogue || s.cinematic.current || s.worldMap) return [];
+        if (s.battle || s.dialogue || s.cinematic.current || s.worldMap || obj(obj(s.snapshot, 'self'), 'tutorial')) return [];
 
         // Check active RP scene members from snapshot.self.social
         const social = obj(obj(s.snapshot, 'self'), 'social');

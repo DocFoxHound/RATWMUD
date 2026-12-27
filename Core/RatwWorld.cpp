@@ -6768,14 +6768,16 @@ std::vector<ScentInterestPoint> World::scentInterestWolves(const std::string& ob
         scent.clarity *= scentScale(other) * (activeSweep ? 1.25 : 1.0);
         if (scent.clarity <= (activeSweep ? 0.14 : 0.28))
             continue;
-        // Deterministic rough offset: sharper with high scent skill & high clarity, never exact wallhack coordinates.
+        // Client uses this purely for faint wind-borne air ribbons & sensory whisper (never as a radar blob on the enemy's tile!).
         const std::size_t h1 = std::hash<std::string>{}(otherId + ":" + std::to_string(bucket));
         const std::size_t h2 = std::hash<std::string>{}(otherId + "#" + std::to_string(bucket));
         const double ang = double(h1 % 3600) * (2.0 * Pi / 3600.0);
-        const double jitterMax = std::clamp(3.6 - 1.8 * skill - 1.1 * clamp01(scent.clarity), 1.0, 3.8);
-        const double jitterR = jitterMax * (0.35 + 0.65 * (double(h2 % 1000) / 1000.0));
-        const double ax = std::clamp(other.position.x + std::cos(ang) * jitterR, 0.5, std::max(0.5, double(c->width) - 0.5));
-        const double ay = std::clamp(other.position.y + std::sin(ang) * jitterR, 0.5, std::max(0.5, double(c->height) - 0.5));
+        const double jitterMax = std::clamp(3.8 - 1.5 * skill - 0.9 * clamp01(scent.clarity), 1.4, 4.0);
+        const double jitterR = jitterMax * (0.45 + 0.55 * (double(h2 % 1000) / 1000.0));
+        const double wx = std::cos(wind.direction) * wind.strength;
+        const double wy = std::sin(wind.direction) * wind.strength;
+        const double ax = std::clamp(other.position.x + wx * 2.2 + std::cos(ang) * jitterR, 0.5, std::max(0.5, double(c->width) - 0.5));
+        const double ay = std::clamp(other.position.y + wy * 2.2 + std::sin(ang) * jitterR, 0.5, std::max(0.5, double(c->height) - 0.5));
         const int strength = scent.clarity > .66 ? 3 : scent.clarity > .33 ? 2 : 1;
         out.push_back({"scent_w_" + std::to_string(h1 & 0xffffff), sneaking(other) ? "hiding_wolf" : "wolf", ax, ay, strength, scent.windborne, 0.0});
         if (out.size() >= 10)
@@ -6815,23 +6817,24 @@ std::vector<ScentInterestPoint> World::wolfTrailPoints(const std::string& observ
             if (s.cellId != observer->cellId)
                 continue;
             const double age = time_ - s.at;
-            // Strictly delayed trail behind where the wolf WERE (never leaks live tile coordinates!).
-            if (age < 2.2 || age > 22.0)
+            // Strictly time-delayed fading trail behind where the wolf WAS (3.6s..28s, drifting gently downwind).
+            if (age < 3.6 || age > 28.0)
                 continue;
             const double dx = s.x - observer->position.x, dy = s.y - observer->position.y;
             const double dist = std::hypot(dx, dy);
             const double wx = std::cos(wind.direction) * wind.strength;
             const double wy = std::sin(wind.direction) * wind.strength;
             const double windDot = dist > 0.01 ? ((dx / dist) * (-wx) + (dy / dist) * (-wy)) : 0.0;
-            const double reach = maxDist * (1.0 + 0.3 * std::max(0.0, windDot)) * scale;
+            const double reach = maxDist * (1.0 + 0.35 * std::max(0.0, windDot)) * scale;
             if (dist > reach)
                 continue;
             const std::size_t h = std::hash<std::string>{}(wolfId + "@" + std::to_string(std::int64_t(s.at * 2.0)));
             const double ang = double(h % 3600) * (2.0 * Pi / 3600.0);
-            const double fuzz = std::clamp(1.7 - 1.0 * skill, 0.35, 1.7) * (0.4 + 0.6 * (double((h >> 8) % 100) / 100.0));
-            const double px = std::clamp(s.x + std::cos(ang) * fuzz, 0.5, std::max(0.5, double(c->width) - 0.5));
-            const double py = std::clamp(s.y + std::sin(ang) * fuzz, 0.5, std::max(0.5, double(c->height) - 0.5));
-            const double fresh = clamp01(1.0 - (age - 2.2) / 19.8);
+            const double fuzz = std::clamp(1.8 - 0.9 * skill, 0.45, 1.8) * (0.45 + 0.55 * (double((h >> 8) % 100) / 100.0));
+            const double drift = 0.4 + age * 0.09;
+            const double px = std::clamp(s.x + wx * drift + std::cos(ang) * fuzz, 0.5, std::max(0.5, double(c->width) - 0.5));
+            const double py = std::clamp(s.y + wy * drift + std::sin(ang) * fuzz, 0.5, std::max(0.5, double(c->height) - 0.5));
+            const double fresh = clamp01(1.0 - (age - 3.6) / 24.4);
             const int strength = fresh > 0.66 ? 3 : fresh > 0.33 ? 2 : 1;
             out.push_back({"scent_tr_" + std::to_string(h & 0xffffff), "wolf_trail", px, py, strength, windDot > 0.2, age});
         }
@@ -6890,6 +6893,7 @@ bool World::createInstanceCell(const std::string& cellId, const std::string& nam
                         ? "Rain lashes the crooked eaves and slick cobbles of Ridgemere's Sump."
                         : description;
     c.outdoors = outdoors;
+    c.region = "Ridgemere";
     c.weather = weather;
     c.usual = weather;
     c.seasonalWeather = false;
@@ -6924,6 +6928,7 @@ bool World::cloneInstanceRegion(const std::string& sourceCellId, const std::stri
     c.name = name.empty() ? src->name : name;
     c.description = description.empty() ? src->description : description;
     c.outdoors = src->outdoors;
+    c.region = (src->region.empty() || src->region == "unassigned") ? std::string("Ridgemere") : src->region;
     c.weather = weather;
     c.usual = weather;
     c.seasonalWeather = false;
@@ -6970,6 +6975,9 @@ void World::removeInstanceCell(const std::string& cellId)
     landmarks_.erase(std::remove_if(landmarks_.begin(), landmarks_.end(),
                                     [&](const Landmark& l) { return l.cellId == cellId; }),
                      landmarks_.end());
+    containers_.erase(std::remove_if(containers_.begin(), containers_.end(),
+                                     [&](const WorldContainer& ct) { return ct.cellId == cellId; }),
+                      containers_.end());
     cells_.erase(cellId);
     views_.clear();
     entitiesChanged();
@@ -7044,7 +7052,10 @@ Result World::startTutorialBattle(const std::string& attacker, const std::string
 {
     settleUntil_.erase(attacker);
     settleUntil_.erase(target);
-    return startBattle(attacker, target, false, "spar");
+    // Use real "death" ("until one goes down") terms so defeated tutorial foes genuinely go DOWN on the cobbles
+    // instead of yielding & standing right back up! (No assault crime occurs inside inst_ cells.)
+    // Keep brisk pace by default (players can press P anytime to toggle Roleplay Pace).
+    return startBattle(attacker, target, false, "death");
 }
 
 void World::endTutorialBattle(const std::string& playerId)
@@ -7066,6 +7077,114 @@ void World::reviveTutorialEntity(const std::string& id, double health)
 {
     if (auto* e = entity(id))
         standUp(*e, health);
+}
+
+WorldContainer& World::addContainer(WorldContainer container)
+{
+    for (auto& existing : containers_)
+    {
+        if (existing.id == container.id)
+        {
+            existing = std::move(container);
+            return existing;
+        }
+    }
+    containers_.push_back(std::move(container));
+    return containers_.back();
+}
+
+const WorldContainer* World::container(const std::string& id) const
+{
+    for (const auto& ct : containers_)
+        if (ct.id == id)
+            return &ct;
+    return nullptr;
+}
+
+std::vector<const WorldContainer*> World::containersIn(const std::string& cellId) const
+{
+    std::vector<const WorldContainer*> out;
+    for (const auto& ct : containers_)
+        if (ct.cellId == cellId)
+            out.push_back(&ct);
+    return out;
+}
+
+Result World::takeFromContainer(const std::string& entityId, const std::string& containerId,
+                                const std::string& itemId, bool takeAll)
+{
+    auto* e = entity(entityId);
+    if (!e || e->dead)
+        return {false, "No such character.", {}};
+    auto it = std::find_if(containers_.begin(), containers_.end(),
+                           [&](const WorldContainer& ct) { return ct.id == containerId; });
+    if (it == containers_.end() || it->cellId != e->cellId)
+        return {false, "There is no such container here.", {}};
+    if (std::hypot(e->position.x - it->x, e->position.y - it->y) > 2.9)
+        return {false, "Move closer to open " + it->name + ".", {}};
+    if (it->locked)
+        return {false, it->name + " is locked.", {}};
+    if (it->items.empty())
+        return {false, it->name + " is empty.", {}};
+
+    std::vector<std::string> takenNames;
+    auto grantItem = [&](const std::string& id, int qty) {
+        if (qty <= 0)
+            return false;
+        if (!society_.canCreate(entityId, id, qty))
+            return false;
+        society_.create(entityId, id, qty, "taken from " + it->name);
+        // Auto-equip wearable gear into the first free matching slot when empty (e.g. starting satchel / leg guards).
+        if (const auto* wear = items::wearable(id))
+        {
+            for (const auto& slot : items::slotsFor(*wear))
+            {
+                if (!e->worn.count(slot) || e->worn[slot].empty())
+                {
+                    e->worn[slot] = id;
+                    break;
+                }
+            }
+        }
+        const auto* cat = items::good(id);
+        std::string label = cat && !cat->name.empty() ? cat->name : id;
+        if (qty > 1)
+            label += " (x" + std::to_string(qty) + ")";
+        takenNames.push_back(std::move(label));
+        return true;
+    };
+
+    if (takeAll)
+    {
+        for (auto itemIt = it->items.begin(); itemIt != it->items.end();)
+        {
+            if (grantItem(itemIt->first, itemIt->second))
+                itemIt = it->items.erase(itemIt);
+            else
+                ++itemIt;
+        }
+    }
+    else
+    {
+        auto itemIt = std::find_if(it->items.begin(), it->items.end(),
+                                   [&](const auto& p) { return p.first == itemId; });
+        if (itemIt == it->items.end())
+            return {false, "That item is no longer in " + it->name + ".", {}};
+        if (grantItem(itemIt->first, itemIt->second))
+            it->items.erase(itemIt);
+    }
+
+    if (takenNames.empty())
+        return {false, "Could not take anything from " + it->name + ".", {}};
+    refreshLoad(*e);
+    std::string summary;
+    for (std::size_t i = 0; i < takenNames.size(); ++i)
+    {
+        if (i > 0)
+            summary += (i + 1 == takenNames.size() ? " and " : ", ");
+        summary += takenNames[i];
+    }
+    return {true, "You take " + summary + " from " + it->name + ".", containerId};
 }
 
 std::vector<ScentCue> World::scentCues(const std::string& observerId) const
