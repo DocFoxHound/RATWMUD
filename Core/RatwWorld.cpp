@@ -444,8 +444,17 @@ double paceSpeed(const Entity& actor)
     const double full = step::paceSpeed(clamp01(effectiveDexterity(actor) / 100.0), pace);
     // Injuries that outlast a fight (doc 38): a hurt leg takes off the speed above a walk, and a badly hurt one the walk.
     const auto hurt = injury::effects(actor.injuries);
-    return (limping || hurt.slowWalk ? 2.0 : step::WalkSpeed) +
-           (full - step::WalkSpeed) * battle::injuryFactor(std::clamp(actor.hurt, 0.0, 100.0)) * hurt.sprint;
+    double spd = (limping || hurt.slowWalk ? 2.0 : step::WalkSpeed) +
+                 (full - step::WalkSpeed) * battle::injuryFactor(std::clamp(actor.hurt, 0.0, 100.0)) * hurt.sprint;
+    // Severe acute injuries (2+ moderate/severe wounds, or explicit injured speedCap) cap movement speed at half at most!
+    int acuteModerate = 0;
+    for (const auto& inj : actor.injuries)
+        if (inj.kind == "acute" && injury::severityNow(inj) >= 2)
+            ++acuteModerate;
+    double cap = std::clamp(actor.speedCap, 0.2, 1.0);
+    if (acuteModerate >= 2 || hurt.slowWalk)
+        cap = std::min(cap, 0.5);
+    return spd * cap;
 }
 
 World::World()
@@ -1451,6 +1460,9 @@ bool World::shown(const Entity& o, const Entity& s, double range, const screen::
     if (!sameBattle && distance(o.position, s.position) > 1.5 && !lineOfSight(o.cellId, o.position, s.position))
         return false;
     // One hiding is made out only within sight range along a clear line, by stealth & skill (doc 40).
+    // Party members can ALWAYS see their sneaking party mates within clear LOS!
+    if (partyTogether_ && partyTogether_(o.id, s.id))
+        return true;
     return !sneaking(s) || visionClarity(o, s, range) > 0;
 }
 bool World::shown(const std::string& observerId, const std::string& sourceId) const
@@ -6910,6 +6922,7 @@ bool World::createInstanceCell(const std::string& cellId, const std::string& nam
             c.tiles.push_back(terrainInfo(glyph) ? fromGlyph(glyph) : fromGlyph('.'));
     }
     cells_[cellId] = std::move(c);
+    cellsById_ = {};
     views_.clear();
     entitiesChanged();
     return true;
@@ -6944,6 +6957,7 @@ bool World::cloneInstanceRegion(const std::string& sourceCellId, const std::stri
             else
                 c.tiles.push_back(fromGlyph('.'));
     cells_[cellId] = std::move(c);
+    cellsById_ = {};
     views_.clear();
     entitiesChanged();
     return true;
@@ -6979,6 +6993,7 @@ void World::removeInstanceCell(const std::string& cellId)
                                      [&](const WorldContainer& ct) { return ct.cellId == cellId; }),
                       containers_.end());
     cells_.erase(cellId);
+    cellsById_ = {};
     views_.clear();
     entitiesChanged();
 }
@@ -7050,12 +7065,69 @@ bool World::inVisionCone(const Entity& watcher, const Entity& target) const
 
 Result World::startTutorialBattle(const std::string& attacker, const std::string& target)
 {
+    return startScriptedBattle(attacker, target, {});
+}
+
+Result World::startScriptedBattle(const std::string& attacker, const std::string& target,
+                                  const std::vector<std::string>& extraFoes)
+{
     settleUntil_.erase(attacker);
     settleUntil_.erase(target);
-    // Use real "death" ("until one goes down") terms so defeated tutorial foes genuinely go DOWN on the cobbles
+    for (const auto& fid : extraFoes)
+    {
+        settleUntil_.erase(fid);
+        if (auto* fe = entity(fid); fe && fe->npc && fid != attacker && fid != target)
+            fe->leaderId = attacker;
+    }
+    // Use real "death" ("until one goes down") terms so defeated foes genuinely go DOWN on the cobbles
     // instead of yielding & standing right back up! (No assault crime occurs inside inst_ cells.)
     // Keep brisk pace by default (players can press P anytime to toggle Roleplay Pace).
     return startBattle(attacker, target, false, "death");
+}
+
+bool World::findWalkableNear(const std::string& cellId, Vec2 preferred, Vec2& out)
+{
+    if (!ensureLoaded(cellId).ok)
+        return false;
+    const auto* c = cell(cellId);
+    if (!c || c->width <= 0 || c->height <= 0)
+        return false;
+    const int cx = std::clamp(int(std::floor(preferred.x)), 0, c->width - 1);
+    const int cy = std::clamp(int(std::floor(preferred.y)), 0, c->height - 1);
+    const auto okTile = [&](int tx, int ty) -> bool {
+        if (tx < 0 || ty < 0 || tx >= c->width || ty >= c->height)
+            return false;
+        const auto* t = c->tile(tx, ty);
+        if (!t || t->solid)
+            return false;
+        const Vec2 at{tx + 0.5, ty + 0.5};
+        return passable(cellId, at, t);
+    };
+    const int maxR = std::max(c->width, c->height);
+    for (int r = 0; r <= std::min(maxR, 36); ++r)
+    {
+        for (int dy = -r; dy <= r; ++dy)
+        {
+            for (int dx = -r; dx <= r; ++dx)
+            {
+                if (std::abs(dx) != r && std::abs(dy) != r)
+                    continue;
+                if (okTile(cx + dx, cy + dy))
+                {
+                    out = {cx + dx + 0.5, cy + dy + 0.5};
+                    return true;
+                }
+            }
+        }
+    }
+    for (int ty = 1; ty < c->height - 1; ++ty)
+        for (int tx = 1; tx < c->width - 1; ++tx)
+            if (okTile(tx, ty))
+            {
+                out = {tx + 0.5, ty + 0.5};
+                return true;
+            }
+    return false;
 }
 
 void World::endTutorialBattle(const std::string& playerId)
@@ -7134,15 +7206,19 @@ Result World::takeFromContainer(const std::string& entityId, const std::string& 
         if (!society_.canCreate(entityId, id, qty))
             return false;
         society_.create(entityId, id, qty, "taken from " + it->name);
-        // Auto-equip wearable gear into the first free matching slot when empty (e.g. starting satchel / leg guards).
-        if (const auto* wear = items::wearable(id))
+        // Only auto-equip wearable gear when the container explicitly requests it (default false so guided
+        // tutorials and normal chests place items in Belongings for the player to equip themselves!).
+        if (it->autoEquip)
         {
-            for (const auto& slot : items::slotsFor(*wear))
+            if (const auto* wear = items::wearable(id))
             {
-                if (!e->worn.count(slot) || e->worn[slot].empty())
+                for (const auto& slot : items::slotsFor(*wear))
                 {
-                    e->worn[slot] = id;
-                    break;
+                    if (!e->worn.count(slot) || e->worn[slot].empty())
+                    {
+                        e->worn[slot] = id;
+                        break;
+                    }
                 }
             }
         }

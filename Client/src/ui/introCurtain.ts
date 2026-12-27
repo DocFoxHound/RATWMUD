@@ -59,10 +59,13 @@ export function fadeToBlackBeforeEnter(onBlack: () => void) {
 }
 
 /** Reveals the quest & location title card over the black screen, holds, then fades gently into the live game. */
-export function playIntroTitleCard(spec: IntroCardSpec) {
+export function playIntroTitleCard(spec: IntroCardSpec, holdMs = 3100) {
     if (!ensureDom() || !curtain || !card || !locEl || !titleEl || !subEl) return;
     clearTimers();
     showingCard = true;
+    const hideTitleAt = Math.max(2400, holdMs);
+    const liftAt = hideTitleAt + 750;
+    const doneAt = liftAt + 1250;
     locEl.textContent = spec.location;
     titleEl.textContent = spec.title;
     subEl.textContent = spec.subtitle ?? '';
@@ -78,16 +81,16 @@ export function playIntroTitleCard(spec: IntroCardSpec) {
     // Hold the title card so the player absorbs the location & quest title, then fade title out.
     timers.push(window.setTimeout(() => {
         card?.classList.remove('visible');
-    }, 3100));
+    }, hideTitleAt));
     // Once the letters have faded, smoothly lift the black curtain into the rain-slick world.
     timers.push(window.setTimeout(() => {
         curtain?.classList.add('fading-out');
         curtain?.classList.remove('opaque');
-    }, 3850));
+    }, liftAt));
     timers.push(window.setTimeout(() => {
         showingCard = false;
         curtain?.classList.remove('active', 'fading-out', 'opaque');
-    }, 5100));
+    }, doneAt));
 }
 
 /** Smoothly lifts the black curtain (used when entering normal open world without a title card, or on lobby error). */
@@ -108,4 +111,55 @@ export function resetIntroCurtain() {
     if (!curtain || !card) return;
     card.classList.remove('visible');
     curtain.classList.remove('active', 'opaque', 'fading-out');
+}
+
+export interface ScreenFadeSpec {
+    mode: 'in' | 'out' | 'title';
+    title?: string;
+    subtitle?: string;
+    location?: string;
+    durationMs?: number;
+}
+
+/** Plays a Story Maker / cutscene screen transition: slow fade-in from black, fade-to-black, or full title card. */
+export function playScreenFade(spec: ScreenFadeSpec) {
+    if (!ensureDom() || !curtain || !card || !locEl || !titleEl || !subEl) return;
+    clearTimers();
+    const dur = Math.max(400, Math.min(6000, spec.durationMs ?? 1800));
+    if (spec.mode === 'title') {
+        playIntroTitleCard({
+            location: spec.location ?? '',
+            title: spec.title ?? 'RUN AGAINST THE WORLD',
+            subtitle: spec.subtitle ?? '',
+        }, Math.max(3600, dur - 400));
+        return;
+    }
+    if (spec.mode === 'out') {
+        showingCard = true;
+        card.classList.remove('visible');
+        curtain.style.transitionDuration = `${dur}ms`;
+        curtain.classList.remove('fading-out');
+        curtain.classList.add('active');
+        void curtain.offsetWidth;
+        curtain.classList.add('opaque');
+        return;
+    }
+    // mode === 'in': start dark and slowly fade into the world (e.g., Sump awakening / shoreline wake-up).
+    showingCard = true;
+    card.classList.remove('visible');
+    curtain.style.transitionDuration = '0ms';
+    curtain.classList.remove('fading-out');
+    curtain.classList.add('active', 'opaque');
+    void curtain.offsetWidth;
+    timers.push(window.setTimeout(() => {
+        if (!curtain) return;
+        curtain.style.transitionDuration = `${dur}ms`;
+        curtain.classList.add('fading-out');
+        curtain.classList.remove('opaque');
+    }, 180));
+    timers.push(window.setTimeout(() => {
+        showingCard = false;
+        if (curtain) curtain.style.transitionDuration = '';
+        curtain?.classList.remove('active', 'fading-out', 'opaque');
+    }, dur + 260));
 }

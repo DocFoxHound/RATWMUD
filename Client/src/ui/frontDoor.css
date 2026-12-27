@@ -14,6 +14,15 @@
 .door .door-actions { align-items: stretch; }
 .door-footnote { position: relative; z-index: 3; }
 
+/* Subtle main menu music toggle tucked in the top-right corner of the front door. */
+.door .door-music-btn { position: fixed; top: 14px; right: 16px; z-index: 20; margin: 0; padding: 6px 12px;
+    font: 11px/1 'RATW Mono', monospace; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--gold); background: rgba(16, 24, 25, .78); border: 1px solid var(--door-line);
+    border-radius: 999px; cursor: pointer; backdrop-filter: blur(4px);
+    transition: background .15s ease, border-color .15s ease, color .15s ease, opacity .15s ease; }
+.door .door-music-btn:hover { background: rgba(34, 48, 43, .92); border-color: rgba(217, 182, 123, .6); color: #f6e7c4; }
+.door .door-music-btn.muted { color: var(--muted); opacity: .78; border-color: rgba(255, 255, 255, .14); }
+
 /* The title screen. */
 .title-screen, .menu-screen, .servers-screen { position: relative; flex: 1; min-height: 0; display: flex; }
 .title-art, .menu-art { position: absolute; left: -42px; bottom: -6px; width: 1040px; height: auto; pointer-events: none; z-index: 0;

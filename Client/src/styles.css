@@ -193,7 +193,7 @@ html, body { margin: 0; height: 100%; background: var(--ink); color: var(--paper
 .senses { color: var(--muted); line-height: 1.5; }
 /* The status screen (doc 33), laid out as an equipment screen: stats | the wolf and its slots | condition; belongings below. */
 .sheet.wide { width: min(1280px, 96vw); }
-.rpg { display: grid; grid-template-columns: minmax(240px, 0.9fr) minmax(400px, 1.6fr) minmax(220px, 0.9fr); gap: 16px; margin: 12px 0 14px; align-items: start; }
+.rpg { display: grid; grid-template-columns: minmax(225px, 0.88fr) minmax(380px, 1.38fr) minmax(275px, 1.08fr); gap: 14px; margin: 10px 0 12px; align-items: start; }
 .rpg-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .rpg-box { background: var(--ink); border: 1px solid #34443e; border-radius: 4px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rpg-meter { cursor: help; }
@@ -223,7 +223,13 @@ button.rpg-slot:disabled { cursor: not-allowed; opacity: .75; }
     -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .rpg-slot-empty { font-size: 13px; color: #5d6c66; font-style: italic; }
 .rpg-pack { display: grid; grid-template-columns: 1fr minmax(240px, 320px); gap: 14px; align-items: start; }
+.rpg-col .rpg-pack { grid-template-columns: 1fr; gap: 10px; }
 .rpg-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.rpg-col .rpg-items { grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 6px; }
+.rpg-col .rpg-item { padding: 7px 4px 6px; gap: 4px; }
+.rpg-col .rpg-item .item-icon { width: 34px; height: 34px; }
+.rpg-col .rpg-item .item-icon::after { font-size: 18px; }
+.rpg-col .rpg-detail { min-height: 82px; padding: 10px; }
 .rpg-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px 8px; background: var(--panel);
     border: 1px solid #34443e; border-radius: 4px; color: var(--paper); font: inherit; cursor: pointer; }
 .rpg-item:hover { outline: 1px solid var(--sage); }
@@ -293,7 +299,9 @@ button.rpg-slot:disabled { cursor: not-allowed; opacity: .75; }
 .sheet h1 { margin: 0 0 6px; font-weight: 500; font-size: 32px; }
 .sheet p { margin: 0; line-height: 1.6; }
 .sheet .pre { white-space: pre-line; }
-.sheet .close { position: absolute; top: 14px; right: 16px; width: 44px; height: 40px; font-size: 22px; background: var(--raised); }
+.sheet .close { position: sticky; top: 0; align-self: flex-end; margin: -12px -16px -40px 0; z-index: 8;
+    width: 44px; height: 40px; flex: none; font-size: 22px; background: var(--raised);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45); }
 .sheet .big { font-size: 22px; }
 .sheet-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 8px 0; }
 .sheet-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

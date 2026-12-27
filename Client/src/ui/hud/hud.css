@@ -18,11 +18,11 @@
 .map-titles { flex: 1; }
 @media (max-width: 1400px) {
     .map-titles > .label:first-child { display: none; }
-    .map-head { gap: 6px; }
-    .map-place { font-size: 15.5px; }
-    .map-head .tab { padding: 4px 7px; font-size: 11px; }
+    .map-head { gap: 5px; }
+    .map-place { font-size: 15px; }
+    .map-head .tab { padding: 3px 6px; font-size: 10.5px; }
     .senses-icons { padding-left: 5px; }
-    .keys-help { margin-left: 0; }
+    .keys-help { margin-left: 4px; margin-right: 4px; }
 }
 
 /* The pages, where the top bar was: a row of compact icon + label buttons at the top of the side, with instant CSS hover tips. */
@@ -514,7 +514,7 @@
 
 /* Subtle floating tutorial whisper & reply pills overlaid cleanly at bottom-center of the map
    (never shifts map height or triggers stray tile hover tooltips) */
-.tutorial-skip-link { color: var(--muted); font-size: 9.5px; opacity: .72; padding: 3px 6px !important; white-space: nowrap; }
+.tutorial-skip-link { color: var(--muted); font-size: 9.5px; opacity: .72; padding: 3px 6px !important; margin-left: 2px; white-space: nowrap; }
 .tutorial-skip-link:hover { opacity: 1; color: var(--paper); }
 .tutorial-whisper { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6;
     pointer-events: none; max-width: calc(100% - 28px);
@@ -563,3 +563,65 @@
 .intro-curtain-rule { width: 88px; height: 1px; margin: 16px 0 14px;
     background: linear-gradient(90deg, transparent, rgba(217, 182, 123, .75), transparent); }
 .intro-curtain-subtitle { font-size: 13.5px; letter-spacing: .08em; color: rgba(203, 211, 204, .78); }
+
+/* Expressive Cutscene Dialogue Popup (cutsceneDialogue.ts) */
+.cutscene-popup-wrap { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 14;
+    display: flex; justify-content: center; pointer-events: none; }
+.cutscene-popup { pointer-events: auto; width: min(740px, 100%); display: flex; gap: 18px; align-items: stretch;
+    padding: 16px 20px; border-radius: 9px; cursor: pointer;
+    background: linear-gradient(180deg, rgba(20, 29, 29, .97), rgba(11, 17, 18, .98));
+    border: 1px solid rgba(217, 182, 123, .52); border-top: 2.5px solid var(--gold);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .72), 0 0 28px rgba(217, 182, 123, .12);
+    animation: hud-fanfare-rise .26s cubic-bezier(.2, .8, .2, 1) both; }
+.cutscene-popup.no-portrait { width: min(740px, 100%); min-height: 204px; padding: 18px 24px; }
+.cutscene-popup.beat-pulse .cutscene-line { animation: cutscene-beat-in .22s ease-out both; }
+@keyframes cutscene-beat-in { from { opacity: .25; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.cutscene-portrait-col { flex: none; width: 158px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.cutscene-face { --mood: #8aa395; --mood-tint: transparent; --talk: 0;
+    position: relative; width: 156px; height: 170px; border-radius: 12px; overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, rgba(255, 248, 232, .07), rgba(9, 14, 15, .86));
+    transform-origin: 50% 90%; will-change: transform;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 55%, transparent),
+                0 0 calc(6px + var(--talk) * 14px) rgba(217, 182, 123, .28); }
+.cutscene-face canvas, .map .cutscene-face canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cutscene-portrait-col.emo-shift .cutscene-face { animation: emo-pop .3s cubic-bezier(.22, 1, .36, 1); }
+.cutscene-emo-badge { font: 10px/1.15 'RATW Mono', monospace; letter-spacing: .12em; color: var(--gold);
+    padding: 2px 9px; border-radius: 999px; background: rgba(217, 182, 123, .14);
+    border: 1px solid rgba(217, 182, 123, .34); }
+.cutscene-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+.cutscene-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cutscene-speaker { font: 13px/1.2 'RATW Mono', monospace; letter-spacing: .16em; color: var(--gold); font-weight: 600; }
+.cutscene-line { margin: 0; font-size: 16.5px; line-height: 1.52; color: #f4eedf; min-height: 2.6em; }
+.cutscene-choices { display: flex; flex-direction: column; gap: 7px; margin-top: 2px; }
+.game .cutscene-choice { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 13px;
+    text-align: left; font-size: 14px; color: #f7ecd2; cursor: pointer;
+    background: rgba(29, 42, 39, .92); border: 1px solid rgba(217, 182, 123, .45); border-radius: 6px;
+    transition: background .13s ease, border-color .13s ease, transform .08s ease; }
+.game .cutscene-choice:hover { background: rgba(48, 66, 58, .98); border-color: var(--gold); color: #fffaf0; transform: translateX(2px); }
+.cutscene-choice-num { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+    border-radius: 50%; flex: none; background: var(--gold); color: var(--ink); font: 11px/1 'RATW Mono', monospace; font-weight: 700; }
+.cutscene-foot { display: flex; justify-content: flex-end; }
+.game .cutscene-continue { padding: 6px 14px; font: 11.5px/1 'RATW Mono', monospace; letter-spacing: .1em;
+    text-transform: uppercase; color: #f6e7c4; background: rgba(217, 182, 123, .16);
+    border: 1px solid rgba(217, 182, 123, .55); border-radius: 5px; cursor: pointer; opacity: .72;
+    transition: opacity .16s ease, background .14s ease; }
+.game .cutscene-continue.ready, .game .cutscene-continue:hover { opacity: 1; background: rgba(217, 182, 123, .28); }
+
+/* Interactive Tutorial / Story Maker UI Spotlight Overlay (spotlight.ts) */
+.tut-spotlight-layer { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
+.tut-spotlight-ring { position: fixed; border-radius: 7px; border: 2px solid #f4cf7a;
+    box-shadow: 0 0 0 2px rgba(10, 16, 17, .65), 0 0 18px rgba(244, 207, 122, .8), inset 0 0 12px rgba(244, 207, 122, .22);
+    animation: tut-pulse 1.35s ease-in-out infinite; }
+.tut-spotlight-ring.round { border-radius: 50%; }
+.tut-spotlight-label { position: fixed; transform: translate(-50%, -100%); max-width: 320px;
+    padding: 5px 12px; border-radius: 999px; font: 11.5px/1.25 'RATW Sans', sans-serif; color: #fff6de;
+    background: rgba(14, 21, 22, .95); border: 1px solid rgba(244, 207, 122, .75);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .65); white-space: nowrap; }
+.tut-spotlight-label.below { transform: translate(-50%, 0); }
+@keyframes tut-pulse {
+    0%, 100% { transform: scale(1); opacity: .95; }
+    50% { transform: scale(1.045); opacity: 1; }
+}
+.injury-speed-warn { margin: 4px 0 6px; padding: 6px 10px; border-radius: 4px;
+    background: rgba(214, 98, 84, .18); border: 1px solid rgba(224, 105, 94, .6);
+    color: #f6bbb2; font-size: 12px; font-weight: 500; }

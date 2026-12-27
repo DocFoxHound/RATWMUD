@@ -18,6 +18,7 @@ import {Expressions, type ExpressionId} from '../game/expressions.ts';
 import {artCache, sendPortrait, squarePixels} from './artwork.ts';
 import {ask, askText} from './dialog.ts';
 import {fadeToBlackBeforeEnter, resetIntroCurtain} from './introCurtain.ts';
+import {menuMusic} from './menuMusic.ts';
 import {EditorDoor} from './editorDoor.ts';
 import {currentLayerColour, layerChanged, nameProblem, NameMost, resetLayer, resetLayers, setLayerColour, tierCards} from './creatorRules.ts';
 import {hostOf, type EditorBridge} from '../net/editor.ts';
@@ -272,6 +273,7 @@ export class FrontDoor {
     private layerGroup: string = DollLayerGroups[0];     // Which body region is shown in the Layers tab.
     private timer: number;
     private send: (command: Json) => void;
+    private stopMusicWatch: (() => void) | null = null;
 
     constructor(parent: HTMLElement, send: (command: Json) => void, options: DoorOptions = {}) {
         this.send = send;
@@ -298,7 +300,26 @@ export class FrontDoor {
             this.body, this.status,
             el('p', {className: 'door-footnote'}, options.footnote ?? (central ? ''
                 : 'LOCAL TEST ACCOUNTS ONLY · This connection is not encrypted yet. Use a unique test password, never a real one.')));
-        this.root = el('div', {className: 'door'}, stage);
+        const musicBtn = el('button', {
+            type: 'button',
+            className: 'door-music-btn',
+            title: 'Toggle main menu music',
+        });
+        const syncMusicBtn = () => {
+            const muted = menuMusic.isMuted();
+            musicBtn.textContent = muted ? '♪ Muted' : '♪ Music';
+            musicBtn.classList.toggle('muted', muted);
+            musicBtn.setAttribute('aria-pressed', String(!muted));
+        };
+        musicBtn.addEventListener('click', () => {
+            menuMusic.toggleMute();
+            syncMusicBtn();
+        });
+        this.stopMusicWatch = menuMusic.onChange(syncMusicBtn);
+        menuMusic.enterMenu();
+        syncMusicBtn();
+
+        this.root = el('div', {className: 'door'}, stage, musicBtn);
         this.root.dataset.mode = this.mode;
         parent.append(this.root);
         this.portraits.listen(() => {
@@ -317,6 +338,9 @@ export class FrontDoor {
         clearInterval(this.timer);
         window.removeEventListener('keydown', this.onKey);
         window.removeEventListener('resize', this.fit);
+        this.stopMusicWatch?.();
+        this.stopMusicWatch = null;
+        menuMusic.leaveMenu();
         this.root.remove();
     }
 

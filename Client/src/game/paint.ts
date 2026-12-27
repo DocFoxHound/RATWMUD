@@ -1957,9 +1957,12 @@ export class GamePainter {
                 // Downed: a sideways W flashing orange. Dead: a sideways W in gray.
                 this.turnedText(x, y, 'W', wolfFont, withAlpha(this.fallenColor(view.state), fadeIn), Math.PI / 2);
             } else {
-                const [ww, wh] = p.measure('W', wolfFont, true);
-                p.text(x - ww * 0.5, y - wh * 0.5, 'W', wolfFont, color, true);
-                this.turnedText(x + Math.cos(view.facing) * reach, y + Math.sin(view.facing) * reach, '>', 10, color, view.facing);
+                const sneaking = view.state === 'crouching';
+                const glyph = sneaking ? '[W]' : 'W';
+                const [ww, wh] = p.measure(glyph, wolfFont, true);
+                p.text(x - ww * 0.5, y - wh * 0.5, glyph, wolfFont, color, true);
+                const arrowReach = sneaking ? Math.max(reach, ww * 0.5 + 5) : reach;
+                this.turnedText(x + Math.cos(view.facing) * arrowReach, y + Math.sin(view.facing) * arrowReach, '>', 10, color, view.facing);
             }
             // Colour is never the only cue: a dot under a party mate, a "!" over anyone hostile.
             if (view.rel === 'party') p.box(x - 2, y + 11, 4, 3, color);

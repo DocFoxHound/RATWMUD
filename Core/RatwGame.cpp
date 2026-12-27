@@ -391,6 +391,8 @@ Game::Game(Options options)
     // doesn't tell a home from an inn or a shop its keeper lives in, so a home's scene starts Open for now.)
     social_.privatePlace = [this](const std::string& cell) { return estates_.lease(cell) != nullptr; };
     world_.accountOf = [this](const std::string& who) { return accounts_.ownerOf(who); };
+    // Party members can always see sneaking party mates along clear line of sight.
+    world_.setPartyTogether([this](const std::string& a, const std::string& b) { return parties_.together(a, b); });
     world_.playerActive = [this](const std::string& who) {   // (At the keys in the last five minutes: doc 49.)
         const auto at = operatorActivity_.find(who);
         const auto* e = world_.entity(who);              // An action or chat, or a step walked.
@@ -4396,7 +4398,18 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
         l.add("drain", std::round(load.drain * 100) / 100);
         self.set("load", l);
         self.set("sightRange", world_.sightRange(*me));    // (For a client shading the terrain itself.)
-        self.set("moveFactor", world_.environmentAt(me->cellId, me->position).movement);
+        int acuteMod = 0;
+        for (const auto& inj : me->injuries)
+            if (inj.kind == "acute" && injury::severityNow(inj) >= 2)
+                ++acuteMod;
+        const bool isInjured = acuteMod >= 2 || injury::effects(me->injuries).slowWalk || me->speedCap < 0.75;
+        const double effCap = isInjured ? std::min(me->speedCap, 0.5) : std::clamp(me->speedCap, 0.2, 1.0);
+        self.set("moveFactor", world_.environmentAt(me->cellId, me->position).movement * effCap);
+        if (isInjured)
+        {
+            self.set("injured", true);
+            self.set("speedCap", effCap);
+        }
     }
     // Health and being Downed (doc 33): how hurt, how long they have, whether they can get up by themselves today.
     if (const auto* me = world_.entity(id))
@@ -4970,6 +4983,8 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
     auto cell = Value::object();
     cell.add("id", view.cell.id);
     cell.add("name", view.cell.name);
+    if (!view.cell.region.empty())
+        cell.add("region", view.cell.region);
     cell.add("description", view.cell.description);
     cell.add("width", view.cell.width);
     cell.add("height", view.cell.height);
@@ -5370,7 +5385,11 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
                                                                      chapters_.member(view.self.id)->rank <= chapter::RankOfficer)
                 actions.push(lease->guests.count(e.id) ? "no longer let in" : "let in");
         // Parties (doc 32): any player in sight may be invited, by one in no party or who leads theirs.
-        if (!e.npc && e.id != view.self.id && !relations.mates.count(e.id))
+        // Also allow inviting an active starting-quest companion (e.g. Pip) via the exact same Party -> Invite wheel!
+        bool tutorialPartner = false;
+        if (const auto tit = tutorials_.find(view.self.id); tit != tutorials_.end() && tit->second.partnerId == e.id)
+            tutorialPartner = true;
+        if ((!e.npc || tutorialPartner) && e.id != view.self.id && !relations.mates.count(e.id))
             if (const auto* mine = parties_.of(view.self.id); !mine || mine->leader == view.self.id)
                 actions.push("invite");
         if (e.id != view.self.id && !e.dead && e.downedLeft > 0 && apart <= 2 && !world_.inBattle(e.id))
@@ -7040,6 +7059,11 @@ void Game::command(Connection* c, const std::string& raw)
         onTutorialReply(c, id, int(num("index")));
         result = {true, {}, {}};
     }
+    else if (type == "ui_event")
+    {
+        onTutorialUiEvent(id, j.string("event"), j.string("modal"));
+        result = {true, {}, {}};
+    }
     else if (type == "container_take")
     {
         result = world_.takeFromContainer(id, j.string("container"), j.string("item"), j.boolean("all"));
@@ -7727,7 +7751,11 @@ void Game::command(Connection* c, const std::string& raw)
             const auto done = action == "wear" ? world_.wear(id, first, second) : world_.takeOff(id, first, second);
             system(c, done.message);
             if (done.ok)
+            {
                 record(Character, id);
+                if (action == "wear")
+                    onTutorialAction(id, "wear:" + first);
+            }
         }
         else if (action == "struggle" || action == "tend")
         {
@@ -7889,7 +7917,18 @@ void Game::command(Connection* c, const std::string& raw)
         }
         else if (action == "invite")
         {
-            result = partyInvite(id, target);
+            if (const auto tit = tutorials_.find(id); tit != tutorials_.end() && tit->second.partnerId == target)
+            {
+                if (!parties_.together(id, target))
+                    parties_.addCompanion(id, {target, id, "story", 0, world_.calendarDays(), 0, false});
+                result = {true, "Pip joins your party.", {}};
+                onTutorialAction(id, "party_joined");
+                sendSnapshot(c);
+            }
+            else
+            {
+                result = partyInvite(id, target);
+            }
             report = true;
         }
         else if (action == "ask to spar")

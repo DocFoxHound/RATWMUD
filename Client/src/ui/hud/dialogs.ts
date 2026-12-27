@@ -93,25 +93,42 @@ const FurSpotNames: Record<string, string> = {
 
 function stableSelfKey(self: Json | null, includeVitals: boolean): unknown {
     if (!self) return null;
-    // Strip 20 Hz volatile motion/recovery floats so open Character and Equipment sheets do not
-    // rebuild their DOM under the mouse cursor several times a second (fixing button hover-flash).
-    const out: Record<string, unknown> = {};
-    const skip = new Set([
-        'x', 'y', 'facing', 'moving', 'vx', 'vy', 'paceSpeed', 'topSpeed', 'staminaRecovery',
-        'postureRemaining', 'scentCues', 'scentInterest', 'landmarks', 'heard', 'seen',
-        'journal', 'clock', 'day', 'time', 'stamina', 'health', 'mana', 'manaMax',
-    ]);
-    for (const [k, v] of Object.entries(self)) {
-        if (skip.has(k)) continue;
-        out[k] = v;
-    }
+    // Explicit whitelist of slow-changing sheet fields so 20 Hz movement/sense/ambient floats
+    // NEVER rebuild the open Character, Equipment, or Belongings DOM under the mouse cursor!
+    const out: Record<string, unknown> = {
+        name: self.name, age: self.age, sex: self.sex, species: self.species,
+        appearance: self.appearance, description: self.description,
+        posture: self.posture, cash: self.cash,
+        worn: self.worn, jewellery: self.jewellery, mouth: self.mouth,
+        titles: self.titles, titlesHidden: self.titlesHidden,
+        nicknames: self.nicknames, names: self.names,
+        injuries: self.injuries, injured: self.injured, speedCap: self.speedCap,
+        socialLevel: self.socialLevel, socialXp: self.socialXp, socialXpNext: self.socialXpNext,
+        skills: self.skills, sneakSkill: Math.trunc(num(self, 'sneakSkill')),
+        hearingSkill: Math.trunc(num(self, 'hearingSkill')), scentSkill: Math.trunc(num(self, 'scentSkill')),
+        fightingSkill: Math.trunc(num(self, 'fightingSkill')), noseHealth: Math.round(num(self, 'noseHealth', 1) * 100),
+        load: self.load, gift: self.gift, tier: self.tier, family: self.family,
+        unfinished: self.unfinished, letters: self.letters,
+        artwork: self.artwork, artworkStatus: self.artworkStatus,
+        strength: self.strength, dexterity: self.dexterity, constitution: self.constitution,
+        intelligence: self.intelligence, wisdom: self.wisdom, charisma: self.charisma,
+        grades: self.grades, traits: self.traits,
+    };
     if (includeVitals) {
         out.health = Math.round(num(self, 'health', 100));
         out.stamina = Math.round(num(self, 'stamina', 100) / 5) * 5;
         out.mana = Math.round(num(self, 'mana', 0));
         out.manaMax = Math.round(num(self, 'manaMax', 0));
+        out.exhausted = self.exhausted;
+        out.downedLeft = num(self, 'downedLeft') > 0 ? 1 : 0;
     }
     return out;
+}
+
+function stableInventoryKey(items: unknown[]): unknown {
+    return items.filter(isObject).map(i => [
+        i.id, i.name, i.quantity, i.worn, i.equipped, i.condition, i.blade, i.slot, i.places, i.repairBy, i.repairCost,
+    ]);
 }
 
 export class Dialogs {
@@ -124,6 +141,7 @@ export class Dialogs {
     private aliasInput: HTMLInputElement;
     private chosen = '';                        // The belonging picked out in the status screen,
     private spot = '';                          // and the fur spot.
+    private lastModalSent = '';                 // Tracks open/close modal transitions for guided Story Maker triggers.
 
     constructor(parent: HTMLElement, state: GameState, portraits: Portraits) {
         this.s = state;
@@ -146,6 +164,11 @@ export class Dialogs {
 
     update() {
         const s = this.s, m = s.modal;
+        if (m !== this.lastModalSent) {
+            const prev = this.lastModalSent;
+            this.lastModalSent = m;
+            if (s.snapshot) s.send({type: 'ui_event', event: m ? 'modal_opened' : 'modal_closed', modal: m || prev});
+        }
         this.overlay.style.display = m ? '' : 'none';
         if (!m) {
             this.key = '';
@@ -169,12 +192,12 @@ export class Dialogs {
             m === 'chronicle' ? s.chronicleView : '', m === 'welcome' ? s.welcomeView : '', m === 'credits' ? s.creditsView : '',
             m === 'storyteller' ? [obj(self, 'storyteller'), s.storytellerVersion, [...s.entities.values()].filter(e => e.kind !== 'npc').map(e => e.id)] : '',
             m === 'chapter_window' ? [obj(self, 'chapter'), [...s.entities.values()].filter(e => e.kind !== 'npc').map(e => [e.id, e.name])] : '',
-            m === 'inventory' || m === 'trade' || m === 'status' ? [arr(s.snapshot, 'inventory'), obj(s.snapshot, 'merchant'), countText(self, 'cash'), arr(self, 'loans'),
+            m === 'inventory' || m === 'trade' || m === 'status' ? [stableInventoryKey(arr(s.snapshot, 'inventory')), obj(s.snapshot, 'merchant'), countText(self, 'cash'), arr(self, 'loans'),
                 obj(s.snapshot, 'resource')] : '',
             m === 'trade' ? [s.shopVersion, s.shopStall, obj(obj(self, 'stall'), 'here'), s.dialogue?.inShop ? [s.dialogue.line, s.dialogue.name] : null] : '',
             m === 'status' ? [stableSelfKey(self, true), this.chosen, this.spot, s.battle && !s.battle.observer ? [s.battle.fighters.find(f => f.id === s.selfId), s.battle.acted, s.battle.turn] : null] : '',
             m === 'settings' ? [s.selectedColor, s.revealSpeed, s.reducedMotion, s.flatWorld, s.plainGlyphs, s.perfOverlay, s.storyWidth,
-                bool(s.snapshot, 'devTools'), s.environment.phase, s.hoverTooltips, s.soundVolume, s.mapScenes] : '']);
+                bool(s.snapshot, 'devTools'), s.environment.phase, s.hoverTooltips, s.soundVolume, s.musicMuted, s.mapScenes] : '']);
         if (key === this.key) return;
         this.key = key;
         const typing = document.activeElement === this.aliasInput;      // (Kept, and kept focused, as the sheet is rebuilt.)
@@ -183,6 +206,7 @@ export class Dialogs {
         setClass(this.panel, 'shop', m === 'trade');
         const close = button('×', 'close', this.panel, () => this.act('close'));
         close.title = 'Close (Esc)';
+        close.dataset.tut = 'close_modal';
         if (m === 'character') this.character(self);
         else if (m === 'chapter_window') this.chapter(self);
         else if (m === 'missions') this.missions();
@@ -297,10 +321,11 @@ export class Dialogs {
             });
         }
         const foot = el('div', 'row', this.panel);
-        button('Take All', 'primary', foot, () => {
+        const takeAll = button('Take All', 'primary', foot, () => {
             s.send({type: 'container_take', container: id, all: true});
             this.act('close');
         });
+        takeAll.dataset.tut = 'container_take_all';
         button('Close', 'secondary', foot, () => this.act('close'));
     }
 
@@ -367,6 +392,7 @@ export class Dialogs {
                 }
             });
             b.dataset.tab = id;
+            if (id === 'status') b.dataset.tut = 'equipment_tab';
         };
         tab('character', 'CHARACTER');
         tab('status', 'EQUIPMENT & LOADOUT');
@@ -442,20 +468,25 @@ export class Dialogs {
             'Lore read at archives, beasts brought down, plants found, places been (doc 54)';
         button('YOUR PROFILE', 'secondary', actions, () => this.act('profile')).title =
             'What others see of your wolf (a description, what you are doing, glances), your status, and your OOC notes, lines and veils.';
-        button('EQUIPMENT & LOADOUT', 'primary', actions, () => this.act('status')).title =
-            'View your body slots, worn equipment, vitals, attributes, and skills';
+        const eqBtn = button('EQUIPMENT & LOADOUT', 'primary', actions, () => this.act('status'));
+        eqBtn.title = 'View your body slots, worn equipment, vitals, attributes, and skills';
     }
 
     /** Injuries that outlast a fight (doc 38): acute ones with how bad and how much rest is left, lasting ones with when
      * and how they were got. Each says on hover what it does. */
     private injuries(parent: HTMLElement, self: Json | null) {
         const list = arr(self, 'injuries').filter(isObject);
-        el('div', 'label gold', parent, 'INJURIES');
+        const wrap = el('div', 'injuries-section', parent);
+        wrap.dataset.tut = 'injuries_panel';
+        el('div', 'label gold', wrap, 'INJURIES');
+        if (bool(self, 'injured') || num(self, 'speedCap', 1) < 0.75) {
+            el('div', 'injury-speed-warn', wrap, 'INJURED · Movement speed limited to half until healed or tended.');
+        }
         if (!list.length) {
-            el('p', 'muted small', parent, 'None. Fights can leave them; rest heals the ones that heal.');
+            el('p', 'muted small', wrap, 'None. Fights can leave them; rest heals the ones that heal.');
             return;
         }
-        const box = el('div', 'injury-list', parent);
+        const box = el('div', 'injury-list', wrap);
         for (const kind of ['acute', 'lasting']) {
             for (const i of list.filter(x => str(x, 'kind') === kind)) {
                 const row = el('div', `injury ${kind}`, box);
@@ -1166,6 +1197,10 @@ export class Dialogs {
 
         this.paperDoll(doll, this.ownDoll(self, b));
 
+        // Belongings sit at the top of the right column right next to the paper doll so carried items and Wear
+        // buttons are immediately visible above the fold on 1280×720 without scrolling.
+        this.pack(self, b, right);
+
         // What is wrong: in a fight its injuries, named; out of one, what one's state says.
         const list = el('div', 'status-conditions', this.box(right, 'CONDITION'));
         const condition = (name: string, does: string) => {
@@ -1235,7 +1270,6 @@ export class Dialogs {
         if (str(chapter, 'name')) el('div', 'muted small', standing, `Of ${str(chapter, 'name')}`);
         el('div', 'gold', standing, `PURSE · ${countText(self, 'cash')} silver pennies`);
 
-        this.pack(self, b);
         button('CHARACTER SHEET', '', el('div', 'sheet-actions', this.panel), () => this.act('character'));
     }
 
@@ -1422,10 +1456,11 @@ export class Dialogs {
         if (!places.length) return;
         const id = str(item, 'id'), jewel = str(item, 'slot') === 'jewelry';
         const free = wholeCount(item, 'quantity', 1) > wholeCount(item, 'worn', 0, 999);
-        const go = (label: string, run: () => void, enabled: boolean, why: string) => {
+        const go = (label: string, run: () => void, enabled: boolean, why: string, tutTag = '') => {
             const b = button(label, 'primary', actions, run);
             b.disabled = !enabled || !!fight;
             b.title = fight ? 'Not in a fight.' : why;
+            if (tutTag) b.dataset.tut = tutTag;
         };
         const placeLabel = (p: string) => p.replace('_left', ' · left').replace('_right', ' · right').replace('hindleg', 'hind leg')
             .replace('_', ' ').toUpperCase();
@@ -1436,9 +1471,10 @@ export class Dialogs {
             const worn = obj(self, 'worn');
             for (const p of places) {
                 const here = str(worn, p) === id;
+                const tutTag = !here ? (places.length > 1 ? 'wear_side' : p === 'paws' ? 'wear_paws' : `wear_${p}`) : '';
                 if (here) go(`TAKE OFF${places.length > 1 ? ` · ${placeLabel(p.replace('chest_', ''))}` : ''}`, () => this.act('take off', p), true, '');
                 else go(places.length > 1 ? `WEAR · ${placeLabel(p.replace('chest_', ''))} SIDE` : `WEAR · ${placeLabel(p)}`,
-                    () => this.act('wear', `${id}@${p}`), free, free ? (str(worn, p) ? 'Swaps it for what is there' : '') : 'Every one you have is worn.');
+                    () => this.act('wear', `${id}@${p}`), free, free ? (str(worn, p) ? 'Swaps it for what is there' : '') : 'Every one you have is worn.', tutTag);
             }
         }
     }
@@ -1455,11 +1491,11 @@ export class Dialogs {
             disabled: !mine || fight.acted, run: () => s.sendBattle(held ? 'stow' : 'hold')};
     }
 
-    /** Belongings as a grid of tiles; the chosen one shown beside, with what can be done with it. */
-    private pack(self: Json | null, fight: GameState['battle']) {
+    /** Belongings as a grid of tiles; the chosen one shown beside (or underneath in narrow columns), with what can be done with it. */
+    private pack(self: Json | null, fight: GameState['battle'], parent: HTMLElement = this.panel) {
         const s = this.s;
         const items = arr(s.snapshot, 'inventory').filter(isObject);
-        const section = this.box(this.panel, 'BELONGINGS');
+        const section = this.box(parent, 'BELONGINGS');
         this.loadMeter(section, self);
         const body = el('div', 'rpg-pack', section);
         const grid = el('div', 'rpg-items', body);
@@ -1469,6 +1505,7 @@ export class Dialogs {
             const id = str(item, 'id');
             const tile = el('button', `rpg-item${id === this.chosen ? ' chosen' : ''}${bool(item, 'equipped') ? ' equipped' : ''}`, grid);
             tile.title = str(item, 'name');
+            tile.dataset.tut = `item:${id.split('~')[0]}`;
             el('div', `item-icon ${itemIcon(item)}`, tile);
             el('div', 'rpg-item-name', tile, str(item, 'name'));
             const quantity = wholeCount(item, 'quantity', 1);
@@ -1633,6 +1670,7 @@ export class Dialogs {
             'Whether anyone may join a hunt you start (your party and Chapter always may; you can invite anyone near)';
         toggle(bool(obj(s.snapshot, 'self'), 'noWorkPartners') ? 'Work partners: Only those I invite' : 'Work partners: Anyone may join', 'workpartners');
         toggle(`Sound & ambience: ${s.soundVolume === 0 ? 'Off' : s.soundVolume < 0.45 ? 'Quiet' : s.soundVolume < 0.8 ? 'Normal' : 'Loud'}`, 'sound');
+        toggle(`Music: ${s.musicMuted ? 'Muted' : 'On'}`, 'music');
         toggle(s.perfOverlay ? 'Performance overlay: On' : 'Performance overlay: Off', 'perf');
         const width = s.storyWidth <= 360 ? 'Compact' : s.storyWidth <= 460 ? 'Balanced' : s.storyWidth <= 600 ? 'Wide' : 'Text-first';
         toggle(`Story column: ${width} (or drag its edge)`, 'split');

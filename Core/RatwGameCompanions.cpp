@@ -432,7 +432,7 @@ void Game::companionRemarks(double t)
         if (p.companions.empty() || t < remarkAt_[partyId])
             continue;
         const Entity* leader = world_.entity(p.leader);
-        if (!leader || !clientOf(p.leader))
+        if (!leader || !clientOf(p.leader) || leader->cellId.rfind("inst_", 0) == 0)
             continue;
         std::string speaker, moment, place;
         for (const auto& c : p.companions)

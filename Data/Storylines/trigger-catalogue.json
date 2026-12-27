@@ -7426,6 +7426,178 @@
       },
       "tile": true,
       "mission": true
+    },
+    {
+      "id": "origin started",
+      "group": "quests",
+      "title": "A wolf begins an origin starting quest",
+      "sentence": "{actor} starts origin {detail} in {cell}",
+      "help": "Fires when a new wolf enters the world with a starting quest origin.",
+      "fields": {
+        "actor": {
+          "type": "wolf",
+          "label": "the wolf",
+          "any": "any wolf"
+        },
+        "cell": {
+          "type": "place",
+          "label": "where they start",
+          "any": "anywhere"
+        },
+        "detail": {
+          "type": "text",
+          "label": "the origin id",
+          "any": "any origin"
+        }
+      },
+      "mission": true,
+      "tile": false
+    },
+    {
+      "id": "cutscene reply",
+      "group": "scenes",
+      "title": "A wolf advances or replies in a cutscene dialogue popup",
+      "sentence": "{actor} answers cutscene {target} with {detail}",
+      "help": "Fires when a wolf clicks Continue or picks a numbered option in a cutscene dialogue popup.",
+      "fields": {
+        "actor": {
+          "type": "wolf",
+          "label": "the wolf",
+          "any": "any wolf"
+        },
+        "target": {
+          "type": "text",
+          "label": "the cutscene beat id",
+          "any": "any beat"
+        },
+        "detail": {
+          "type": "text",
+          "label": "the chosen option index or continue",
+          "any": "any reply"
+        }
+      },
+      "mission": true,
+      "tile": false
+    },
+    {
+      "id": "container looted",
+      "group": "gifts",
+      "title": "A wolf takes items from a container or crate",
+      "sentence": "{actor} takes {item} from container {target} in {cell}",
+      "help": "Fires when a wolf loots an item from a spawned chest or stash crate.",
+      "fields": {
+        "actor": {
+          "type": "wolf",
+          "label": "the wolf",
+          "any": "any wolf"
+        },
+        "target": {
+          "type": "text",
+          "label": "the container id",
+          "any": "any container"
+        },
+        "item": {
+          "type": "item",
+          "label": "the item",
+          "any": "any item"
+        },
+        "cell": {
+          "type": "place",
+          "label": "where the container stands",
+          "any": "anywhere"
+        }
+      },
+      "mission": true,
+      "tile": true
+    },
+    {
+      "id": "item equipped",
+      "group": "gifts",
+      "title": "A wolf equips an item",
+      "sentence": "{actor} equips {item} on {detail}",
+      "help": "Fires when a wolf wears or equips gear from their belongings.",
+      "fields": {
+        "actor": {
+          "type": "wolf",
+          "label": "the wolf",
+          "any": "any wolf"
+        },
+        "item": {
+          "type": "item",
+          "label": "the item",
+          "any": "any item"
+        },
+        "detail": {
+          "type": "text",
+          "label": "the body slot",
+          "any": "any slot"
+        }
+      },
+      "mission": true,
+      "tile": false
+    },
+    {
+      "id": "modal opened",
+      "group": "scenes",
+      "title": "A wolf opens a menu sheet",
+      "sentence": "{actor} opens the {detail} sheet",
+      "help": "Fires when a wolf opens Character, Equipment & Loadout, Inventory, or another HUD sheet.",
+      "fields": {
+        "actor": {
+          "type": "wolf",
+          "label": "the wolf",
+          "any": "any wolf"
+        },
+        "detail": {
+          "type": "text",
+          "label": "the sheet name",
+          "any": "any sheet"
+        }
+      },
+      "mission": true,
+      "tile": false
+    },
+    {
+      "id": "modal closed",
+      "group": "scenes",
+      "title": "A wolf closes a menu sheet",
+      "sentence": "{actor} closes the {detail} sheet",
+      "help": "Fires when a wolf closes a HUD sheet such as Character or Equipment & Loadout.",
+      "fields": {
+        "actor": {
+          "type": "wolf",
+          "label": "the wolf",
+          "any": "any wolf"
+        },
+        "detail": {
+          "type": "text",
+          "label": "the sheet name",
+          "any": "any sheet"
+        }
+      },
+      "mission": true,
+      "tile": false
+    },
+    {
+      "id": "posture changed",
+      "group": "scenes",
+      "title": "A wolf changes posture (sneak, stand, lie)",
+      "sentence": "{actor} switches posture to {detail}",
+      "help": "Fires when a wolf crouches to sneak, stands back up, or lies down.",
+      "fields": {
+        "actor": {
+          "type": "wolf",
+          "label": "the wolf",
+          "any": "any wolf"
+        },
+        "detail": {
+          "type": "text",
+          "label": "the posture",
+          "any": "any posture"
+        }
+      },
+      "mission": true,
+      "tile": false
     }
   ],
   "conditions": [
@@ -13287,6 +13459,390 @@
           "key": "figure",
           "type": "figure",
           "label": "its id"
+        }
+      ]
+    },
+    {
+      "id": "cutscene.say",
+      "group": "scenes",
+      "title": "Show a cutscene dialogue popup",
+      "sentence": "Cutscene popup for {player}: {speaker} says {text} {choices} {noPortrait}",
+      "help": "Opens the large-portrait cutscene dialogue popup with animated inline /emotion transitions, optional no-portrait mode, and optional player choices.",
+      "params": [
+        {
+          "key": "player",
+          "type": "wolf",
+          "label": "the wolf",
+          "operand": true
+        },
+        {
+          "key": "speaker",
+          "type": "text",
+          "label": "speaker name",
+          "max": 80,
+          "optional": true,
+          "words": {
+            "": ""
+          }
+        },
+        {
+          "key": "text",
+          "type": "text",
+          "label": "spoken line (supports /emotion tags)",
+          "max": 300,
+          "fills": true
+        },
+        {
+          "key": "choices",
+          "type": "text",
+          "label": "pipe-separated reply choices",
+          "max": 300,
+          "optional": true,
+          "words": {
+            "": ""
+          }
+        },
+        {
+          "key": "noPortrait",
+          "type": "bool",
+          "label": "hide portrait",
+          "optional": true,
+          "words": {
+            "true": "without a portrait",
+            "false": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "cutscene.close",
+      "group": "scenes",
+      "title": "Close the cutscene dialogue popup",
+      "sentence": "Close the cutscene popup for {player}",
+      "help": "Closes any active cutscene dialogue popup for the wolf.",
+      "params": [
+        {
+          "key": "player",
+          "type": "wolf",
+          "label": "the wolf",
+          "operand": true
+        }
+      ]
+    },
+    {
+      "id": "ui.highlight",
+      "group": "scenes",
+      "title": "Highlight a UI button or world target",
+      "sentence": "Highlight {target} for {player} ({label})",
+      "help": "Spotlights a HUD control, inventory item, wear slot, radial option, NPC, or crate with a pulsing golden ring and callout. Leave target empty to clear.",
+      "params": [
+        {
+          "key": "player",
+          "type": "wolf",
+          "label": "the wolf",
+          "operand": true
+        },
+        {
+          "key": "target",
+          "type": "text",
+          "label": "UI or world target key",
+          "max": 80
+        },
+        {
+          "key": "label",
+          "type": "text",
+          "label": "callout text",
+          "max": 160,
+          "optional": true,
+          "words": {
+            "": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "screen.fade",
+      "group": "scenes",
+      "title": "Fade the screen or show a title card",
+      "sentence": "Fade screen ({mode}) for {player}: {title} {durationMs}",
+      "help": "Smoothly fades the screen in from black, fades out to black, or displays a full-screen title card.",
+      "params": [
+        {
+          "key": "player",
+          "type": "wolf",
+          "label": "the wolf",
+          "operand": true
+        },
+        {
+          "key": "mode",
+          "type": "choice",
+          "label": "fade mode",
+          "values": [
+            "in",
+            "out",
+            "title"
+          ],
+          "default": "in"
+        },
+        {
+          "key": "title",
+          "type": "text",
+          "label": "title card text",
+          "max": 120,
+          "optional": true,
+          "words": {
+            "": ""
+          }
+        },
+        {
+          "key": "durationMs",
+          "type": "int",
+          "label": "duration (ms)",
+          "min": 300,
+          "max": 6000,
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "sound.play",
+      "group": "scenes",
+      "title": "Play a sound cue",
+      "sentence": "Play sound {cue} for {player}",
+      "help": "Plays a sound cue (such as doorKnock, thunder, or quest chimes) for the wolf.",
+      "params": [
+        {
+          "key": "player",
+          "type": "wolf",
+          "label": "the wolf",
+          "operand": true
+        },
+        {
+          "key": "cue",
+          "type": "text",
+          "label": "sound cue id",
+          "max": 40
+        }
+      ]
+    },
+    {
+      "id": "player.control",
+      "group": "wolves",
+      "title": "Control player movement, posture, or speed cap",
+      "sentence": "Set control for {player}: freeze {freeze}, speed cap {speedCap}, posture {posture}",
+      "help": "Freezes or releases a wolf during a cutscene, caps max movement speed (e.g. 50 for half-speed injury), or sets their posture.",
+      "actsOnWolves": true,
+      "params": [
+        {
+          "key": "player",
+          "type": "wolf",
+          "label": "the wolf",
+          "operand": true
+        },
+        {
+          "key": "freeze",
+          "type": "bool",
+          "label": "freeze movement",
+          "optional": true,
+          "words": {
+            "true": "frozen",
+            "false": "free"
+          }
+        },
+        {
+          "key": "speedCap",
+          "type": "int",
+          "label": "max speed percent",
+          "min": 20,
+          "max": 100,
+          "optional": true
+        },
+        {
+          "key": "posture",
+          "type": "choice",
+          "label": "posture",
+          "values": [
+            "standing",
+            "crouching",
+            "lying",
+            "sitting"
+          ],
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "container.spawn",
+      "group": "places",
+      "title": "Spawn a lootable crate or chest",
+      "sentence": "Place container {name} at {cell,x,y} with {items} {autoEquip}",
+      "help": "Places an interactive chest or crate on a tile with comma-separated item:qty entries. By default items go into Belongings unequipped.",
+      "params": [
+        {
+          "key": "name",
+          "type": "text",
+          "label": "container name",
+          "max": 80
+        },
+        {
+          "key": "cell",
+          "type": "place",
+          "label": "the place",
+          "part": "tile",
+          "operand": true
+        },
+        {
+          "key": "x",
+          "type": "int",
+          "label": "tile x",
+          "min": 0,
+          "max": 4095,
+          "part": "tile",
+          "operand": true
+        },
+        {
+          "key": "y",
+          "type": "int",
+          "label": "tile y",
+          "min": 0,
+          "max": 4095,
+          "part": "tile",
+          "operand": true
+        },
+        {
+          "key": "items",
+          "type": "text",
+          "label": "item:qty list",
+          "max": 200
+        },
+        {
+          "key": "autoEquip",
+          "type": "bool",
+          "label": "auto-equip",
+          "optional": true,
+          "words": {
+            "true": "auto-equipped",
+            "false": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "fight.scripted",
+      "group": "foes",
+      "title": "Start a scripted fight",
+      "sentence": "Start scripted fight against {player} with {foes} {unwinnable} {armed}",
+      "help": "Opens a scripted combat encounter with one or more armed/unarmed foes; mark unwinnable so defeat advances the scene instead of resetting.",
+      "actsOnWolves": true,
+      "params": [
+        {
+          "key": "player",
+          "type": "wolf",
+          "label": "the wolf",
+          "operand": true
+        },
+        {
+          "key": "foes",
+          "type": "text",
+          "label": "comma-separated foe ids",
+          "max": 200
+        },
+        {
+          "key": "unwinnable",
+          "type": "bool",
+          "label": "unwinnable",
+          "optional": true,
+          "words": {
+            "true": "unwinnable",
+            "false": "winnable"
+          }
+        },
+        {
+          "key": "armed",
+          "type": "bool",
+          "label": "armed foes",
+          "optional": true,
+          "words": {
+            "true": "armed",
+            "false": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "instance.enter",
+      "group": "places",
+      "title": "Move a wolf into a private story instance",
+      "sentence": "Move {player} into instance {template} ({weather})",
+      "help": "Places the wolf into a private instanced scene (such as a Sump alley or closed pub) with chosen weather.",
+      "actsOnWolves": true,
+      "params": [
+        {
+          "key": "player",
+          "type": "wolf",
+          "label": "the wolf",
+          "operand": true
+        },
+        {
+          "key": "template",
+          "type": "text",
+          "label": "instance template id",
+          "max": 80
+        },
+        {
+          "key": "weather",
+          "type": "choice",
+          "label": "weather",
+          "values": [
+            "clear",
+            "overcast",
+            "rain",
+            "storm",
+            "fog",
+            "snow"
+          ],
+          "default": "rain"
+        }
+      ]
+    },
+    {
+      "id": "character.teleport",
+      "group": "wolves",
+      "title": "Teleport a wolf to a walkable tile",
+      "sentence": "Move {player} to {cell,x,y}",
+      "help": "Safely loads the destination place and moves the wolf to the nearest walkable tile.",
+      "actsOnWolves": true,
+      "params": [
+        {
+          "key": "player",
+          "type": "wolf",
+          "label": "the wolf",
+          "operand": true
+        },
+        {
+          "key": "cell",
+          "type": "place",
+          "label": "the place",
+          "part": "tile",
+          "operand": true
+        },
+        {
+          "key": "x",
+          "type": "int",
+          "label": "tile x",
+          "min": 0,
+          "max": 4095,
+          "part": "tile",
+          "operand": true
+        },
+        {
+          "key": "y",
+          "type": "int",
+          "label": "tile y",
+          "min": 0,
+          "max": 4095,
+          "part": "tile",
+          "operand": true
         }
       ]
     }

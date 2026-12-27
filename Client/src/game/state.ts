@@ -381,6 +381,7 @@ export class GameState {
     transcriptScroll = 0;
     cellId = '';
     cellName = 'Connecting…';
+    cellRegion = '';
     sceneDescription = '';
     selfId = '';
     channel = 'ic';
@@ -408,8 +409,12 @@ export class GameState {
     contextTarget = '';
     /** Combat sound (doc 37, phase 3): 0 off, up to 1; Settings cycles it, and it is kept on this computer. */
     soundVolume = 0.6;
+    /** Whether background/battle music is muted (synced with ui/menuMusic.ts). */
+    musicMuted = false;
     /** Plays a fight's sound (set by the page: ui/sound.ts). */
     onCue: ((cue: string) => void) | null = null;
+    /** Toggles music mute from Settings (set by the page: ui/menuMusic.ts). */
+    onToggleMusic: (() => void) | null = null;
     /** Turning one's wolf by dragging from it (doc 37): where the drag began, and the way it points now (−1: not yet). */
     faceDrag: [number, number] | null = null;
     faceDragDir = -1;
@@ -417,6 +422,8 @@ export class GameState {
     fightFocus = '';
     /** The fight screen's own keys, while it shows (set by ui/hud/combat.ts): true when one was used. */
     fightKeys: ((code: string) => boolean) | null = null;
+    /** Cutscene dialogue popup keys (Space/Enter/1-9), while active (set by ui/hud/cutsceneDialogue.ts). */
+    cutsceneKeys: ((code: string) => boolean) | null = null;
     /** "attack|<id>" once Attack has been chosen once on a resident: chosen again, it is done (a crime asks first). */
     armed = '';
     contextName = '';
@@ -594,6 +601,16 @@ export class GameState {
     readonly send: (command: Json) => void;
     readonly composer: Composer;
 
+    /** Whether the wolf is currently in Ridgemere (city cells, interiors, or Sump/Knucklebones opening instances). */
+    isInRidgemere(): boolean {
+        const reg = this.cellRegion.toLowerCase();
+        if (reg.includes('ridgemere')) return true;
+        const cid = this.cellId.toLowerCase();
+        if (cid.includes('ridgemere') || cid.startsWith('inst_sump_') || cid.startsWith('inst_knucklebones_')) return true;
+        const cname = this.cellName.toLowerCase();
+        return cname.includes('ridgemere') || cname.includes('the sump') || cname.includes('knucklebones');
+    }
+
     /** True whenever a scripted scene (cinematic, opening origin intro, or tutorial hold) freezes player movement. */
     get sceneLocked(): boolean {
         return this.cinematic.locked || !!this.originIntro || bool(obj(obj(this.snapshot, 'self'), 'tutorial'), 'locked');
@@ -657,6 +674,7 @@ export class GameState {
         const poseTime = num(s, 'time', this.motionClock);
         if (poseTime >= this.latestMotionTime) this.observeMotionTime(poseTime);
         this.cellName = str(cell, 'name', this.cellName);
+        this.cellRegion = str(cell, 'region', '');
         this.sceneDescription = str(cell, 'description', this.sceneDescription);
         this.cellWidth = clamp(Math.trunc(num(cell, 'width', 32)), 1, 256);
         this.cellHeight = clamp(Math.trunc(num(cell, 'height', 24)), 1, 256);
@@ -2696,6 +2714,7 @@ export class GameState {
             this.castShape();
             return true;
         }
+        if (!this.modal && !this.chat && !this.devConsole && !this.battle && this.cutsceneKeys?.(code)) return true;
         if (this.dialogue && !this.modal && !this.chat && !this.contextTarget && !this.devConsole && this.dialogueKeyDown(code)) return true;
         if (code === 'Escape') {
             this.facingPreview = false;
@@ -2717,15 +2736,19 @@ export class GameState {
             else this.cancelTravel();
             return true;
         }
-        if (code === 'Enter' || code === 'NumpadEnter') {
-            this.setChat(true);
-            return true;
-        }
         if (code === 'Backquote' && this.hasConsole() && !this.chat) {
             this.toggleDevConsole();                                         // The Dev Console (a Dungeon Master's).
             return true;
         }
-        if (this.modal) return true;
+        if (this.modal) {
+            // Let Enter/Space/Tab operate focused controls inside open modals instead of opening chat!
+            if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'Tab') return false;
+            return true;
+        }
+        if (code === 'Enter' || code === 'NumpadEnter') {
+            this.setChat(true);
+            return true;
+        }
         if (this.chat) return false;
         if (code === 'PageUp' || code === 'PageDown') {
             this.requestPace(this.displayPace() + (code === 'PageUp' ? 1 : -1));
@@ -3316,6 +3339,9 @@ export class GameState {
                 localStorage.setItem('ratw.sound', String(this.soundVolume));
             } catch { /* No storage here: for this visit only. */ }
             if (this.soundVolume > 0) this.onCue?.('turn');            // A sample at the new level.
+        }
+        else if (a === 'music') {
+            this.onToggleMusic?.();
         }
         else if (a === 'perf') {
             this.perfOverlay = !this.perfOverlay;

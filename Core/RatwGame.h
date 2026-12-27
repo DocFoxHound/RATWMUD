@@ -2159,8 +2159,9 @@ class Game
         double phaseAt = 0.0, spottedGraceUntil = 0.0, alertUntil = 0.0;
         double hiddenSeconds = 0.0, sensesSeconds = 0.0, lastSnapshotPush = 0.0;
         bool playerLocked = false, usedListen = false, usedSmell = false, pipFleeing = false, kitTaken = false;
+        bool modalCheckedInjuries = false, partyInvited = false, unwinnableFight = false;
         int spottedCount = 0, lastReply = -1;
-        std::string partnerId, containerId, alertGuardId;
+        std::string partnerId, crumId, containerId, alertGuardId;
         std::vector<std::string> guardIds;
         std::set<std::string> downedGuards;
         std::vector<TutorialPatrol> patrols;
@@ -2168,16 +2169,35 @@ class Game
         Vec2 slipSpot{51.5, 27.5};
         std::string prompt, hint;
         std::vector<std::string> choices;
+        // Cutscene popup dialogue state (expressive large portrait + /emotion transitions + choices/continue).
+        bool cutActive = false, cutNoPortrait = false;
+        std::string cutId, cutSpeaker, cutSpeakerId, cutText;
+        std::vector<std::string> cutChoices;
+        // Interactive UI / world spotlight state (crate, character_btn, equipment_tab, wear_side, wear_paws, etc.).
+        std::string highlight, highlightLabel, openModal;
+        // Scripted screen fade / title card & sound cue triggers.
+        std::string fadeKey, fadeMode, fadeTitle, fadeSubtitle, fadeLocation;
+        int fadeDurationMs = 2000;
+        std::string soundKey, soundCue;
+        int seq = 0;
     };
     std::unordered_map<std::string, TutorialInstance> tutorials_;
     static bool hasPlayableTutorial(const std::string& originId);
     bool startPlayableTutorial(Connection* c, const std::string& playerId, const std::string& originId);
     void onTutorialAction(const std::string& playerId, const std::string& action);
+    void onTutorialUiEvent(const std::string& playerId, const std::string& event, const std::string& modal);
     void onTutorialReply(Connection* c, const std::string& playerId, int index);
     void finishPlayableTutorial(Connection* c, const std::string& playerId, bool skipped);
     void abandonPlayableTutorial(const std::string& playerId);
     void tutorialTick(double real);
     void tutorialSpeak(const std::string& npcId, const std::string& line);
+    void tutorialClearCutscene(TutorialInstance& inst);
+    void tutorialShowCutscene(TutorialInstance& inst, const std::string& id, const std::string& speaker,
+                              const std::string& speakerId, const std::string& text,
+                              std::vector<std::string> choices = {}, bool noPortrait = false);
+    void tutorialTriggerFade(TutorialInstance& inst, const std::string& mode, const std::string& title = {},
+                             const std::string& subtitle = {}, int durationMs = 2000);
+    void tutorialTriggerSound(TutorialInstance& inst, const std::string& cue);
     bool tutorialLocked(const std::string& playerId) const;
     json::Value tutorialView(const std::string& playerId) const;
     std::map<std::string, double> lastSensoryPush_;

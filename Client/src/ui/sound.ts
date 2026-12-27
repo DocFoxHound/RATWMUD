@@ -260,6 +260,15 @@ export class Sound {
 
 const Recipes: Record<string, (s: Sound, ctx: Ctx, at: number) => void> = {
     // --- Menu & UI ---
+    doorKnock: (s, ctx, at) => {
+        // Punchy 8-bit chiptune wooden door knocking (three heavy square+triangle knocks with crisp decay).
+        for (const offset of [0, 0.24, 0.48]) {
+            const t = at + offset;
+            s.tone(ctx, t, 0.085, 0.28, 165, 68, 'square', 0.002);
+            s.tone(ctx, t + 0.006, 0.11, 0.22, 112, 52, 'triangle', 0.003);
+            s.hiss(ctx, t, 0.045, 0.16, 'bandpass', [980, 420], 2.2, 0.002);
+        }
+    },
     uiClick: (s, ctx, at) => {
         s.tone(ctx, at, 0.045, 0.09, 340, 210, 'triangle', 0.003);
         s.hiss(ctx, at, 0.028, 0.06, 'bandpass', [1900, 1200], 2.0, 0.002);

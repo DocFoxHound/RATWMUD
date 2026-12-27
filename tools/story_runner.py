@@ -1380,6 +1380,11 @@ WORLD_ORDERS = {
     'foe.add': 'foe', 'foe.leave': 'foe', 'foe.outlaw': 'npc',
     # (Doc 86, L4: a resident held at a place for days, past the run's end: the game keeps it, never in the run's held.)
     'npc.sentence': 'npc',
+    # Guided starting-quest & cutscene primitives (reusable by any host in Story Maker).
+    'cutscene.say': 'player', 'cutscene.close': 'player', 'ui.highlight': 'player',
+    'screen.fade': 'player', 'sound.play': 'player', 'player.control': 'player',
+    'container.spawn': None, 'fight.scripted': 'player', 'instance.enter': 'player',
+    'character.teleport': 'player',
 }
 
 

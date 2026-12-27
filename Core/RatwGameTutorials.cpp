@@ -1,9 +1,22 @@
-// Playable instanced opening tutorial scenes grounded in the real Ridgemere map.
-// #1 "Out of the Sump" (normal_street_thief): real Ridgemere Sump slums instance,
-// Pip lookout intro, Watch chase & grapple-slip, hidden crouch & Listen/Smell patrol reading,
-// stealth escape out of the Sump, and handoff to Verrick Coalwhisker at The Knucklebones.
+// Playable instanced opening quest: "Out of the Sump" (normal_street_thief).
+// Grounded in the real Ridgemere 3 Sump slums, backed by Story Maker primitives
+// (Data/Storylines/ridgemere3/origins/sump-thief.json):
+//   Act 1: Rain fade-in in Sump back-court, Pip wakes sleeping player, expressive cutscene popup dialogue,
+//          Syndicate Stash Crate (no auto-equip), step-by-step guided equipping spotlight (Character ->
+//          Equipment & Loadout -> Satchel -> Wear Left/Right Side -> Leg Guards -> Wear Paws -> Close X),
+//          and guided right-click Party Invite for Pip.
+//   Act 2: Alley mouth Sneak prompt + [W] sneaking brackets, sneak west to lone stationary guard, 2v1 fight,
+//          reinforcements hear fighting and chase player & Pip around the corners to The Knucklebones.
+//   Act 3: Closed Knucklebones pub interior with Crum, expressive dialogue & choice, loud 8-bit door knock
+//          freeze, Crum fleeing out the locked rear door, Pip rattling the door twice with speech bubbles,
+//          three armed Watch guards pouring in, unwinnable arrest fight, and "RUN AGAINST THE WORLD" title card.
+//   Act 4: Slow visual/audio fade-in on the shoreline south of Ridgemere, waking monologue (no-portrait +
+//          expressive beats), 5s slow stagger, frozen Injuries inspection in Character window, persistent
+//          Injured half-speed status, and "Find Pip" quest pickup.
 
 #include "RatwGame.h"
+#include "RatwInjury.h"
+#include "RatwWire.h"
 
 #include <algorithm>
 #include <cmath>
@@ -68,13 +81,43 @@ std::vector<std::string> realSumpSlumsFallback()
     };
 }
 
-Appearance sumpWolfLook(const std::string& seed, bool watchGuard)
+// Atmospheric closed interior of The Knucklebones pub (22x16):
+// Front heavy door at (11, 14), bar counter & low tables, back room at north-east, and locked rear door at (11, 1).
+std::vector<std::string> closedKnucklebonesInterior()
+{
+    return {
+        "######################",
+        "##########+###########",
+        "#............#.......#",
+        "#............+.......#",
+        "#............#.......#",
+        "#....====....####.####",
+        "#....................#",
+        "#...TT..........TT...#",
+        "#....................#",
+        "#....................#",
+        "#...TT..........TT...#",
+        "#....................#",
+        "#....................#",
+        "#....................#",
+        "##########+###########",
+        "######################",
+    };
+}
+
+Appearance sumpWolfLook(const std::string& seed, bool watchGuard, bool elder = false)
 {
     const auto h = std::hash<std::string>{}(seed);
     Appearance a;
-    a.sex = (h % 2 == 0) ? "male" : "female";
-    a.build = watchGuard ? "medium" : "small";
-    if (watchGuard)
+    a.sex = elder ? "male" : ((h % 2 == 0) ? "male" : "female");
+    a.build = elder ? "medium" : (watchGuard ? "medium" : "small");
+    if (elder)
+    {
+        a.fur.shades = {"flint", "ash", "dove", "snow", "ivory"};
+        a.fur.coat = {"ash", "dove", "ivory"};
+        a.fur.eyes = "amber";
+    }
+    else if (watchGuard)
     {
         a.fur.shades = {"soot", "flint", "ash", "dove", "cream"};
         a.fur.coat = {"soot", "ash", "cream"};
@@ -88,6 +131,15 @@ Appearance sumpWolfLook(const std::string& seed, bool watchGuard)
     }
     a.fur.claws = "straw";
     return a;
+}
+
+void standUp(Entity* e)
+{
+    if (!e)
+        return;
+    e->posture = "standing";
+    e->postureRemaining = 0.0;
+    e->postureTarget.clear();
 }
 
 double turnToward(double cur, double target, double maxStep)
@@ -116,6 +168,14 @@ bool stepToward(Entity& e, Vec2 target, double speed, double real)
     e.facing = turnToward(e.facing, std::atan2(dy, dx), real * 6.0);
     return false;
 }
+
+bool wearsItem(const Entity& e, const std::string& itemId)
+{
+    for (const auto& [slot, wornId] : e.worn)
+        if (wornId == itemId)
+            return true;
+    return false;
+}
 } // namespace
 
 bool Game::hasPlayableTutorial(const std::string& originId)
@@ -134,6 +194,50 @@ void Game::tutorialSpeak(const std::string& npcId, const std::string& line)
     if (line.empty() || !world_.entity(npcId))
         return;
     publish(npcId, parsePost("\"" + line + "\""), Voice::Speak, {}, {});
+}
+
+void Game::tutorialClearCutscene(TutorialInstance& inst)
+{
+    inst.cutActive = false;
+    inst.cutNoPortrait = false;
+    inst.cutId.clear();
+    inst.cutSpeaker.clear();
+    inst.cutSpeakerId.clear();
+    inst.cutText.clear();
+    inst.cutChoices.clear();
+}
+
+void Game::tutorialShowCutscene(TutorialInstance& inst, const std::string& id, const std::string& speaker,
+                                const std::string& speakerId, const std::string& text,
+                                std::vector<std::string> choices, bool noPortrait)
+{
+    ++inst.seq;
+    inst.cutActive = true;
+    inst.cutId = id + "#" + std::to_string(inst.seq);
+    inst.cutSpeaker = speaker;
+    inst.cutSpeakerId = speakerId;
+    inst.cutText = text;
+    inst.cutChoices = std::move(choices);
+    inst.cutNoPortrait = noPortrait;
+}
+
+void Game::tutorialTriggerFade(TutorialInstance& inst, const std::string& mode, const std::string& title,
+                               const std::string& subtitle, int durationMs)
+{
+    ++inst.seq;
+    inst.fadeKey = "fade#" + std::to_string(inst.seq);
+    inst.fadeMode = mode;
+    inst.fadeTitle = title;
+    inst.fadeSubtitle = subtitle;
+    inst.fadeLocation.clear();
+    inst.fadeDurationMs = durationMs;
+}
+
+void Game::tutorialTriggerSound(TutorialInstance& inst, const std::string& cue)
+{
+    ++inst.seq;
+    inst.soundKey = "snd#" + std::to_string(inst.seq);
+    inst.soundCue = cue;
 }
 
 bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, const std::string& originId)
@@ -156,64 +260,98 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
     inst.subPhase = 0;
     inst.totalSteps = 4;
     inst.phaseAt = world_.time();
-    inst.playerLocked = false; // Zero movement lock at spawn — calm, player-paced exploration in Space 1!
+    inst.playerLocked = true; // Sleeping in the Sump corner while rain fades in & Pip walks up!
     inst.partnerId = "tut_pip_" + playerId;
-    inst.containerId = "tut_stash_" + playerId;
+    inst.crumId = "tut_crum_" + playerId;
+    inst.containerId = "tut_crate_" + playerId;
     inst.guardIds = {
         "tut_guard1_" + playerId,
         "tut_guard2_" + playerId,
-        "tut_reinf1_" + playerId,
-        "tut_reinf2_" + playerId,
+        "tut_guard3_" + playerId,
+        "tut_guard4_" + playerId,
     };
-    inst.prompt = "";
-    inst.hint = "Move with WASD or click ground · Walk over to Pip";
 
-    world_.removeInstanceCell(inst.cellId);
-    const std::string desc =
-        "Cold harbour rain patters on the shingle eaves and slick cobbles of the sheltered back-court behind The Knucklebones.";
-    // Clone directly from the live Ridgemere 3 Sump slums cell whenever loaded; fall back to the exact Sump slice otherwise.
-    // Breeze drifts S -> N (-1.75 rad) so the Watch patrol's scent on the southern cross-street carries north toward cover.
-    if (world_.cloneInstanceRegion("w_ridgemere_0_1", inst.cellId, "Ridgemere — The Sump", desc,
-                                   SumpOriginX, SumpOriginY, SumpW, SumpH, Weather::Rain, -1.75, 0.45))
+    const std::string sumpDesc =
+        "Rain-slick cobbles beneath cedar-shingled eaves behind The Knucklebones. "
+        "Lantern mist drifts through the narrow Sump lanes.";
+    bool built = false;
+    if (world_.cell("w_ridgemere_0_1"))
     {
-        inst.clonedFromRealSump = true;
+        built = world_.cloneInstanceRegion("w_ridgemere_0_1", inst.cellId, "Ridgemere — The Sump", sumpDesc,
+                                           SumpOriginX, SumpOriginY, SumpW, SumpH, Weather::Rain, 0.35, 0.72);
+        inst.clonedFromRealSump = built;
     }
-    else if (!world_.createInstanceCell(inst.cellId, "Ridgemere — The Sump", realSumpSlumsFallback(),
-                                        true, Weather::Rain, -1.75, 0.45, desc))
+    if (!built)
     {
+        built = world_.createInstanceCell(inst.cellId, "Ridgemere — The Sump", realSumpSlumsFallback(),
+                                          true, Weather::Rain, 0.35, 0.72, sumpDesc);
+    }
+    if (!built)
         return false;
-    }
 
-    // Space 1 (Calm Back-Court): free movement from second 1 behind The Knucklebones eaves beside Pip and the Stash Crate.
+    // Ensure the back-court corner and south alley stay cleanly walkable even on live Ridgemere clones.
+    for (int x = 45; x <= 52; ++x)
+        world_.setInstanceTile(inst.cellId, x, 23, '.');
+    for (int x = 45; x <= 52; ++x)
+        world_.setInstanceTile(inst.cellId, x, 24, '.');
+    for (int y = 24; y <= 33; ++y)
+    {
+        world_.setInstanceTile(inst.cellId, 51, y, '.');
+        world_.setInstanceTile(inst.cellId, 52, y, '.');
+    }
+    for (int x = 36; x <= 53; ++x)
+    {
+        world_.setInstanceTile(inst.cellId, x, 32, '.');
+        world_.setInstanceTile(inst.cellId, x, 33, '.');
+    }
+    // South-west wrap around The Knucklebones tavern to its real front door at (28, 30).
+    for (int y = 32; y <= 37; ++y)
+        world_.setInstanceTile(inst.cellId, 36, y, '.');
+    for (int x = 27; x <= 36; ++x)
+        world_.setInstanceTile(inst.cellId, x, 37, '.');
+    for (int y = 29; y <= 37; ++y)
+        world_.setInstanceTile(inst.cellId, 27, y, '.');
+    world_.setInstanceTile(inst.cellId, 28, 30, '+');
+
+    // Strip any stray starting kit so the player genuinely loots & equips it from the crate during Act 1!
+    player->worn.clear();
+    player->hurt = 0.0;
+    player->downedLeft = 0.0;
+    player->stamina = 100.0;
+    player->speedCap = 1.0;
+
+    // Place player sleeping/lying in the rain-sheltered back-court corner (46.5, 23.5).
     world_.teleport(playerId, inst.cellId, 46.5, 23.5);
     if (auto* p = world_.entity(playerId))
     {
         p->facing = 0.0;
-        p->turnTarget = 0.0;
-        p->hurt = 0.0;
-        p->stamina = 100.0;
-        p->pace = 3; // Calm natural walk pace for Space 1's back-court opening.
-        p->posture = "standing";
+        p->pace = 3;
+        p->posture = "lying";
         p->velocity = {};
         p->path.clear();
     }
 
-    auto& pip = world_.addInstanceNpc(inst.partnerId, "Pip", inst.cellId, {49.5, 23.5}, 3.14159,
+    // Spawn Pip slightly east so he slowly walks up to wake the player as the screen fades in!
+    auto& pip = world_.addInstanceNpc(inst.partnerId, "Pip", inst.cellId, {51.4, 23.5}, 3.14159,
                                       sumpWolfLook(inst.partnerId, false));
-    pip.description = "A wiry Sump street runner with rain-plastered ears and quick paws.";
+    pip.description = "A wiry Sump runner with damp grey-brown fur and a crooked grin.";
+    pip.pace = 2;
 
-    // Physical Syndicate Stash Crate beside Pip holding the player's real non-weapon starting kit.
-    world_.addContainer({
-        inst.containerId,
-        inst.cellId,
-        "Syndicate Stash Crate",
-        "crate",
-        "A damp pine crate tucked beneath the eaves, chalked with Verrick Coalwhisker's knot-mark.",
-        50.5,
-        24.5,
-        false,
-        {{"satchel", 1}, {"leg_guards", 1}, {"meal", 2}},
-    });
+    // Syndicate Stash Crate beside the eaves — autoEquip = false so Pip walks the player through equipping!
+    WorldContainer crate;
+    crate.id = inst.containerId;
+    crate.cellId = inst.cellId;
+    crate.name = "Syndicate Stash Crate";
+    crate.kind = "crate";
+    crate.description = "A chalk-marked pine crate tucked dry under the eaves where Pip stashed your gear.";
+    crate.x = 50.5;
+    crate.y = 24.5;
+    crate.autoEquip = false;
+    crate.items = {{"satchel", 1}, {"leg_guards", 1}, {"meal", 2}};
+    world_.addContainer(std::move(crate));
+
+    // Slow visual fade-in with rain ambience (no rushed title banner before waking up!).
+    tutorialTriggerFade(inst, "in", "", "", 2400);
 
     tutorials_[playerId] = std::move(inst);
     updateMovementModes();
@@ -222,40 +360,180 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
     return true;
 }
 
+void Game::onTutorialUiEvent(const std::string& playerId, const std::string& event, const std::string& modal)
+{
+    auto it = tutorials_.find(playerId);
+    if (it == tutorials_.end())
+        return;
+    auto& inst = it->second;
+    auto* player = world_.entity(playerId);
+    Connection* conn = clientOf(playerId);
+    const double nowT = world_.time();
+
+    if (event == "modal_opened")
+    {
+        inst.openModal = modal;
+        // Act 4 shoreline: player opened Character window to inspect their injuries!
+        if (inst.step == 3 && inst.subPhase == 6 && (modal == "character" || modal == "status"))
+        {
+            inst.modalCheckedInjuries = true;
+            inst.highlight = "injuries_panel";
+            inst.highlightLabel = "Inspect your injuries, then close Character (×)";
+            if (conn)
+                sendSnapshot(conn);
+        }
+    }
+    else if (event == "modal_closed")
+    {
+        const std::string closed = inst.openModal.empty() ? modal : inst.openModal;
+        inst.openModal.clear();
+
+        // Act 1 guided equipping: once Satchel + Leg Guards are worn and player closes the window, Pip continues!
+        if (inst.step == 0 && inst.subPhase == 6 && player &&
+            wearsItem(*player, "satchel") && wearsItem(*player, "leg_guards"))
+        {
+            inst.highlight.clear();
+            inst.highlightLabel.clear();
+            inst.subPhase = 7;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(inst, "pip_equipped_done", "Pip", inst.partnerId,
+                                 "/satisfied There you go. Now come on, follow me.");
+            if (conn)
+                sendSnapshot(conn);
+            return;
+        }
+
+        // Act 4 shoreline: after inspecting injuries in Character window and closing it, monologue proceeds!
+        if (inst.step == 3 && inst.subPhase == 6 && inst.modalCheckedInjuries &&
+            (closed == "character" || closed == "status" || modal == "character" || modal == "status"))
+        {
+            inst.highlight.clear();
+            inst.highlightLabel.clear();
+            inst.subPhase = 7;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(inst, "shore_dumped_1", player ? player->name : "You", playerId,
+                                 "/anxious ...They must have dumped me in the bay...");
+            if (conn)
+                sendSnapshot(conn);
+            return;
+        }
+    }
+
+    // Keep Act 1 guided equipping spotlight synced live as the player switches Character -> Equipment & Loadout!
+    if (inst.step == 0 && inst.subPhase == 6 && player)
+    {
+        const bool hasSatchel = wearsItem(*player, "satchel");
+        const bool hasGuards = wearsItem(*player, "leg_guards");
+        if (hasSatchel && hasGuards)
+        {
+            inst.highlight = "close_modal";
+            inst.highlightLabel = "Click × to close Equipment & Loadout";
+        }
+        else if (inst.openModal == "status")
+        {
+            if (!hasSatchel)
+            {
+                inst.highlight = "wear_side";
+                inst.highlightLabel = "Click Satchel, then Wear Left Side or Wear Right Side";
+            }
+            else
+            {
+                inst.highlight = "wear_paws";
+                inst.highlightLabel = "Click Leg Guards and Paw Boots, then Wear Paws";
+            }
+        }
+        else if (inst.openModal == "character")
+        {
+            inst.highlight = "equipment_tab";
+            inst.highlightLabel = "Click Equipment & Loadout";
+        }
+        else
+        {
+            inst.highlight = "character_btn";
+            inst.highlightLabel = "Click Character (Char) to put on your gear";
+        }
+        if (conn)
+            sendSnapshot(conn);
+    }
+}
+
 void Game::onTutorialAction(const std::string& playerId, const std::string& action)
 {
     auto it = tutorials_.find(playerId);
     if (it == tutorials_.end())
         return;
     auto& inst = it->second;
-    Connection* c = clientOf(playerId);
+    auto* player = world_.entity(playerId);
+    Connection* conn = clientOf(playerId);
+    const double nowT = world_.time();
 
-    if (action == "container_take" && inst.step == 0 && !inst.kitTaken)
+    if (action == "container_take")
     {
-        const auto* ct = world_.container(inst.containerId);
-        if (!ct || ct->items.empty())
+        const auto* purse = world_.society().account(playerId);
+        const bool gotGear = purse && Society::stock(*purse, "satchel") > 0 && Society::stock(*purse, "leg_guards") > 0;
+        if (gotGear && !inst.kitTaken)
         {
             inst.kitTaken = true;
-            if (inst.subPhase <= 4)
+            if (inst.step == 0 && inst.subPhase == 4)
             {
+                inst.highlight.clear();
+                inst.highlightLabel.clear();
                 inst.subPhase = 5;
-                inst.phaseAt = world_.time();
-                inst.hint.clear();
-                if (c)
-                    sendSnapshot(c);
+                inst.phaseAt = nowT;
+                tutorialShowCutscene(inst, "pip_help_equip", "Pip", inst.partnerId,
+                                     "/doubt Here, let me help you put that on.");
+                if (conn)
+                    sendSnapshot(conn);
             }
         }
-        return;
     }
-
-    if (inst.step == 1 || inst.step == 3)
+    else if (action.rfind("wear:", 0) == 0)
     {
-        if (action == "listen")
-            inst.usedListen = true;
-        if (action == "smell")
-            inst.usedSmell = true;
-        if (c)
-            sendSnapshot(c);
+        if (inst.step == 0 && inst.subPhase == 6 && player)
+        {
+            const bool hasSatchel = wearsItem(*player, "satchel");
+            const bool hasGuards = wearsItem(*player, "leg_guards");
+            if (hasSatchel && hasGuards)
+            {
+                inst.highlight = "close_modal";
+                inst.highlightLabel = "Click × to close Equipment & Loadout";
+            }
+            else if (!hasSatchel)
+            {
+                inst.highlight = "wear_side";
+                inst.highlightLabel = "Click Satchel, then Wear Left Side or Wear Right Side";
+            }
+            else
+            {
+                inst.highlight = "wear_paws";
+                inst.highlightLabel = "Click Leg Guards and Paw Boots, then Wear Paws";
+            }
+            if (conn)
+                sendSnapshot(conn);
+        }
+    }
+    else if (action == "party_joined")
+    {
+        if (inst.step == 0 && inst.subPhase == 8)
+        {
+            inst.partyInvited = true;
+            inst.highlight.clear();
+            inst.highlightLabel.clear();
+            inst.subPhase = 9;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(inst, "pip_party_perfect", "Pip", inst.partnerId,
+                                 "/happy Perfect. /stern Now follow me, the drop off is just to the west.");
+            if (conn)
+                sendSnapshot(conn);
+        }
+    }
+    else if (action == "listen")
+    {
+        inst.usedListen = true;
+    }
+    else if (action == "smell")
+    {
+        inst.usedSmell = true;
     }
 }
 
@@ -265,44 +543,401 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
     if (it == tutorials_.end())
         return;
     auto& inst = it->second;
-    if (index < 0 || std::size_t(index) >= inst.choices.size())
+    if (!inst.cutActive)
         return;
-    const std::string line = inst.choices[std::size_t(index)];
-    inst.choices.clear();
-    inst.lastReply = index;
-    inst.phaseAt = world_.time();
-    publish(playerId, parsePost("\"" + line + "\""), Voice::Speak, {}, {});
+    auto* player = world_.entity(playerId);
+    const double nowT = world_.time();
+    const std::string pName = player ? player->name : "You";
 
-    if (inst.step == 0 && inst.subPhase == 1)
+    // Validate choice index if choices are present.
+    if (!inst.cutChoices.empty())
     {
-        inst.subPhase = 2;
-        inst.hint.clear();
+        if (index < 0 || index >= int(inst.cutChoices.size()))
+            return;
+        inst.lastReply = index;
     }
-    else if (inst.step == 0 && inst.subPhase == 6)
+
+    // ------------------------------------------------------------------
+    // ACT 1 Dialogue Progression
+    // ------------------------------------------------------------------
+    if (inst.step == 0)
     {
-        inst.subPhase = 7;
-        inst.hint.clear();
-    }
-    else if (inst.step == 2 && inst.subPhase == 0)
-    {
-        if (index == 0)
+        if (inst.subPhase == 1)
         {
-            inst.subPhase = 1; // Ready to take the Watch Scout together (2v1)!
-            inst.hint.clear();
+            inst.subPhase = 2;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(inst, "pip_wake_2", "Pip", inst.partnerId,
+                                 "/concern Come on, shake yourself off. /amused I've got the wine, let's go.",
+                                 {"What're we doing?", "Let's get to work, then."});
         }
-        else
+        else if (inst.subPhase == 2)
         {
-            inst.subPhase = 10; // Pip briefly explains why we have to take him, then offers "Take his flank!"
-            inst.hint.clear();
+            inst.subPhase = 3;
+            inst.phaseAt = nowT;
+            const std::string line = (index == 0)
+                ? "/stern You WERE supposed to be watching for me! /amused But I did the job anyway. Now we're delivering it to Knucklebones. /normal So, pick up your stuff, I put it all in that crate so it didn't get wet."
+                : "/amused You ain't doin' anything naked, get your stuff. /normal I put it all in that crate so it didn't get wet.";
+            tutorialShowCutscene(inst, "pip_crate_dir", "Pip", inst.partnerId, line);
         }
+        else if (inst.subPhase == 3)
+        {
+            tutorialClearCutscene(inst);
+            inst.subPhase = 4;
+            inst.phaseAt = nowT;
+            inst.playerLocked = false;
+            standUp(player);
+            inst.highlight = "crate";
+            inst.highlightLabel = "Click the Syndicate Stash Crate";
+            inst.hint = "Pick up your satchel and leg guards from the crate";
+        }
+        else if (inst.subPhase == 5)
+        {
+            tutorialClearCutscene(inst);
+            inst.subPhase = 6;
+            inst.phaseAt = nowT;
+            inst.highlight = "character_btn";
+            inst.highlightLabel = "Click Character (Char) to open Equipment & Loadout";
+            inst.hint = "Open Character → Equipment & Loadout, wear Satchel and Leg Guards, then close the window";
+        }
+        else if (inst.subPhase == 7)
+        {
+            tutorialClearCutscene(inst);
+            inst.subPhase = 8;
+            inst.phaseAt = nowT;
+            inst.highlight = "wheel:party";
+            inst.highlightLabel = "Right-click Pip → Party / Invite";
+            inst.hint = "Right-click Pip and invite him to your party";
+        }
+        else if (inst.subPhase == 9)
+        {
+            tutorialClearCutscene(inst);
+            inst.subPhase = 10;
+            inst.phaseAt = nowT;
+            standUp(world_.entity(inst.partnerId));
+            inst.hint = "Follow Pip east and south to the alley mouth";
+        }
+        updateMovementModes();
+        if (c)
+            sendSnapshot(c);
+        return;
     }
-    else if (inst.step == 2 && inst.subPhase == 11)
+
+    // ------------------------------------------------------------------
+    // ACT 2 Dialogue Progression (Sneak -> Stationary Guard -> Chase)
+    // ------------------------------------------------------------------
+    if (inst.step == 1)
     {
-        inst.subPhase = 1;
-        inst.hint.clear();
+        if (inst.subPhase == 0)
+        {
+            tutorialClearCutscene(inst);
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            inst.highlight = "sneak_btn";
+            inst.highlightLabel = "Click SNEAK [X] below the map";
+            inst.hint = "Click SNEAK [X] below the map to crouch";
+        }
+        else if (inst.subPhase == 2)
+        {
+            tutorialClearCutscene(inst);
+            inst.subPhase = 3;
+            inst.phaseAt = nowT;
+            inst.hint = "Lead Pip west down the lane while sneaking";
+            // Spawn the lone stationary Watch Guard blocking the west alley junction!
+            auto& g1 = world_.addInstanceNpc(inst.guardIds[0], "Watch Guard", inst.cellId,
+                                             {40.5, 32.5}, 0.0, sumpWolfLook(inst.guardIds[0], true));
+            g1.description = "A lone Ridgemere Watch guard standing post in the rain-slick Sump lane.";
+            g1.pace = 3;
+            g1.hurt = 44.0;
+            g1.stamina = 75.0;
+        }
+        else if (inst.subPhase == 4)
+        {
+            tutorialClearCutscene(inst);
+            inst.subPhase = 5;
+            inst.phaseAt = nowT;
+            inst.hint = "Walk up to the lone Watch Guard to take him with Pip";
+        }
+        else if (inst.subPhase == 6)
+        {
+            tutorialClearCutscene(inst);
+            inst.subPhase = 7;
+            inst.phaseAt = nowT;
+            inst.hint.clear();
+            auto* pip = world_.entity(inst.partnerId);
+            auto* g1 = world_.entity(inst.guardIds[0]);
+            if (player)
+            {
+                standUp(player);
+                player->hurt = 0.0;
+                player->stamina = 100.0;
+                player->velocity = {};
+                player->path.clear();
+            }
+            if (pip)
+            {
+                standUp(pip);
+                pip->hurt = 0.0;
+                pip->stamina = 100.0;
+                pip->leaderId = playerId;
+                if (player && std::hypot(pip->position.x - player->position.x, pip->position.y - player->position.y) > 3.5)
+                    pip->position = {player->position.x + 1.0, player->position.y};
+            }
+            if (g1)
+            {
+                g1->hurt = 44.0;
+                g1->stamina = 75.0;
+            }
+            updateMovementModes();
+            world_.startTutorialBattle(playerId, inst.guardIds[0]);
+        }
+        else if (inst.subPhase == 8)
+        {
+            inst.subPhase = 9;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(inst, "pip_need_to_run", "Pip", inst.partnerId,
+                                 "/fear Crap! We need to run!");
+        }
+        else if (inst.subPhase == 9)
+        {
+            tutorialClearCutscene(inst);
+            inst.subPhase = 10;
+            inst.phaseAt = nowT;
+            inst.playerLocked = false;
+            if (player)
+            {
+                standUp(player);
+                player->pace = std::max(player->pace, 6); // Auto-shift to RUN so the player can sprint cleanly!
+                player->stamina = 100.0;
+                player->hurt = 0.0;
+            }
+            standUp(world_.entity(inst.partnerId));
+            inst.spottedGraceUntil = nowT + 6.0;
+            inst.hint = "Run! Follow Pip west and around the tavern to The Knucklebones door!";
+        }
+        updateMovementModes();
+        if (c)
+            sendSnapshot(c);
+        return;
     }
-    if (c)
-        sendSnapshot(c);
+
+    // ------------------------------------------------------------------
+    // ACT 3 Dialogue Progression (Inside Closed Knucklebones Pub)
+    // ------------------------------------------------------------------
+    if (inst.step == 2)
+    {
+        switch (inst.subPhase)
+        {
+        case 1: // Crum yelled "HEY! We're closed!" -> Pip: "It's us!"
+            inst.subPhase = 2;
+            tutorialShowCutscene(inst, "kb_pip_us", "Pip", inst.partnerId, "/fear It's us!");
+            break;
+        case 2: // Crum: "Oh! Well, look who it is..."
+            inst.subPhase = 3;
+            tutorialShowCutscene(inst, "kb_crum_look", "Crum", inst.crumId,
+                                 "/surprise Oh! /indignant Well, look who it is. Did you two manage to get what I sent you for?");
+            break;
+        case 3: // Close popup briefly while Pip walks over to Crum!
+            tutorialClearCutscene(inst);
+            inst.subPhase = 4;
+            inst.phaseAt = nowT;
+            standUp(world_.entity(inst.partnerId));
+            break;
+        case 5: // Pip spoke -> Crum: "A GUARD!?"
+            inst.subPhase = 6;
+            tutorialShowCutscene(inst, "kb_crum_guard1", "Crum", inst.crumId, "/anger A GUARD!?");
+            break;
+        case 6: // Pip: "Uh..."
+            inst.subPhase = 7;
+            tutorialShowCutscene(inst, "kb_pip_uh", "Pip", inst.partnerId, "/scared Uh...");
+            break;
+        case 7: // Crum: "You DEALT with a guard!?"
+            inst.subPhase = 8;
+            tutorialShowCutscene(inst, "kb_crum_dealt", "Crum", inst.crumId, "/anger You DEALT with a guard!?");
+            break;
+        case 8: // Pip: "Yeah, he was in our way!"
+            inst.subPhase = 9;
+            tutorialShowCutscene(inst, "kb_pip_way", "Pip", inst.partnerId, "/desperation Yeah, he was in our way!");
+            break;
+        case 9: // Crum: "..."
+            inst.subPhase = 10;
+            tutorialShowCutscene(inst, "kb_crum_dots", "Crum", inst.crumId, "/indignant ...");
+            break;
+        case 10: // Pip: "Um... Crum?"
+            inst.subPhase = 11;
+            tutorialShowCutscene(inst, "kb_pip_crum", "Pip", inst.partnerId, "/concern Um... Crum?");
+            break;
+        case 11: // Crum: "You two... do you even know how much trouble..." + Option 1
+            inst.subPhase = 12;
+            tutorialShowCutscene(inst, "kb_crum_trouble", "Crum", inst.crumId,
+                                 "/indignant You two... do you even know how much trouble I could get into for that?",
+                                 {"It wasn't bad, we just roughed him up!"});
+            break;
+        case 12: // Option 1 -> Crum cuts ties!
+            inst.subPhase = 13;
+            tutorialShowCutscene(inst, "kb_crum_done", "Crum", inst.crumId,
+                                 "/stern You guys have always been too rough. /cruel We're done, I'm cutting it with you two. I'll go with the Syndicate from now on!");
+            break;
+        case 13: // Pip: "C'mon old man..."
+            inst.subPhase = 14;
+            tutorialShowCutscene(inst, "kb_pip_oldman", "Pip", inst.partnerId,
+                                 "/concern C'mon old man, you don't need to go through them.");
+            break;
+        case 14: // Crum: "Absolutely not! This is the last time you guys-"
+            inst.subPhase = 15;
+            tutorialShowCutscene(inst, "kb_crum_cutoff", "Crum", inst.crumId,
+                                 "/stern Absolutely not! This is the last time you guys-");
+            break;
+        case 15: // LOUD 8-BIT KNOCKING! Scene freezes, all characters snap to face the front door!
+            tutorialClearCutscene(inst);
+            inst.subPhase = 16;
+            inst.phaseAt = nowT;
+            tutorialTriggerSound(inst, "doorKnock");
+            for (const std::string& whoId : {playerId, inst.partnerId, inst.crumId})
+            {
+                if (auto* e = world_.entity(whoId))
+                {
+                    e->velocity = {};
+                    e->facing = std::atan2(14.5 - e->position.y, 11.0 - e->position.x);
+                }
+            }
+            break;
+        case 17: // Guard2 yelled "Open up!" -> Crum: "Now you two have done it!"
+            inst.subPhase = 18;
+            tutorialShowCutscene(inst, "kb_crum_doneit", "Crum", inst.crumId, "/scared Now you two have done it!");
+            break;
+        case 18: // Crum bolts out the back door!
+            tutorialClearCutscene(inst);
+            inst.subPhase = 19;
+            inst.phaseAt = nowT;
+            break;
+        case 23: // Guard2: "There you are!" -> Guard3: "You're under arrest..."
+            inst.subPhase = 24;
+            tutorialShowCutscene(inst, "kb_guard3_arrest", "Watch Guard", inst.guardIds[2],
+                                 "/anger You're under arrest for assaulting a guard!");
+            break;
+        case 24: // Pip: "..." + Choices ("Run, Pip!" / "Bring it on, then!")
+            inst.subPhase = 25;
+            tutorialShowCutscene(inst, "kb_pip_cornered", "Pip", inst.partnerId, "/fear ...",
+                                 {"Run, Pip!", "Bring it on, then!"});
+            break;
+        case 25: // Branch reply before unwinnable arrest fight!
+            inst.subPhase = 26;
+            if (index == 0)
+                tutorialShowCutscene(inst, "kb_opt1_pip", "Pip", inst.partnerId, "/desperation ...");
+            else
+                tutorialShowCutscene(inst, "kb_opt2_guard", "Watch Captain", inst.guardIds[1],
+                                     "/cruel I was hoping you'd say that...");
+            break;
+        case 26: // Start unwinnable 3-armed-guards arrest fight!
+            tutorialClearCutscene(inst);
+            inst.subPhase = 27;
+            inst.phaseAt = nowT;
+            inst.unwinnableFight = true;
+            inst.playerLocked = false;
+            if (player)
+            {
+                player->posture = "standing";
+                player->velocity = {};
+                player->path.clear();
+            }
+            if (auto* pip = world_.entity(inst.partnerId))
+            {
+                pip->posture = "standing";
+                pip->leaderId = playerId;
+                pip->hurt = 45.0; // Already winded from the chase
+            }
+            // Three full-strength armed Watch guards with iron blades — truly unwinnable!
+            for (int gi = 1; gi <= 3; ++gi)
+            {
+                if (auto* g = world_.entity(inst.guardIds[gi]))
+                {
+                    g->hurt = 0.0;
+                    g->stamina = 100.0;
+                    g->strength = 92.0;
+                    g->dexterity = 88.0;
+                    g->fightingSkill = 96.0;
+                    g->mouth = "sword";
+                }
+            }
+            updateMovementModes();
+            world_.startScriptedBattle(inst.guardIds[1], playerId, {inst.guardIds[2], inst.guardIds[3]});
+            break;
+        default:
+            break;
+        }
+        updateMovementModes();
+        if (c)
+            sendSnapshot(c);
+        return;
+    }
+
+    // ------------------------------------------------------------------
+    // ACT 4 Dialogue Progression (South Ridgemere Shoreline Awakening)
+    // ------------------------------------------------------------------
+    if (inst.step == 3)
+    {
+        switch (inst.subPhase)
+        {
+        case 1:
+            inst.subPhase = 2;
+            tutorialShowCutscene(inst, "shore_dots_2", pName, playerId, "...", {}, true);
+            break;
+        case 2:
+            inst.subPhase = 3;
+            tutorialShowCutscene(inst, "shore_dots_3", pName, playerId, "...", {}, true);
+            break;
+        case 3:
+            inst.subPhase = 4;
+            tutorialShowCutscene(inst, "shore_pip_q", pName, playerId, "/concern ...Pip?");
+            break;
+        case 4: // 5 seconds of slow staggered movement!
+            tutorialClearCutscene(inst);
+            inst.subPhase = 5;
+            inst.phaseAt = nowT;
+            inst.playerLocked = false;
+            if (player)
+            {
+                standUp(player);
+                player->downedLeft = 0.0;
+                player->state.clear();
+                player->speedCap = 0.42;
+            }
+            inst.hint = "Move slowly with WASD to get your bearings along the shore...";
+            break;
+        case 55: // After "/fear ...Pip!?" -> freeze movement & highlight Character window for injuries!
+            tutorialClearCutscene(inst);
+            inst.subPhase = 6;
+            inst.phaseAt = nowT;
+            inst.playerLocked = true;
+            inst.modalCheckedInjuries = false;
+            inst.highlight = "injuries_panel";
+            inst.highlightLabel = "Open Character (Char) to check your injuries";
+            inst.hint = "Open your Character window to inspect your injuries, then close it";
+            break;
+        case 7:
+            inst.subPhase = 8;
+            tutorialShowCutscene(inst, "shore_dots_4", pName, playerId, "...", {}, true);
+            break;
+        case 8:
+            inst.subPhase = 9;
+            tutorialShowCutscene(inst, "shore_pip_dumped", pName, playerId, "/sad ...They probably dumped Pip, too...");
+            break;
+        case 9:
+            inst.subPhase = 10;
+            tutorialShowCutscene(inst, "shore_dots_5", pName, playerId, "...", {}, true);
+            break;
+        case 10:
+            tutorialClearCutscene(inst);
+            finishPlayableTutorial(c, playerId, false);
+            return;
+        default:
+            break;
+        }
+        updateMovementModes();
+        if (c)
+            sendSnapshot(c);
+        return;
+    }
 }
 
 void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bool skipped)
@@ -316,20 +951,20 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
     if (!inst.partnerId.empty())
         parties_.releaseCompanion(inst.partnerId);
 
-    // Ensure the player never misses their starting kit if they skipped before looting the Stash Crate.
+    // Ensure the player never misses their starting kit if they skipped early.
     if (auto* p = world_.entity(playerId))
     {
         const auto* purse = world_.society().account(playerId);
         if ((!purse || Society::stock(*purse, "satchel") <= 0) && world_.society().canCreate(playerId, "satchel", 1))
         {
             world_.society().create(playerId, "satchel", 1, "starting travel kit");
-            if (!p->worn.count("chest_left") || p->worn["chest_left"].empty())
+            if (skipped && (!p->worn.count("chest_left") || p->worn["chest_left"].empty()))
                 p->worn["chest_left"] = "satchel";
         }
         if ((!purse || Society::stock(*purse, "leg_guards") <= 0) && world_.society().canCreate(playerId, "leg_guards", 1))
         {
             world_.society().create(playerId, "leg_guards", 1, "starting travel kit");
-            if (!p->worn.count("paws") || p->worn["paws"].empty())
+            if (skipped && (!p->worn.count("paws") || p->worn["paws"].empty()))
                 p->worn["paws"] = "leg_guards";
         }
         const int haveMeals = purse ? Society::stock(*purse, "meal") : 0;
@@ -337,60 +972,101 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
             world_.society().create(playerId, "meal", 2 - haveMeals, "starting travel kit");
     }
 
-    // Step cleanly inside The Knucklebones when loaded in Ridgemere 3, else onto the live Sump street right at its door.
-    std::string destCell = inst.returnCell;
-    Vec2 destPos = inst.returnPos;
-    if (!skipped && world_.cell("r2_the_knucklebones"))
+    // If still inside an instance cell (e.g., player skipped), safely move to a guaranteed walkable live tile FIRST!
+    if (const auto* p = world_.entity(playerId); p && p->cellId.rfind("inst_", 0) == 0)
     {
-        destCell = "r2_the_knucklebones";
-        const auto* kb = world_.cell("r2_the_knucklebones");
-        destPos = {kb->width * 0.5, kb->height * 0.65};
-        // Find a walkable floor tile inside The Knucklebones if the default point is blocked.
-        for (int dy = -2; dy <= 2; ++dy)
-            for (int dx = -2; dx <= 2; ++dx)
-                if (const auto* t = kb->tile(int(destPos.x) + dx, int(destPos.y) + dy); t && !t->solid)
-                {
-                    destPos = {int(destPos.x) + dx + 0.5, int(destPos.y) + dy + 0.5};
-                    dy = 99;
-                    break;
-                }
-    }
-    else if (!skipped && inst.clonedFromRealSump && world_.cell("w_ridgemere_0_1"))
-    {
-        if (const auto* p = world_.entity(playerId); p && p->cellId == inst.cellId)
+        const std::string oldInst = p->cellId;
+        std::string destCell;
+        Vec2 destPos{};
+        bool found = false;
+        if (world_.findWalkableNear("w_ridgemere_0_2", {100.5, 238.5}, destPos))
+        {
+            destCell = "w_ridgemere_0_2";
+            found = true;
+        }
+        else if (world_.findWalkableNear("w_ridgemere_0_1", {168.5, 239.5}, destPos))
         {
             destCell = "w_ridgemere_0_1";
-            destPos = {double(inst.originX0) + p->position.x, double(inst.originY0) + p->position.y};
+            found = true;
+        }
+        else if (world_.findWalkableNear("exterior", {20.5, 16.5}, destPos))
+        {
+            destCell = "exterior";
+            found = true;
+        }
+        else if (!inst.returnCell.empty() && world_.findWalkableNear(inst.returnCell, inst.returnPos, destPos))
+        {
+            destCell = inst.returnCell;
+            found = true;
+        }
+        if (found && world_.teleport(playerId, destCell, destPos.x, destPos.y).ok)
+        {
+            world_.removeInstanceCell(oldInst);
         }
     }
-
-    if (!destCell.empty() && world_.cell(destCell))
+    else if (!inst.cellId.empty() && inst.cellId.rfind("inst_", 0) == 0)
     {
-        world_.teleport(playerId, destCell, destPos.x, destPos.y);
+        world_.removeInstanceCell(inst.cellId);
     }
-    world_.removeInstanceCell(inst.cellId);
 
     if (auto* p = world_.entity(playerId))
     {
-        p->hurt = 0.0;
         p->downedLeft = 0.0;
+        p->downsSinceRest = 0;
+        p->state.clear();
         p->stamina = 100.0;
-        p->posture = "standing";
+        standUp(p);
         p->velocity = {};
         p->path.clear();
+        if (skipped)
+        {
+            p->hurt = 0.0;
+            p->speedCap = 1.0;
+        }
+        else
+        {
+            // Keep the real Injured half-speed status without dragging passively-recovered health backwards!
+            p->hurt = std::max(p->hurt, 35.0);
+            p->speedCap = 0.5;
+        }
+    }
+
+    // Grant the "Find Pip" follow-up quest cleanly in the player's Journal & Active Quest Tracker!
+    const std::string qId = "find-pip-" + playerId;
+    if (!storylines_.find(qId))
+    {
+        storylines::Storyline q;
+        q.id = qId;
+        q.kind = "personal";
+        q.source = "storykeeper";
+        q.owner = playerId;
+        q.title = "Find Pip";
+        q.premise = "The Watch beat you both down inside The Knucklebones and dumped you in Ridgemere Bay. Recover from your wounds and find out what happened to Pip.";
+        q.state = "running";
+        q.began = now();
+        q.lastActivity = now();
+        q.participants[playerId] = {now(), -1};
+        q.tracking.insert(playerId);
+        storylines::Step st;
+        st.title = "Find Pip";
+        st.text = "You washed up injured along the shoreline south of Ridgemere. Find any sign of Pip.";
+        storylines::Objective ob;
+        ob.kind = "told";
+        ob.line = "Recover from your wounds and search Ridgemere for Pip.";
+        st.objectives.push_back(std::move(ob));
+        q.steps.push_back(std::move(st));
+        storylines_.add(std::move(q));
+        journalViews_.erase(playerId);
+        record(StoryBook);
     }
 
     updateMovementModes();
     if (c)
     {
         if (skipped)
-        {
-            system(c, "Skipped Out of the Sump. You step into Ridgemere's Sump with your starting kit — head to The Knucklebones and speak with Verrick Coalwhisker for Sump Syndicate work.");
-        }
+            system(c, "Skipped Out of the Sump. You step onto the shore south of Ridgemere with your starting kit. Quest added: Find Pip.");
         else
-        {
-            system(c, "You slip through the heavy timber door of The Knucklebones out of the rain — warm hearth-smoke, clattering dice, and Verrick Coalwhisker waiting at the back table.");
-        }
+            system(c, "Quest started: Find Pip. You are badly injured (movement speed halved until healed or tended).");
         sendSnapshot(c);
     }
 }
@@ -405,9 +1081,16 @@ void Game::abandonPlayableTutorial(const std::string& playerId)
     world_.endTutorialBattle(playerId);
     if (!inst.partnerId.empty())
         parties_.releaseCompanion(inst.partnerId);
-    if (!inst.returnCell.empty() && world_.cell(inst.returnCell))
-        world_.teleport(playerId, inst.returnCell, inst.returnPos.x, inst.returnPos.y);
-    world_.removeInstanceCell(inst.cellId);
+    if (const auto* p = world_.entity(playerId); p && p->cellId.rfind("inst_", 0) == 0)
+    {
+        const std::string oldInst = p->cellId;
+        Vec2 destPos{};
+        if (!inst.returnCell.empty() && world_.findWalkableNear(inst.returnCell, inst.returnPos, destPos) &&
+            world_.teleport(playerId, inst.returnCell, destPos.x, destPos.y).ok)
+        {
+            world_.removeInstanceCell(oldInst);
+        }
+    }
 }
 
 void Game::tutorialTick(double real)
@@ -416,16 +1099,15 @@ void Game::tutorialTick(double real)
         return;
 
     const double nowT = world_.time();
-    std::vector<std::string> completed;
 
     for (auto& [playerId, inst] : tutorials_)
     {
         auto* player = world_.entity(playerId);
         Connection* conn = clientOf(playerId);
-        if (!player || player->cellId != inst.cellId)
+        if (!player)
             continue;
 
-        // Keep any defeated tutorial Watch foes permanently downed on the cobbles (sideways W, never standing back up).
+        // Keep any defeated tutorial Watch foes permanently downed on the cobbles (never standing back up).
         for (const auto& dgId : inst.downedGuards)
         {
             if (auto* dg = world_.entity(dgId))
@@ -439,301 +1121,167 @@ void Game::tutorialTick(double real)
             }
         }
 
-        // ------------------------------------------------------------------
-        // SPACE 1 (step == 0): Calm Back-Court — Free movement, Pip dialogue, Syndicate Stash Crate, Follow Pip
-        // Zero movement lock, zero Watch guards, zero teleports; player sets the tempo!
-        // ------------------------------------------------------------------
+        // ==================================================================
+        // ACT 1 (step == 0): Rain fade-in, Pip walks up, Crate, Guided Equip, Party Invite
+        // ==================================================================
         if (inst.step == 0)
         {
-            const double elapsed = nowT - inst.phaseAt;
             auto* pip = world_.entity(inst.partnerId);
+            const double elapsed = nowT - inst.phaseAt;
             const double distPip = pip ? std::hypot(player->position.x - pip->position.x, player->position.y - pip->position.y) : 99.0;
 
-            // Pip gently tracks you with his gaze while talking in the back-court.
-            if (pip && inst.subPhase < 8)
+            if (inst.subPhase == 0 && pip)
             {
-                const double lookAt = (inst.subPhase == 4)
-                                          ? std::atan2(24.5 - pip->position.y, 50.5 - pip->position.x)
-                                          : std::atan2(player->position.y - pip->position.y, player->position.x - pip->position.x);
-                pip->facing = turnToward(pip->facing, lookAt, real * 3.5);
-            }
-
-            if (inst.subPhase == 0)
-            {
-                // Wait until the fade-to-black & title card finish (~5.0s) before Pip greets you in the rain!
-                if (!inst.usedListen && elapsed >= 5.0)
+                // Rain fades in slowly while Pip walks gently up to the sleeping player!
+                if (elapsed >= 0.8)
                 {
-                    inst.usedListen = true; // Reuse as greeted-flag inside Space 1 (cleared entering Space 2).
-                    tutorialSpeak(inst.partnerId, "Well look who rejoined the living. Another minute and I'd have checked your pockets myself.");
-                }
-                // Begin Exchange 1 naturally once the player walks over near Pip (after the title card clears).
-                if (distPip <= 2.9 && elapsed >= 5.5)
-                {
-                    inst.subPhase = 1;
-                    inst.phaseAt = nowT;
-                    tutorialSpeak(inst.partnerId,
-                                  "Ears up — Verrick's runner hits this back-court soon. We hold the lane dry for The Knucklebones.");
-                    inst.choices = {
-                        "Relax. What's Verrick's runner hauling tonight?",
-                        "You'd have lost a paw trying. How thick is the Watch?",
-                        "Less lip, Pip — let's earn our silver and get dry.",
-                    };
-                    inst.hint.clear();
-                    if (conn)
-                        sendSnapshot(conn);
+                    if (stepToward(*pip, {47.9, 23.5}, 1.35, real))
+                    {
+                        pip->facing = std::atan2(player->position.y - pip->position.y,
+                                                 player->position.x - pip->position.x);
+                        inst.subPhase = 1;
+                        inst.phaseAt = nowT;
+                        tutorialShowCutscene(inst, "pip_wake_1", "Pip", inst.partnerId,
+                                             "/surprise Well look who rejoined the living. /satisfied Another minute and I'd have checked your pockets myself.");
+                        if (conn)
+                            sendSnapshot(conn);
+                    }
                 }
             }
-            else if (inst.subPhase == 2 && elapsed >= 1.4)
+            else if (inst.subPhase >= 1 && inst.subPhase <= 9 && pip)
             {
-                inst.phaseAt = nowT;
-                // Add Pip to the player's real Party so his map marker switches to friendly gold (Party color)
-                // and he appears in the Party panel as your companion!
-                if (!parties_.together(playerId, inst.partnerId))
-                {
-                    parties_.addCompanion(playerId, {inst.partnerId, playerId, "story", 0, world_.calendarDays(), 0, false});
-                }
-                if (inst.kitTaken)
-                {
-                    const char* reply =
-                        inst.lastReply == 0
-                            ? "Wax-sealed spirits off a Wharf skiff — not a drop the Watch needs to sniff. Stay on my shoulder."
-                        : inst.lastReply == 1
-                            ? "Hah — fair enough. Watch is heavier than usual, though rain keeps half of 'em under awnings."
-                            : "Look at you, all business. Stick on my shoulder and Verrick pays in clean silver.";
-                    tutorialSpeak(inst.partnerId, reply);
-                    inst.subPhase = 5;
-                }
-                else
-                {
-                    // One crisp natural reply that smoothly points straight to the Syndicate Stash Crate.
-                    const char* reply =
-                        inst.lastReply == 0
-                            ? "Wax-sealed spirits off a Wharf skiff. Grab your kit from the pine crate under the eaves first."
-                        : inst.lastReply == 1
-                            ? "Hah — fair enough. Watch is thick, rain's thicker. Grab your gear from that pine crate beside me."
-                            : "All business — I like it. Grab your pack from that chalk-marked pine crate beside me before we move.";
-                    tutorialSpeak(inst.partnerId, reply);
-                    inst.subPhase = 4;
-                    inst.hint = "Pip joined your party (gold W marker) · Click the Syndicate Stash Crate beside him to take your gear";
-                    if (conn)
-                        sendSnapshot(conn);
-                }
+                // Pip watches the player warmly through dialogue, crate looting, equipping, and party invite.
+                pip->velocity = {};
+                pip->facing = turnToward(pip->facing, std::atan2(player->position.y - pip->position.y,
+                                                                 player->position.x - pip->position.x),
+                                         real * 4.0);
             }
-            else if (inst.subPhase == 5 && elapsed >= 0.9)
+            else if (inst.subPhase == 10 && pip)
             {
-                inst.subPhase = 6;
-                inst.phaseAt = nowT;
-                tutorialSpeak(inst.partnerId,
-                              "Satchel rides tight, paw-guards laced — you almost look respectable. Ready to slip down the south lane?");
-                inst.choices = {
-                    "Lead on — I'm right behind you.",
-                    "Keep your voice down and your nose sharp.",
-                };
-                inst.hint.clear();
-                if (conn)
-                    sendSnapshot(conn);
-            }
-            else if (inst.subPhase == 7 && elapsed >= 0.85)
-            {
-                inst.subPhase = 8;
-                inst.phaseAt = nowT;
-                tutorialSpeak(inst.partnerId, "My kind of wolf. Cut east around the wall and follow me down the south lane.");
-                inst.hint = "Follow Pip south down the alley";
-                if (conn)
-                    sendSnapshot(conn);
-            }
-            else if (inst.subPhase == 8 && pip)
-            {
-                // First Pip steps to the east mouth of the south lane (51.5, 24.5) and waits facing you until you
-                // actually step over beside the mouth — so Pip never dashes out of sight while you check gear/journal!
-                // Then he stops 2 tiles earlier in the alley (51.5, 27.6 — nearly 5 full tiles north of the cross-street)
-                // so a player trotting south never overshoots into the Watchman's lane while reading the Sneak prompt!
+                // Pip moves to the mouth of the south alley (51.5, 27.6), pausing if player falls behind so he stays in sight!
                 const bool atMouth = pip->position.x >= 51.1;
-                const bool atCorner = pip->position.y >= 27.2;
-                const bool waitAtMouth = atMouth && pip->position.y < 25.2 && distPip > 2.3 && player->position.y < 24.8;
-                if (waitAtMouth || (!atCorner && distPip > 3.2))
+                const bool atAlley = pip->position.y >= 27.2;
+                if (!atAlley)
                 {
-                    pip->velocity = {};
-                    pip->facing = turnToward(pip->facing, std::atan2(player->position.y - pip->position.y,
-                                                                     player->position.x - pip->position.x),
-                                             real * 4.5);
-                }
-                else
-                {
-                    Vec2 cornerGoal = !atMouth ? Vec2{51.5, 24.5} : Vec2{51.5, 27.6};
-                    const bool arrived = atCorner || (stepToward(*pip, cornerGoal, 2.0, real) && pip->position.y >= 27.2) ||
-                                         (player->position.x >= 50.5 && player->position.y >= 27.4);
-                    if (arrived)
+                    Vec2 goal = !atMouth ? Vec2{51.5, 24.5} : Vec2{51.5, 27.6};
+                    if (distPip <= 3.8)
+                        stepToward(*pip, goal, 2.0, real);
+                    else
                     {
                         pip->velocity = {};
                         pip->facing = turnToward(pip->facing, std::atan2(player->position.y - pip->position.y,
                                                                          player->position.x - pip->position.x),
                                                  real * 4.5);
-                        if ((distPip <= 3.5 || player->position.y >= 27.4) && world_.lineOfSight(inst.cellId, player->position, pip->position))
-                        {
-                            // Reached Space 2 cover well before the corner! Speak first (so Pip's portrait & name show), then crouch.
-                            tutorialSpeak(inst.partnerId, "Easy — drop low. Watch lantern on the cross-street ahead.");
-                            pip->posture = "crouching";
-                            // Spawn one lone patrolling Watchman out of sight behind the stone tenement on the south cross-street,
-                            // walking an unhurried, long 42-tile Sump beat (1.18 t/s, 3.2s pauses) so the stealth window is generous & clear!
-                            auto& watch = world_.addInstanceNpc(inst.guardIds[0], "Ridgemere Watchman", inst.cellId,
-                                                                {46.5, 32.5}, 0.0, sumpWolfLook(inst.guardIds[0], true));
-                            watch.description = "A Ridgemere Watchman walking his beat along the rain-slick Sump cross-street.";
-                            watch.pace = 3;
-                            watch.visionConeRange = 7.5;
-                            watch.visionConeAngle = 0.90;
-                            inst.patrols.clear();
-                            inst.patrols.push_back({
-                                inst.guardIds[0],
-                                {{54.5, 32.5}, {36.5, 32.5}, {36.5, 38.5}, {36.5, 32.5}},
-                                0,
-                                2.0,
-                            });
-                            inst.step = 1;
-                            inst.subPhase = 0;
-                            inst.phaseAt = nowT;
-                            inst.usedListen = false;
-                            inst.usedSmell = false;
-                            inst.sensesSeconds = 0.0;
-                            inst.spottedGraceUntil = nowT + 4.0;
-                            inst.alertGuardId.clear();
-                            inst.alertUntil = 0.0;
-                            inst.hint = "Click SNEAK [X] below the map to keep low before the corner";
-                            if (conn)
-                                sendSnapshot(conn);
-                        }
+                    }
+                }
+                else
+                {
+                    pip->velocity = {};
+                    pip->facing = turnToward(pip->facing, std::atan2(player->position.y - pip->position.y,
+                                                                     player->position.x - pip->position.x),
+                                             real * 4.5);
+                    if (distPip <= 3.3 && world_.lineOfSight(inst.cellId, player->position, pip->position))
+                    {
+                        inst.step = 1;
+                        inst.subPhase = 0;
+                        inst.phaseAt = nowT;
+                        inst.hint.clear();
+                        tutorialShowCutscene(inst, "pip_sneak_warn", "Pip", inst.partnerId,
+                                             "/anxious Hey! Don't forget to sneak around! There's guards about!");
+                        if (conn)
+                            sendSnapshot(conn);
                     }
                 }
             }
             continue;
         }
 
-        // ------------------------------------------------------------------
-        // SPACE 2 (step == 1): Stealth, Crouch, Listen & Smell behind the tenement corner
-        // Zero teleport-yanks! Pip warns you; if you step out and get spotted anyway, Pip groans and backs you
-        // up in a real 2v1 fight against the Watchman before you push on west into Space 3.
-        // ------------------------------------------------------------------
+        // ==================================================================
+        // ACT 2 (step == 1): Sneak, Lone Stationary Guard 2v1, Reinforcements Chase to Knucklebones
+        // ==================================================================
         if (inst.step == 1)
         {
             auto* pip = world_.entity(inst.partnerId);
             auto* g1 = world_.entity(inst.guardIds[0]);
+            const double elapsed = nowT - inst.phaseAt;
 
-            // Advance the lone Watchman slowly along the long 42-tile beat while alive & out of combat.
-            if (inst.subPhase != 20 && g1 && g1->downedLeft <= 0.0 && !world_.inBattle(g1->id))
+            if (inst.subPhase == 1)
             {
-                for (auto& pat : inst.patrols)
-                {
-                    auto* g = world_.entity(pat.npcId);
-                    if (!g || pat.waypoints.empty())
-                        continue;
-                    if (inst.alertGuardId == g->id && nowT < inst.alertUntil)
-                    {
-                        g->velocity = {};
-                        g->facing = turnToward(g->facing,
-                                               std::atan2(player->position.y - g->position.y,
-                                                          player->position.x - g->position.x),
-                                               real * 5.0);
-                        continue;
-                    }
-                    if (pat.pauseLeft > 0.0)
-                    {
-                        pat.pauseLeft -= real;
-                        g->velocity = {};
-                        const double baseFace = (g->position.x > 46.0) ? 0.12 : (g->position.y > 35.0 ? 1.57 : 3.02);
-                        const double sweep = std::sin(nowT * 0.95) * 0.20;
-                        g->facing = turnToward(g->facing, baseFace + sweep, real * 1.6);
-                        continue;
-                    }
-                    const Vec2 target = pat.waypoints[pat.nextIndex % pat.waypoints.size()];
-                    if (stepToward(*g, target, 1.18, real))
-                    {
-                        const bool endPoint = (pat.nextIndex == 0 || pat.nextIndex == 2);
-                        pat.nextIndex = (pat.nextIndex + 1) % pat.waypoints.size();
-                        pat.pauseLeft = endPoint ? 3.2 : 0.4;
-                    }
-                }
-            }
-
-            if (inst.subPhase == 0)
-            {
-                if (pip)
-                    pip->facing = turnToward(pip->facing, std::atan2(player->position.y - pip->position.y,
-                                                                     player->position.x - pip->position.x),
-                                             real * 3.5);
+                // Waiting for player to click SNEAK [X]!
                 if (player->posture == "crouching")
                 {
-                    inst.subPhase = 1;
-                    inst.phaseAt = nowT;
-                    inst.sensesSeconds = 0.0;
-                    tutorialSpeak(inst.partnerId, "Better. Freeze a beat — ears for his stride, nose for what's on the wind.");
-                    inst.hint = "Stay still — click LISTEN [L] and SMELL [N] below the map";
-                    if (conn)
-                        sendSnapshot(conn);
-                }
-            }
-            else if (inst.subPhase == 1)
-            {
-                if (pip)
-                    pip->facing = turnToward(pip->facing, 1.5708, real * 2.5);
-                std::string wantHint;
-                if (inst.usedListen && inst.usedSmell)
-                {
-                    wantHint = "Combine your senses — sound ripples bend around the corner; wind-borne scent & trails tell you who passed";
-                    inst.sensesSeconds += real;
-                }
-                else if (inst.usedListen)
-                {
-                    wantHint = "Sound ripples bend into the alley from footsteps — now click SMELL [N] below the map";
-                }
-                else if (inst.usedSmell)
-                {
-                    wantHint = "Scent wafts in on the breeze — now click LISTEN [L] below the map to read footsteps around the corner";
-                }
-                else
-                {
-                    wantHint = "Stay still — click LISTEN [L] and SMELL [N] below the map";
-                }
-                if (wantHint != inst.hint)
-                {
-                    inst.hint = wantHint;
-                    if (conn)
-                        sendSnapshot(conn);
-                }
-                if (inst.usedListen && inst.usedSmell && inst.sensesSeconds >= 2.4)
-                {
+                    if (pip)
+                        pip->posture = "crouching";
+                    inst.highlight.clear();
+                    inst.highlightLabel.clear();
                     inst.subPhase = 2;
                     inst.phaseAt = nowT;
-                    inst.spottedGraceUntil = nowT + 1.5;
-                    tutorialSpeak(inst.partnerId, "Long beat — he strolls way west and cuts south. Wait till he passes west, then we slip behind him.");
-                    inst.hint = "Stay crouched — wait for the Watchman to walk west past the corner, then slip west behind him (←)";
+                    tutorialShowCutscene(inst, "pip_lead_west", "Pip", inst.partnerId,
+                                         "/alert Alright, you lead on! Get us out and to the west. Just make sure nobody picks up on us.");
                     if (conn)
                         sendSnapshot(conn);
                 }
             }
-            else if (inst.subPhase == 20)
+            else if (inst.subPhase == 3 || inst.subPhase == 5)
             {
-                // Player blew stealth in Space 2 and fought the patrolling Watchman alongside Pip — resolve cleanly!
-                if (nowT - inst.phaseAt >= 1.2 && !world_.inBattle(playerId))
+                // Pip sneaks smoothly right behind the player as the player leads west!
+                if (pip)
+                {
+                    pip->posture = player->posture == "crouching" ? "crouching" : "standing";
+                    Vec2 followTarget = (player->position.y < 31.2)
+                                            ? Vec2{51.5, std::max(27.6, player->position.y - 1.3)}
+                                            : Vec2{std::min(51.5, player->position.x + 1.4), 32.5};
+                    if (std::hypot(followTarget.x - pip->position.x, followTarget.y - pip->position.y) > 0.65)
+                        stepToward(*pip, followTarget, 2.3, real);
+                    else
+                        pip->velocity = {};
+                }
+
+                if (inst.subPhase == 3 && g1 && player->position.y >= 31.0 &&
+                    std::hypot(player->position.x - g1->position.x, player->position.y - g1->position.y) <= 6.2)
+                {
+                    // Spotted the lone stationary guard! Pip whispers to take him!
+                    inst.subPhase = 4;
+                    inst.phaseAt = nowT;
+                    player->velocity = {};
+                    player->path.clear();
+                    tutorialShowCutscene(inst, "pip_spot_guard", "Pip", inst.partnerId,
+                                         "/concern That one's just standing there. Come on, let's take him!");
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+                else if (inst.subPhase == 5 && g1 &&
+                         std::hypot(player->position.x - g1->position.x, player->position.y - g1->position.y) <= 3.3)
+                {
+                    // Player walked up to the lone guard!
+                    inst.subPhase = 6;
+                    inst.phaseAt = nowT;
+                    player->velocity = {};
+                    player->path.clear();
+                    g1->facing = std::atan2(player->position.y - g1->position.y, player->position.x - g1->position.x);
+                    tutorialShowCutscene(inst, "guard_spotted", "Watch Guard", inst.guardIds[0],
+                                         "/alert Hey! Who's sneaking around back here!");
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else if (inst.subPhase == 7)
+            {
+                // Waiting for the winnable 2v1 lone-guard fight to finish.
+                if (elapsed >= 1.2 && !world_.inBattle(playerId))
                 {
                     const bool won = g1 && (g1->downedLeft > 0.0 || g1->hurt >= 80.0) && player->downedLeft <= 0.0;
                     if (!won)
                     {
                         world_.reviveTutorialEntity(playerId, 100.0);
                         world_.reviveTutorialEntity(inst.partnerId, 100.0);
-                        world_.reviveTutorialEntity(inst.guardIds[0], 54.0);
+                        world_.reviveTutorialEntity(inst.guardIds[0], 56.0);
                         if (g1)
-                            g1->hurt = 46.0;
+                            g1->hurt = 44.0;
                         if (pip)
                             pip->leaderId = playerId;
-                        inst.phaseAt = nowT + 3.0; // Safety cooldown so a retry can never tick-spam.
-                        tutorialSpeak(inst.partnerId, "Up on your paws — shake it off! Stay on my shoulder and finish him!");
-                        const auto br = world_.startTutorialBattle(inst.guardIds[0], playerId);
-                        if (!br.ok)
-                        {
-                            // Fallback safety: never softlock if battle couldn't open.
-                            inst.subPhase = 2;
-                            inst.spottedGraceUntil = nowT + 4.0;
-                        }
+                        inst.phaseAt = nowT + 2.5;
+                        world_.startTutorialBattle(playerId, inst.guardIds[0]);
                         updateMovementModes();
                         if (conn)
                             sendSnapshot(conn);
@@ -750,10 +1298,11 @@ void Game::tutorialTick(double real)
                             g1->velocity = {};
                             g1->path.clear();
                         }
-                        inst.patrols.clear();
                         player->hurt = 0.0;
                         player->downedLeft = 0.0;
                         player->stamina = 100.0;
+                        player->velocity = {};
+                        player->path.clear();
                         if (pip)
                         {
                             pip->leaderId.clear();
@@ -761,988 +1310,462 @@ void Game::tutorialTick(double real)
                             pip->downedLeft = 0.0;
                             pip->stamina = 100.0;
                         }
-                        inst.subPhase = 2;
+                        // Spawn chasing Watch guards further east so the player has a fair head start to run!
+                        auto& g2 = world_.addInstanceNpc(inst.guardIds[1], "Watch Guard", inst.cellId,
+                                                         {53.0, 32.5}, 3.14159, sumpWolfLook(inst.guardIds[1], true));
+                        g2.description = "A Ridgemere Watch guard rushing down the lane after hearing the scuffle.";
+                        g2.pace = 3;
+                        auto& g3 = world_.addInstanceNpc(inst.guardIds[2], "Watch Guard", inst.cellId,
+                                                         {54.5, 33.2}, 3.14159, sumpWolfLook(inst.guardIds[2], true));
+                        g3.description = "A Ridgemere Watch guard pursuing close behind.";
+                        g3.pace = 3;
+
+                        inst.subPhase = 8;
                         inst.phaseAt = nowT;
-                        tutorialSpeak(inst.partnerId,
-                                      "Rougher than I'd planned, but you've got teeth. Come on — head west before another beat hears us!");
-                        inst.hint = "Head west down the cross-street with Pip (←)";
+                        inst.playerLocked = true;
+                        tutorialShowCutscene(inst, "guard_heard", "Watch Guard", inst.guardIds[1],
+                                             "/alert Hey! I heard fighting!");
                         updateMovementModes();
                         if (conn)
                             sendSnapshot(conn);
                     }
                 }
-                continue;
             }
-
-            // Pip follows naturally if the player decides to step out onto the cross-street (zero yank-back!).
-            if (inst.subPhase <= 2 && pip && player->position.y >= 30.8)
+            else if (inst.subPhase == 10)
             {
-                pip->posture = player->posture == "crouching" ? "crouching" : "standing";
-                Vec2 pipFollow = (pip->position.y < 32.0)
-                                     ? Vec2{51.5, 32.3}
-                                     : Vec2{std::clamp(player->position.x + 1.5, 44.5, 51.5), 32.3};
-                if (std::hypot(pipFollow.x - pip->position.x, pipFollow.y - pip->position.y) > 0.35)
-                    stepToward(*pip, pipFollow, 2.0, real);
-                else
-                    pip->velocity = {};
-            }
-
-            // Real stealth detection on the open cross-street with a ~1.9s suspicion beat at mid-range so a
-            // sneaking player can duck back behind cover! Point-blank or staying in plain sight triggers a real 2v1 scrap.
-            if (inst.subPhase <= 2 && g1 && g1->downedLeft <= 0.0 && nowT >= inst.spottedGraceUntil && player->position.y >= 31.2)
-            {
-                const double d = std::hypot(player->position.x - g1->position.x, player->position.y - g1->position.y);
-                const bool clearLos = world_.lineOfSight(inst.cellId, g1->position, player->position);
-                const bool noisy = player->posture != "crouching" &&
-                                   (std::hypot(player->velocity.x, player->velocity.y) > 0.25 || !player->path.empty());
-                const bool spotted = world_.inVisionCone(*g1, *player) ||
-                                     (clearLos && d <= 2.3) ||
-                                     (noisy && clearLos && d <= 3.8);
-                const bool instantCatch = clearLos && d <= 2.3;
-                if (spotted)
+                // Chase to The Knucklebones front door (28.0, 30.5)!
+                // Pip sprints ahead around the corners, pausing if too far ahead so he guides the player cleanly.
+                if (pip)
                 {
-                    if (!instantCatch && inst.alertGuardId != g1->id)
+                    static const std::vector<Vec2> pipRoute = {
+                        {36.5, 32.5}, {36.5, 37.3}, {27.5, 37.3}, {27.5, 31.0},
+                    };
+                    std::size_t bestIdx = 0;
+                    for (std::size_t i = 0; i < pipRoute.size(); ++i)
                     {
-                        inst.alertGuardId = g1->id;
-                        inst.alertUntil = nowT + 1.9;
-                        g1->velocity = {};
-                        g1->facing = std::atan2(player->position.y - g1->position.y, player->position.x - g1->position.x);
-                        tutorialSpeak(g1->id, "Hold on — who's in that lane?");
-                        inst.hint = "Watchman spotted movement! Duck back behind the corner before he closes in!";
-                        if (conn)
-                            sendSnapshot(conn);
-                        continue;
+                        if (std::hypot(pip->position.x - pipRoute[i].x, pip->position.y - pipRoute[i].y) <= 0.7 && i + 1 < pipRoute.size())
+                            bestIdx = i + 1;
                     }
-                    if (!instantCatch && nowT < inst.alertUntil)
-                        continue;
+                    // Advance Pip along route checkpoints based on his position.
+                    Vec2 pGoal = pipRoute.back();
+                    if (pip->position.x > 37.2)
+                        pGoal = pipRoute[0];
+                    else if (pip->position.y < 36.6 && pip->position.x > 32.0)
+                        pGoal = pipRoute[1];
+                    else if (pip->position.x > 28.4)
+                        pGoal = pipRoute[2];
+                    else
+                        pGoal = pipRoute[3];
 
-                    inst.alertGuardId.clear();
-                    inst.alertUntil = 0.0;
-                    ++inst.spottedCount;
-                    inst.subPhase = 20;
-                    inst.phaseAt = nowT;
-                    player->posture = "standing";
-                    player->velocity = {};
-                    player->path.clear();
-                    if (pip)
+                    const double leadDist = std::hypot(pip->position.x - player->position.x, pip->position.y - player->position.y);
+                    if (leadDist <= 5.5)
+                        stepToward(*pip, pGoal, 3.6, real);
+                    else
                     {
-                        pip->posture = "standing";
                         pip->velocity = {};
-                        pip->leaderId = playerId;
-                        if (std::hypot(pip->position.x - player->position.x, pip->position.y - player->position.y) > 2.6)
-                            pip->position = {std::min(player->position.x + 1.2, 51.5), 32.3};
-                        pip->facing = std::atan2(g1->position.y - pip->position.y, g1->position.x - pip->position.x);
-                    }
-                    g1->hurt = 46.0;
-                    g1->stamina = 75.0;
-                    g1->velocity = {};
-                    g1->facing = std::atan2(player->position.y - g1->position.y, player->position.x - g1->position.x);
-                    if (d > 4.2)
-                    {
-                        // Guard jogs within strike reach so the battle starts cleanly right where you stood.
-                        const double ux = (player->position.x - g1->position.x) / std::max(0.01, d);
-                        g1->position.x = player->position.x - ux * 2.8;
-                    }
-                    tutorialSpeak(inst.guardIds[0], "Hey! Sump rats — hold it right there!");
-                    tutorialSpeak(inst.partnerId, "Oh, Bright One's teeth— so much for quiet! Stay on my shoulder!");
-                    updateMovementModes();
-                    const auto br = world_.startTutorialBattle(inst.guardIds[0], playerId);
-                    if (!br.ok && conn)
-                        system(conn, br.message);
-                    inst.hint = "Caught! 2v1 Fight · Click Ready, move onto a lit tile, and click the Watchman to strike — Pip has your flank!";
-                    updateMovementModes();
-                    if (conn)
-                        sendSnapshot(conn);
-                    continue;
-                }
-                else if (inst.alertGuardId == g1->id && (!clearLos || nowT >= inst.alertUntil))
-                {
-                    inst.alertGuardId.clear();
-                    inst.alertUntil = 0.0;
-                    inst.spottedGraceUntil = nowT + 1.0;
-                    tutorialSpeak(g1->id, "Hmph. Rain playing tricks...");
-                    inst.hint = "Stay crouched — wait for the Watchman to walk west past the corner, then slip west behind him (←)";
-                    if (conn)
-                        sendSnapshot(conn);
-                }
-            }
-            else if (inst.subPhase <= 2 && g1 && inst.alertGuardId == g1->id)
-            {
-                // Player ducked safely back north behind the tenement corner!
-                inst.alertGuardId.clear();
-                inst.alertUntil = 0.0;
-                inst.spottedGraceUntil = nowT + 1.0;
-                tutorialSpeak(g1->id, "Must be a stray...");
-                inst.hint = "Stay crouched — wait for the Watchman to walk west past the corner, then slip west behind him (←)";
-                if (conn)
-                    sendSnapshot(conn);
-            }
-
-            // Success: player made it west past the tenement block! Transition smoothly into Space 3!
-            if (inst.subPhase <= 2 && player->position.x <= 44.5 && player->position.y >= 31.2)
-            {
-                inst.alertGuardId.clear();
-                inst.alertUntil = 0.0;
-                if (g1 && g1->downedLeft <= 0.0)
-                {
-                    world_.removeInstanceNpc(inst.guardIds[0]);
-                    inst.patrols.clear();
-                }
-
-                // Ensure Pip is visibly right beside the player in clear LOS BEFORE speaking (never shows as "A VOICE"!).
-                if (pip)
-                {
-                    pip->posture = "crouching";
-                    pip->velocity = {};
-                    if (std::hypot(player->position.x - pip->position.x, player->position.y - pip->position.y) > 2.2 ||
-                        !world_.lineOfSight(inst.cellId, player->position, pip->position))
-                    {
-                        pip->position = {std::min(player->position.x + 1.4, 46.2), 32.3};
-                    }
-                    pip->facing = std::atan2(player->position.y - pip->position.y,
-                                             player->position.x - pip->position.x);
-                }
-                // Spawn Watch Scout blocking the west alley mouth at (38.5, 32.5) facing east!
-                auto& scout = world_.addInstanceNpc(inst.guardIds[1], "Watch Scout", inst.cellId,
-                                                    {38.5, 32.5}, 0.0, sumpWolfLook(inst.guardIds[1], true));
-                scout.description = "A young Ridgemere Watch scout holding the west alley junction, ears twitching in the rain.";
-                scout.pace = 3;
-                scout.hurt = 46.0;
-                scout.stamina = 75.0;
-
-                tutorialSpeak(inst.partnerId,
-                              inst.spottedCount > 0
-                                  ? "Rougher than planned, but we're clear — ah, spoke too soon. Lone Watch pup holding the west junction. Drop him together?"
-                                  : "Smooth work — ah, spoke too soon. Lone Watch pup holding the west junction. Drop him together?");
-                inst.step = 2;
-                inst.subPhase = 0;
-                inst.phaseAt = nowT;
-                inst.choices = {
-                    "On my mark — take his flank!",
-                    "Can't we slip around him?",
-                };
-                inst.hint = "Pick a reply (1–2) or move west toward Watch Scout to ambush him with Pip";
-                if (conn)
-                    sendSnapshot(conn);
-            }
-            continue;
-        }
-
-        // ------------------------------------------------------------------
-        // SPACE 3 (step == 2): Earned 2v1 Alley Fight alongside Pip vs. Watch Scout
-        // Player initiates the ambush (no "Watch Scout strikes from hiding"), relaxed 90s turn timer,
-        // and the defeated Watch Scout stays visibly downed on the cobbles (zero magic revive!).
-        // ------------------------------------------------------------------
-        if (inst.step == 2)
-        {
-            const double elapsed = nowT - inst.phaseAt;
-            auto* pip = world_.entity(inst.partnerId);
-            auto* scout = world_.entity(inst.guardIds[1]);
-
-            if (inst.subPhase == 10 && elapsed >= 0.9)
-            {
-                inst.subPhase = 11;
-                inst.phaseAt = nowT;
-                tutorialSpeak(inst.partnerId,
-                              "Wall's solid brick either side — no way round. Two on one and he's green. Say the word.");
-                inst.choices = {
-                    "Alright — take his flank!",
-                };
-                inst.hint = "Press 1 (or move west toward Watch Scout) to rush him together with Pip";
-                if (conn)
-                    sendSnapshot(conn);
-            }
-            else if (inst.subPhase == 0 || inst.subPhase == 11)
-            {
-                if (pip)
-                {
-                    pip->facing = turnToward(pip->facing, scout ? std::atan2(scout->position.y - pip->position.y,
-                                                                             scout->position.x - pip->position.x)
-                                                                : 3.14159,
-                                             real * 3.5);
-                }
-                if (scout && std::hypot(player->position.x - scout->position.x, player->position.y - scout->position.y) <= 3.1)
-                {
-                    inst.choices.clear();
-                    inst.subPhase = 1;
-                    inst.phaseAt = nowT;
-                }
-            }
-            else if (inst.subPhase == 1 && elapsed >= 0.45 && scout)
-            {
-                // Player initiates the 2v1 ambush alongside Pip (via pip->leaderId = playerId) vs. Watch Scout!
-                inst.subPhase = 2;
-                inst.phaseAt = nowT;
-                inst.choices.clear();
-                player->posture = "standing";
-                player->hurt = 0.0;
-                player->stamina = 100.0;
-                player->downedLeft = 0.0;
-                player->velocity = {};
-                player->path.clear();
-
-                if (std::hypot(player->position.x - scout->position.x, player->position.y - scout->position.y) > 4.2)
-                {
-                    world_.teleport(playerId, inst.cellId, 41.2, 32.5);
-                    if (auto* p = world_.entity(playerId))
-                        p->facing = 3.14159;
-                }
-                if (pip)
-                {
-                    pip->posture = "standing";
-                    pip->hurt = 0.0;
-                    pip->stamina = 100.0;
-                    pip->downedLeft = 0.0;
-                    pip->velocity = {};
-                    pip->leaderId = playerId;
-                    if (std::hypot(pip->position.x - scout->position.x, pip->position.y - scout->position.y) > 4.5)
-                        pip->position = {std::min(player->position.x + 0.8, 43.0), 33.4};
-                    pip->facing = std::atan2(scout->position.y - pip->position.y, scout->position.x - pip->position.x);
-                }
-                scout->posture = "standing";
-                scout->hurt = 46.0;
-                scout->stamina = 75.0;
-                scout->downedLeft = 0.0;
-                scout->facing = std::atan2(player->position.y - scout->position.y, player->position.x - scout->position.x);
-
-                tutorialSpeak(inst.partnerId, "Now! Take him before he gets a breath for that whistle!");
-                tutorialSpeak(inst.guardIds[1], "Hey — back off! Sump rats!");
-
-                updateMovementModes();
-                const auto br = world_.startTutorialBattle(playerId, inst.guardIds[1]);
-                if (!br.ok && conn)
-                    system(conn, br.message);
-                inst.hint = "2v1 Fight · Click Ready, step onto a lit tile, then click Watch Scout to Bite — Pip flanks with you!";
-                updateMovementModes();
-                if (conn)
-                    sendSnapshot(conn);
-            }
-            else if (inst.subPhase == 2 && elapsed >= 1.2 && !world_.inBattle(playerId))
-            {
-                const bool won = scout && (scout->downedLeft > 0.0 || scout->hurt >= 80.0) && player->downedLeft <= 0.0;
-                if (!won)
-                {
-                    world_.reviveTutorialEntity(playerId, 100.0);
-                    world_.reviveTutorialEntity(inst.partnerId, 100.0);
-                    world_.reviveTutorialEntity(inst.guardIds[1], 54.0);
-                    if (scout)
-                        scout->hurt = 46.0;
-                    if (pip)
-                        pip->leaderId = playerId;
-                    inst.phaseAt = nowT + 3.0; // Safety cooldown so a retry can never tick-spam.
-                    tutorialSpeak(inst.partnerId, "Up on your paws — shake it off! Stay on my shoulder and drop him together!");
-                    world_.startTutorialBattle(playerId, inst.guardIds[1]);
-                    updateMovementModes();
-                    if (conn)
-                        sendSnapshot(conn);
-                }
-                else
-                {
-                    // Victory! Watch Scout stays visibly DOWNED on the cobbles (sideways W, zero red ! / hostile).
-                    if (scout)
-                    {
-                        inst.downedGuards.insert(inst.guardIds[1]);
-                        scout->downedLeft = 999.0;
-                        scout->state = "downed";
-                        scout->posture = "lying";
-                        scout->hurt = 100.0;
-                        scout->velocity = {};
-                        scout->path.clear();
-                    }
-                    // Release Pip from the player's Party immediately as he splits south so he never triggers a phantom
-                    // "Pip joins the fight" message during Space 4's solo escape!
-                    parties_.releaseCompanion(inst.partnerId);
-                    player->hurt = 0.0;
-                    player->downedLeft = 0.0;
-                    player->stamina = 100.0;
-                    player->posture = "standing";
-                    if (pip)
-                    {
-                        pip->leaderId.clear();
-                        pip->hurt = 0.0;
-                        pip->downedLeft = 0.0;
-                        pip->stamina = 100.0;
-                        pip->posture = "standing";
-                        pip->facing = std::atan2(player->position.y - pip->position.y,
-                                                 player->position.x - pip->position.x);
-                    }
-                    // Transition smoothly into Space 4: Watch whistle brings reinforcements sweeping the east court &
-                    // north-west lane — keeping Space 3 as the single earned fight while Space 4 plays as tense,
-                    // cleanly ghostable stealth around the south-west side of the tavern!
-                    auto& r1 = world_.addInstanceNpc(inst.guardIds[2], "Watch Constable", inst.cellId,
-                                                     {45.5, 23.5}, 0.0, sumpWolfLook(inst.guardIds[2], true));
-                    r1.description = "A Ridgemere Watch constable sweeping the east court and back-alley behind you.";
-                    r1.pace = 3;
-                    r1.visionConeRange = 6.8;
-                    r1.visionConeAngle = 0.85;
-
-                    auto& r2 = world_.addInstanceNpc(inst.guardIds[3], "Watch Patrolman", inst.cellId,
-                                                     {27.5, 22.5}, 0.0, sumpWolfLook(inst.guardIds[3], true));
-                    r2.description = "A broad-shouldered Watch patrolman sweeping the north-west lane.";
-                    r2.pace = 3;
-                    r2.visionConeRange = 6.8;
-                    r2.visionConeAngle = 0.85;
-
-                    inst.patrols.clear();
-                    inst.patrols.push_back({
-                        inst.guardIds[2],
-                        {{51.5, 23.5}, {51.5, 32.5}, {44.5, 32.5}, {51.5, 32.5}}, // Sweeps east court & east cross-street behind you
-                        0,
-                        3.5,
-                    });
-                    inst.patrols.push_back({
-                        inst.guardIds[3],
-                        {{35.5, 23.5}, {27.5, 22.5}}, // Sweeps north-west lane — never camps The Knucklebones front door!
-                        0,
-                        3.5,
-                    });
-
-                    tutorialSpeak(inst.guardIds[2], "Watch whistle! Sweeping the east court and north lane — fan out!");
-                    tutorialSpeak(inst.partnerId,
-                                  "Shrill whistle from the lanes — two more coming! I'll draw 'em south toward the Wharf. Drop into SNEAK, slip south-west around the tavern, and get inside The Knucklebones — Verrick's waiting!");
-                    inst.step = 3;
-                    inst.subPhase = 0;
-                    inst.phaseAt = nowT;
-                    inst.pipFleeing = true;
-                    inst.alertGuardId.clear();
-                    inst.alertUntil = 0.0;
-                    inst.spottedGraceUntil = nowT + 5.0;
-                    inst.hint = "Click SNEAK [X] below the map, check LISTEN/SMELL, and slip south-west around the tavern to The Knucklebones door (←)";
-                    updateMovementModes();
-                    if (conn)
-                        sendSnapshot(conn);
-                }
-            }
-            continue;
-        }
-
-        // ------------------------------------------------------------------
-        // SPACE 4 (step == 3): Watch Whistle, Pip Splits South, Sneak to The Knucklebones Front Door!
-        // Physical door at (28.0, 30.5) transitions seamlessly into The Knucklebones / live Ridgemere 3.
-        // ------------------------------------------------------------------
-        if (inst.step == 3)
-        {
-            // Pip splits south down (36.5, 38.5) to draw attention away and despawns cleanly out of sight.
-            if (inst.pipFleeing)
-            {
-                if (auto* pip = world_.entity(inst.partnerId))
-                {
-                    Vec2 splitGoal = pip->position.x > 37.5 ? Vec2{36.5, 32.5} : Vec2{36.5, 38.8};
-                    if (stepToward(*pip, splitGoal, 3.8, real) && pip->position.y >= 38.2)
-                    {
-                        parties_.releaseCompanion(inst.partnerId);
-                        world_.removeInstanceNpc(inst.partnerId);
-                        inst.pipFleeing = false;
-                    }
-                }
-                else
-                {
-                    inst.pipFleeing = false;
-                }
-            }
-
-            // Reached the real physical front door of The Knucklebones at (28.0, 30.5)!
-            if (std::hypot(player->position.x - 28.0, player->position.y - 30.5) <= 2.35)
-            {
-                completed.push_back(playerId);
-                continue;
-            }
-
-            // Advance the two Watch reinforcements along the east & north lanes at a readable pace (1.30 t/s).
-            if (inst.subPhase == 0)
-            {
-                for (auto& pat : inst.patrols)
-                {
-                    auto* g = world_.entity(pat.npcId);
-                    if (!g || g->downedLeft > 0.0 || pat.waypoints.empty())
-                        continue;
-                    if (inst.alertGuardId == g->id && nowT < inst.alertUntil)
-                    {
-                        g->velocity = {};
-                        g->facing = turnToward(g->facing,
-                                               std::atan2(player->position.y - g->position.y,
-                                                          player->position.x - g->position.x),
-                                               real * 5.0);
-                        continue;
-                    }
-                    if (pat.pauseLeft > 0.0)
-                    {
-                        pat.pauseLeft -= real;
-                        g->velocity = {};
-                        const Vec2 nextPt = pat.waypoints[pat.nextIndex % pat.waypoints.size()];
-                        const double baseFace = std::atan2(nextPt.y - g->position.y, nextPt.x - g->position.x);
-                        g->facing = turnToward(g->facing, baseFace + std::sin(nowT * 1.1) * 0.25, real * 1.8);
-                        continue;
-                    }
-                    const Vec2 target = pat.waypoints[pat.nextIndex % pat.waypoints.size()];
-                    if (stepToward(*g, target, 1.30, real))
-                    {
-                        pat.nextIndex = (pat.nextIndex + 1) % pat.waypoints.size();
-                        pat.pauseLeft = 2.6;
+                        pip->facing = turnToward(pip->facing, std::atan2(player->position.y - pip->position.y,
+                                                                         player->position.x - pip->position.x),
+                                                 real * 5.0);
                     }
                 }
 
-                // Real stealth detection with a ~1.9s suspicion beat at mid-range so sneaking players can duck around
-                // the tavern corner before combat escalates!
-                if (nowT >= inst.spottedGraceUntil && !world_.inBattle(playerId))
+                // Chasing guards steadily follow behind the player (~1.35 t/s — tense pursuit, easily outrunnable!).
+                if (!world_.inBattle(playerId))
                 {
-                    bool anySpotted = false;
-                    for (const auto& pat : inst.patrols)
+                    // Never trap the player in a 5-minute downed timer during the chase: shake off and grant escape grace!
+                    if (player->downedLeft > 0.0)
                     {
-                        auto* g = world_.entity(pat.npcId);
-                        if (!g || g->downedLeft > 0.0)
-                            continue;
-                        const double d = std::hypot(player->position.x - g->position.x, player->position.y - g->position.y);
-                        const bool clearLos = world_.lineOfSight(inst.cellId, g->position, player->position);
-                        const bool noisy = player->posture != "crouching" &&
-                                           (std::hypot(player->velocity.x, player->velocity.y) > 0.25 || !player->path.empty());
-                        const bool spotted = world_.inVisionCone(*g, *player) ||
-                                             (clearLos && d <= 2.2) ||
-                                             (noisy && clearLos && d <= 3.5);
-                        const bool instantCatch = clearLos && d <= 2.2;
-                        if (spotted)
+                        player->downedLeft = 0.0;
+                        player->state.clear();
+                        player->hurt = std::min(player->hurt, 35.0);
+                        player->stamina = 100.0;
+                        player->pace = std::max(player->pace, 6);
+                        standUp(player);
+                        if (pip)
                         {
-                            anySpotted = true;
-                            if (!instantCatch && inst.alertGuardId != g->id)
-                            {
-                                inst.alertGuardId = g->id;
-                                inst.alertUntil = nowT + 1.9;
-                                g->velocity = {};
-                                g->facing = std::atan2(player->position.y - g->position.y, player->position.x - g->position.x);
-                                tutorialSpeak(g->id, "Hold on — who's moving down there?");
-                                inst.hint = "Watch sweep spotted movement! Duck around the corner out of sight!";
-                                if (conn)
-                                    sendSnapshot(conn);
-                                break;
-                            }
-                            if (!instantCatch && nowT < inst.alertUntil)
-                                break;
+                            pip->downedLeft = 0.0;
+                            pip->state.clear();
+                            pip->hurt = 0.0;
+                            standUp(pip);
+                        }
+                        inst.spottedGraceUntil = std::max(inst.spottedGraceUntil, nowT + 10.0);
+                    }
+                    for (int gi : {1, 2})
+                    {
+                        auto* cg = world_.entity(inst.guardIds[gi]);
+                        if (!cg)
+                            continue;
+                        if (cg->downedLeft > 0.0 || cg->hurt >= 85.0)
+                        {
+                            inst.downedGuards.insert(cg->id);
+                            continue;
+                        }
+                        // During escape grace (after a fight/yield), hold guards briefly so the player can bolt!
+                        if (nowT < inst.spottedGraceUntil)
+                        {
+                            cg->velocity = {};
+                            continue;
+                        }
+                        // Navigate cleanly around the tavern corners behind the player.
+                        Vec2 cGoal = player->position;
+                        if (cg->position.x > 37.5 && player->position.y > 34.5)
+                            cGoal = {36.5, 32.5};
+                        else if (cg->position.x > 31.0 && cg->position.y < 36.2 && player->position.x < 31.0)
+                            cGoal = {36.5, 37.3};
+                        else if (cg->position.x > 28.5 && player->position.y < 34.0 && player->position.x < 29.0)
+                            cGoal = {27.5, 37.3};
+                        stepToward(*cg, cGoal, gi == 1 ? 1.35 : 1.20, real);
 
-                            inst.alertGuardId.clear();
-                            inst.alertUntil = 0.0;
-                            inst.subPhase = 1;
-                            inst.phaseAt = nowT;
-                            inst.lastReply = (pat.npcId == inst.guardIds[2]) ? 2 : 3;
-                            g->hurt = 50.0;
-                            g->stamina = 75.0;
-                            g->velocity = {};
-                            if (d > 4.0)
-                            {
-                                const double ux = (player->position.x - g->position.x) / std::max(0.01, d);
-                                const double uy = (player->position.y - g->position.y) / std::max(0.01, d);
-                                g->position = {player->position.x - ux * 2.8, player->position.y - uy * 2.8};
-                            }
-                            tutorialSpeak(g->id, "There! Another Sump runner — stop!");
-                            world_.startTutorialBattle(g->id, playerId);
-                            inst.hint = "Spotted by the sweep! Fight clear or slip away toward The Knucklebones door!";
+                        // If a guard actually catches up to the player, a fight opens!
+                        if (std::hypot(player->position.x - cg->position.x, player->position.y - cg->position.y) <= 1.65)
+                        {
+                            cg->hurt = 45.0;
+                            if (pip)
+                                pip->leaderId = playerId;
+                            inst.spottedGraceUntil = nowT + 12.0;
+                            world_.startTutorialBattle(cg->id, playerId);
                             updateMovementModes();
                             if (conn)
                                 sendSnapshot(conn);
                             break;
                         }
                     }
-                    if (!anySpotted && !inst.alertGuardId.empty())
-                    {
-                        auto* ag = world_.entity(inst.alertGuardId);
-                        const bool stillVisible = ag && world_.lineOfSight(inst.cellId, ag->position, player->position);
-                        if (!stillVisible || nowT >= inst.alertUntil)
-                        {
-                            if (ag)
-                                tutorialSpeak(ag->id, "Hmph. Lost in the rain...");
-                            inst.alertGuardId.clear();
-                            inst.alertUntil = 0.0;
-                            inst.spottedGraceUntil = nowT + 1.0;
-                            inst.hint = "Click SNEAK [X] below the map, check LISTEN/SMELL, and slip south-west around the tavern to The Knucklebones door (←)";
-                            if (conn)
-                                sendSnapshot(conn);
-                        }
-                    }
-                }
-            }
-            else if (inst.subPhase == 1 && nowT - inst.phaseAt >= 0.8 && !world_.inBattle(playerId))
-            {
-                const std::string foeId = (inst.lastReply == 3) ? inst.guardIds[3] : inst.guardIds[2];
-                auto* foe = world_.entity(foeId);
-                const bool foeDown = foe && (foe->downedLeft > 0.0 || foe->hurt >= 85.0);
-                if (foeDown)
-                {
-                    inst.downedGuards.insert(foeId);
-                    foe->downedLeft = 999.0;
-                    foe->state = "downed";
-                    foe->posture = "lying";
-                    foe->hurt = 100.0;
-                    foe->velocity = {};
-                    foe->path.clear();
                 }
                 else
                 {
-                    // Player fled, yielded, or went down — never trap them in a 1-HP limping chain-aggro loop!
-                    if (player->downedLeft > 0.0 || player->hurt > 35.0)
-                    {
-                        world_.reviveTutorialEntity(playerId, 75.0);
-                        world_.teleport(playerId, inst.cellId, 36.5, 37.5);
-                    }
-                    if (foe)
-                    {
-                        // Nudge the guard back onto their sweep lane so the south-west approach stays clear.
-                        foe->position = (foeId == inst.guardIds[3]) ? Vec2{27.5, 22.5} : Vec2{45.5, 23.5};
-                        foe->velocity = {};
-                    }
-                }
-                if (auto* p = world_.entity(playerId))
-                {
-                    p->hurt = std::min(p->hurt, 30.0);
-                    p->downedLeft = 0.0;
-                    p->stamina = 100.0;
-                    p->posture = "crouching";
-                }
-                inst.subPhase = 0;
-                inst.alertGuardId.clear();
-                inst.alertUntil = 0.0;
-                inst.spottedGraceUntil = nowT + 5.0;
-                inst.hint = "Click SNEAK [X] below the map, check LISTEN/SMELL, and slip south-west around the tavern to The Knucklebones door (←)";
-                updateMovementModes();
-                if (conn)
-                    sendSnapshot(conn);
-            }
-            continue;
-        }
-
-        // Legacy fallback guard (all 4 Spaces handled cleanly above).
-        continue;
-
-        // ------------------------------------------------------------------
-        // BEAT 1: Watch chases player down the wide Sump alley -> Pip flanks beside you for a 2v1 alley fight!
-        // ------------------------------------------------------------------
-        if (inst.step == 1)
-        {
-            auto* pip = world_.entity(inst.partnerId);
-            auto* g1 = world_.entity(inst.guardIds[0]);
-            auto* g2 = world_.entity(inst.guardIds[1]);
-
-            if (inst.subPhase == 0)
-            {
-                // Pip runs down the 2-tile alley to (51.5, 31.2) and waits facing back to cover your flank!
-                if (pip)
-                {
-                    Vec2 pipGoal = pip->position.x < 51.0 ? Vec2{51.5, 24.5} : Vec2{51.5, 31.2};
-                    if (stepToward(*pip, pipGoal, 4.6, real) && pip->position.y >= 30.8)
-                    {
-                        pip->velocity = {};
-                        pip->facing = turnToward(pip->facing, std::atan2(player->position.y - pip->position.y,
-                                                                         player->position.x - pip->position.x),
-                                                 real * 6.0);
-                    }
+                    // Refresh escape grace continuously while fighting so yielding/finishing always gives a clean getaway!
+                    inst.spottedGraceUntil = nowT + 10.0;
                 }
 
-                const double chaseElapsed = nowT - inst.phaseAt;
-                if (g1)
+                // Reached The Knucklebones front door (28.0, 30.5) -> enter Act 3 (Closed Knucklebones Pub)!
+                if (!world_.inBattle(playerId) &&
+                    std::hypot(player->position.x - 28.0, player->position.y - 30.5) <= 2.5)
                 {
-                    Vec2 chaseGoal = player->position;
-                    // Round the tenement corner cleanly at (51.5, 23.5) -> (51.5, 32.5) if chasing south!
-                    if (g1->position.y < 25.0 && player->position.y > 25.5 && g1->position.x < 51.0)
-                        chaseGoal = {51.5, 23.8};
-                    else if (g1->position.y < 32.0 && player->position.x < 50.0 && player->position.y > 31.0)
-                        chaseGoal = {51.5, 32.5};
-                    const double d = std::hypot(player->position.x - g1->position.x, player->position.y - g1->position.y);
-                    const double playerSpd = std::hypot(player->velocity.x, player->velocity.y);
-                    double speed = 3.4;
-                    if (chaseElapsed < 2.8)
-                        speed = std::clamp(playerSpd + 0.6, 2.6, 5.2);
-                    else
-                        speed = std::max(5.8, playerSpd + 2.0);
-                    // Close cleanly in the middle of the Sump alley (y ~ 29..32) so the fight stays centered!
-                    if (player->position.y >= 28.5)
-                        speed = std::max(speed, playerSpd + 2.8);
-                    if (chaseElapsed < 2.2 && d <= 2.3 && playerSpd > 0.3)
-                        speed = std::min(speed, std::max(1.5, playerSpd * 0.85));
-                    stepToward(*g1, chaseGoal, speed, real);
-
-                    const bool canCatch = (chaseElapsed >= 2.6 && d <= 2.2) ||
-                                          (player->position.y >= 29.0 && d <= 4.0) ||
-                                          (player->position.y >= 32.5 && d <= 6.5) ||
-                                          (chaseElapsed >= 7.5);
-                    if (canCatch)
+                    const std::string oldCell = inst.cellId;
+                    const std::string pubCell = "inst_knucklebones_" + playerId;
+                    const std::string pubDesc =
+                        "The Knucklebones — chairs stacked on tables, shutters barred, rain drumming against the timber door.";
+                    if (world_.createInstanceCell(pubCell, "The Knucklebones (Closed)", closedKnucklebonesInterior(),
+                                                  false, Weather::Rain, 0.35, 0.5, pubDesc) &&
+                        world_.teleport(playerId, pubCell, 10.5, 13.0).ok)
                     {
-                        inst.subPhase = 1;
+                        if (auto* p = world_.entity(playerId))
+                        {
+                            p->posture = "lying";
+                            p->postureRemaining = 0.0;
+                            p->postureTarget.clear();
+                            p->downedLeft = 0.0;
+                            p->downsSinceRest = 0;
+                            p->state.clear();
+                            p->facing = -1.5708;
+                            p->velocity = {};
+                            p->path.clear();
+                            p->hurt = 0.0;
+                            p->stamina = 100.0;
+                            p->injuries.clear();
+                        }
+                        // Move Pip into the closed pub collapsed right beside the player!
+                        if (auto* p2 = world_.entity(inst.partnerId))
+                        {
+                            p2->cellId = pubCell;
+                            p2->position = {11.8, 13.0};
+                            p2->posture = "lying";
+                            p2->postureRemaining = 0.0;
+                            p2->postureTarget.clear();
+                            p2->downedLeft = 0.0;
+                            p2->state.clear();
+                            p2->hurt = 0.0;
+                            p2->stamina = 100.0;
+                            p2->facing = -1.5708;
+                            p2->velocity = {};
+                            p2->path.clear();
+                            p2->leaderId.clear();
+                        }
+                        // Spawn Crum (older wolf) in the back room (16.5, 3.5)!
+                        auto& crum = world_.addInstanceNpc(inst.crumId, "Crum", pubCell, {16.5, 3.5}, 3.14159,
+                                                           sumpWolfLook(inst.crumId, false, true));
+                        crum.description = "An older, broad-muzzled grey wolf wiping rain-spotted paws on an apron.";
+                        crum.age = 58;
+                        crum.pace = 2;
+
+                        // Cleanly remove old Sump alley instance now that player & Pip are inside the pub!
+                        world_.removeInstanceCell(oldCell);
+                        inst.cellId = pubCell;
+                        inst.downedGuards.clear();
+                        inst.step = 2;
+                        inst.subPhase = 0;
                         inst.phaseAt = nowT;
                         inst.playerLocked = true;
-                        inst.slipSpot = player->position;
-                        player->velocity = {};
-                        player->path.clear();
-                        g1->velocity = {};
-                        if (g2)
-                            g2->velocity = {};
-                        if (const auto* cell = world_.cell(inst.cellId))
-                        {
-                            // Place Guard 1 cleanly ~1.2 tiles behind player along approach vector (walkable tile).
-                            const double adx = g1->position.x - player->position.x;
-                            const double ady = g1->position.y - player->position.y;
-                            const double ad = std::max(0.01, std::hypot(adx, ady));
-                            const Vec2 gCands[] = {
-                                {player->position.x + (adx / ad) * 1.2, player->position.y + (ady / ad) * 1.2},
-                                {player->position.x, player->position.y - 1.2},
-                                {player->position.x - 1.2, player->position.y},
-                                {player->position.x + 1.2, player->position.y},
-                                {player->position.x, player->position.y + 1.2},
-                            };
-                            for (const auto& gp : gCands)
-                            {
-                                if (const auto* t = cell->tile(int(std::floor(gp.x)), int(std::floor(gp.y)));
-                                    t && !t->solid)
-                                {
-                                    g1->position = gp;
-                                    break;
-                                }
-                            }
-                            // Bring Pip right up on your flank on an adjacent walkable tile!
-                            if (pip)
-                            {
-                                pip->velocity = {};
-                                const Vec2 cands[] = {
-                                    {player->position.x + 1.0, player->position.y + 0.6},
-                                    {player->position.x - 1.0, player->position.y + 0.6},
-                                    {player->position.x, player->position.y + 1.2},
-                                    {player->position.x + 1.0, player->position.y - 0.6},
-                                };
-                                for (const auto& cp : cands)
-                                {
-                                    if (const auto* t = cell->tile(int(std::floor(cp.x)), int(std::floor(cp.y)));
-                                        t && !t->solid)
-                                    {
-                                        pip->position = cp;
-                                        break;
-                                    }
-                                }
-                                pip->facing = std::atan2(g1->position.y - pip->position.y, g1->position.x - pip->position.x);
-                            }
-                        }
-                        g1->facing = std::atan2(player->position.y - g1->position.y, player->position.x - g1->position.x);
-                        tutorialSpeak(inst.guardIds[0], "Got you, gutter-rat! Nowhere left to run!");
-                        tutorialSpeak(inst.partnerId, "Don't freeze — I've got your flank! Take this one down before his mate gets here!");
-                        inst.prompt = "CORNERED · Pip drops beside you — ready to take on the Watch guard together!";
-                        inst.hint = "Stepping into the alley fight in a heartbeat...";
+                        inst.hint.clear();
+                        inst.highlight.clear();
+                        inst.highlightLabel.clear();
+                        tutorialTriggerFade(inst, "in", "", "", 1200);
                         updateMovementModes();
                         if (conn)
                             sendSnapshot(conn);
                     }
                 }
-                if (g2)
+            }
+            continue;
+        }
+
+        // ==================================================================
+        // ACT 3 (step == 2): Inside The Knucklebones (Closed Pub & Unwinnable Arrest)
+        // ==================================================================
+        if (inst.step == 2)
+        {
+            auto* pip = world_.entity(inst.partnerId);
+            auto* crum = world_.entity(inst.crumId);
+            const double elapsed = nowT - inst.phaseAt;
+
+            if (inst.subPhase == 0 && crum)
+            {
+                // Crum walks out from the back room (16.5,3.5) -> doorway (13.5,3.5) -> (11.5,7.5)!
+                if (elapsed >= 0.7)
                 {
-                    // Guard 2 lags slightly back near the north alley entrance so the first scrap is 2v1!
-                    Vec2 hold = {49.5, 23.5};
-                    if (g2->position.x < 48.0)
-                        stepToward(*g2, hold, 2.5, real);
-                    else
-                        g2->velocity = {};
+                    Vec2 cGoal = (crum->position.x > 12.2 && crum->position.y < 5.0)
+                                     ? Vec2{11.5, 3.5}
+                                     : Vec2{11.5, 7.5};
+                    if (stepToward(*crum, cGoal, 2.0, real) && crum->position.y >= 7.2)
+                    {
+                        crum->facing = 1.5708; // Face south toward the collapsed pair
+                        inst.subPhase = 1;
+                        inst.phaseAt = nowT;
+                        tutorialShowCutscene(inst, "kb_crum_closed", "Crum", inst.crumId, "/anger HEY! We're closed!");
+                        if (conn)
+                            sendSnapshot(conn);
+                    }
                 }
             }
-            else if (inst.subPhase == 1 && nowT - inst.phaseAt >= 1.5)
+            else if (inst.subPhase == 4 && pip && crum)
             {
-                // Launch the real 2v1 alley fight: You & Pip (side 1, via pip->leaderId = playerId) vs winded Watch guard (side 0)!
-                inst.subPhase = 2;
-                inst.phaseAt = nowT;
-                inst.playerLocked = false;
-                player->hurt = 0.0;
-                player->stamina = 100.0;
-                player->downedLeft = 0.0;
+                // Pip gets up and moves over to Crum!
+                if (stepToward(*pip, {11.5, 9.2}, 2.4, real))
+                {
+                    pip->facing = -1.5708;
+                    inst.subPhase = 5;
+                    inst.phaseAt = nowT;
+                    tutorialShowCutscene(inst, "kb_pip_single_guard", "Pip", inst.partnerId,
+                                         "/happy Sure did! Only had to deal with a single guard on our way ov-");
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else if (inst.subPhase == 16)
+            {
+                // Dramatic short pause after 8-bit door knocking while everyone faces the front door!
+                if (elapsed >= 1.85)
+                {
+                    // Spawn Watch Captain behind the closed northeast partition so his portrait is live without spoiling IN SIGHT!
+                    auto& g2 = world_.addInstanceNpc(inst.guardIds[1], "Watch Captain", inst.cellId,
+                                                     {20.5, 1.5}, -1.5708, sumpWolfLook(inst.guardIds[1], true));
+                    g2.description = "A hardened Ridgemere Watch captain gripping an iron blade.";
+                    inst.subPhase = 17;
+                    inst.phaseAt = nowT;
+                    tutorialShowCutscene(inst, "kb_guard_openup", "Watch Captain", inst.guardIds[1],
+                                         "/anger Open up! We know you're in there!");
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else if (inst.subPhase == 19)
+            {
+                // Crum leaves quickly out the back door (11.0, 2.0) and vanishes!
+                if (crum)
+                {
+                    if (stepToward(*crum, {11.0, 2.0}, 4.2, real))
+                    {
+                        world_.removeInstanceNpc(inst.crumId);
+                        inst.subPhase = 20;
+                        inst.phaseAt = nowT;
+                    }
+                }
+                else
+                {
+                    inst.subPhase = 20;
+                    inst.phaseAt = nowT;
+                }
+            }
+            else if (inst.subPhase == 20 && pip)
+            {
+                // Pip runs to the back door (11.0, 2.4) and tries it once: "Hey!"
+                if (stepToward(*pip, {11.0, 2.4}, 3.6, real))
+                {
+                    pip->facing = -1.5708;
+                    tutorialSpeak(inst.partnerId, "/concern Hey!");
+                    tutorialTriggerSound(inst, "uiClose");
+                    inst.subPhase = 21;
+                    inst.phaseAt = nowT;
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else if (inst.subPhase == 21 && pip)
+            {
+                // Tries the locked back door a second time: "CRUM!"
+                if (elapsed >= 1.35)
+                {
+                    tutorialSpeak(inst.partnerId, "/fear CRUM!");
+                    tutorialTriggerSound(inst, "uiClose");
+                    inst.subPhase = 22;
+                    inst.phaseAt = nowT;
+                    // Move Watch Captain to the front doorway and spawn the other two armed Watch guards pouring in!
+                    if (auto* g2 = world_.entity(inst.guardIds[1]))
+                    {
+                        g2->position = {11.0, 13.8};
+                        g2->facing = -1.5708;
+                    }
+                    auto& g3 = world_.addInstanceNpc(inst.guardIds[2], "Watch Guard", inst.cellId,
+                                                     {10.0, 13.5}, -1.5708, sumpWolfLook(inst.guardIds[2], true));
+                    g3.description = "An armed Ridgemere Watch guard with drawn steel.";
+                    auto& g4 = world_.addInstanceNpc(inst.guardIds[3], "Watch Enforcer", inst.cellId,
+                                                     {12.2, 13.5}, -1.5708, sumpWolfLook(inst.guardIds[3], true));
+                    g4.description = "A heavy-shouldered Watch enforcer blocking the front door.";
+                    standUp(player);
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else if (inst.subPhase == 22)
+            {
+                // Main door bursts open: three guards pour in while player backs toward Pip at the rear door!
+                bool pBack = stepToward(*player, {10.4, 3.6}, 3.0, real);
+                if (pBack)
+                    player->facing = 1.5708;
+                bool g2In = true, g3In = true, g4In = true;
+                if (auto* g2 = world_.entity(inst.guardIds[1]))
+                    g2In = stepToward(*g2, {11.0, 7.6}, 3.2, real);
+                if (auto* g3 = world_.entity(inst.guardIds[2]))
+                    g3In = stepToward(*g3, {9.2, 8.2}, 3.2, real);
+                if (auto* g4 = world_.entity(inst.guardIds[3]))
+                    g4In = stepToward(*g4, {12.8, 8.2}, 3.2, real);
                 if (pip)
+                    pip->facing = 1.5708;
+
+                if ((pBack && g2In && g3In && g4In) || elapsed >= 3.2)
                 {
-                    pip->hurt = 0.0;
-                    pip->stamina = 100.0;
-                    pip->downedLeft = 0.0;
-                    pip->leaderId = playerId;
+                    if (player)
+                    {
+                        player->velocity = {};
+                        player->facing = 1.5708;
+                    }
+                    inst.subPhase = 23;
+                    inst.phaseAt = nowT;
+                    tutorialShowCutscene(inst, "kb_guard2_there", "Watch Captain", inst.guardIds[1],
+                                         "/anger There you are!");
+                    if (conn)
+                        sendSnapshot(conn);
                 }
-                if (g1)
+            }
+            else if (inst.subPhase == 27)
+            {
+                // Unwinnable arrest fight: once the player is downed or battle ends, fade to "RUN AGAINST THE WORLD"!
+                const bool done = !world_.inBattle(playerId) || player->downedLeft > 0.0 || player->hurt >= 95.0;
+                if (elapsed >= 1.2 && done)
                 {
-                    g1->hurt = 56.0; // Winded from the chase — a crisp, winnable 2v1 combat lesson!
-                    g1->stamina = 75.0;
-                    g1->downedLeft = 0.0;
+                    world_.endTutorialBattle(playerId);
+                    inst.unwinnableFight = false;
+                    inst.playerLocked = true;
+                    inst.subPhase = 28;
+                    inst.phaseAt = nowT;
+                    tutorialTriggerFade(inst, "title", "RUN AGAINST THE WORLD", "", 4200);
+                    updateMovementModes();
+                    if (conn)
+                        sendSnapshot(conn);
                 }
-                updateMovementModes();
-                const auto br = world_.startTutorialBattle(inst.guardIds[0], playerId);
-                if (!br.ok && conn)
-                    system(conn, br.message);
-                inst.prompt = "FIGHT · You & Pip vs. the Watch guard! Click Ready, close in, and strike the guard — Pip has your flank!";
-                inst.hint = "Your turn bar fills automatically; click the guard to strike or Guard to brace.";
+            }
+            else if (inst.subPhase == 28 && elapsed >= 5.2)
+            {
+                // Transition smoothly to the shoreline south of Ridgemere (Act 4)!
+                const std::string oldPub = inst.cellId;
+                parties_.releaseCompanion(inst.partnerId);
+
+                std::string shoreCell;
+                Vec2 shorePos{};
+                if (world_.findWalkableNear("w_ridgemere_0_2", {100.5, 238.5}, shorePos))
+                    shoreCell = "w_ridgemere_0_2";
+                else if (world_.findWalkableNear("w_ridgemere_0_1", {168.5, 239.5}, shorePos))
+                    shoreCell = "w_ridgemere_0_1";
+                else if (world_.findWalkableNear("exterior", {20.5, 16.5}, shorePos))
+                    shoreCell = "exterior";
+                else if (!inst.returnCell.empty() && world_.findWalkableNear(inst.returnCell, inst.returnPos, shorePos))
+                    shoreCell = inst.returnCell;
+
+                if (!shoreCell.empty() && world_.teleport(playerId, shoreCell, shorePos.x, shorePos.y).ok)
+                {
+                    world_.removeInstanceCell(oldPub);
+                    inst.cellId = shoreCell;
+                }
+
+                // Inflict real cuts & bruises + half-speed injury cap (never leaving stale 'downed' state)!
+                if (auto* p = world_.entity(playerId))
+                {
+                    p->downedLeft = 0.0;
+                    p->downsSinceRest = 0;
+                    p->state.clear();
+                    p->hurt = 62.0;
+                    p->stamina = 48.0;
+                    p->posture = "lying";
+                    p->postureRemaining = 0.0;
+                    p->postureTarget.clear();
+                    p->speedCap = 0.5;
+                    p->velocity = {};
+                    p->path.clear();
+
+                    auto addWound = [&](const char* type, int sev, const char* side) {
+                        auto inj = injury::given(type, sev, side, "the Ridgemere Watch");
+                        inj.id = std::string("tut-sump-") + type + "-" + playerId;
+                        inj.gotDay = world_.calendarDays();
+                        injury::give(p->injuries, inj);
+                    };
+                    addWound("deep_gash", 2, "");
+                    addWound("cut_foreleg", 2, "left");
+                    addWound("bruised_ribs", 2, "");
+                }
+
+                inst.step = 3;
+                inst.subPhase = 0;
+                inst.phaseAt = nowT;
+                inst.playerLocked = true;
+                tutorialTriggerFade(inst, "in", "", "", 3200);
                 updateMovementModes();
                 if (conn)
                     sendSnapshot(conn);
             }
-            else if (inst.subPhase == 2 && nowT - inst.phaseAt >= 0.6 && !world_.inBattle(playerId))
-            {
-                const bool won = g1 && (g1->downedLeft > 0.0 || g1->hurt >= 80.0) && player->downedLeft <= 0.0;
-                if (!won)
-                {
-                    // Safe retry — never kills or soft-locks a new player!
-                    world_.reviveTutorialEntity(playerId, 100.0);
-                    world_.reviveTutorialEntity(inst.partnerId, 100.0);
-                    world_.reviveTutorialEntity(inst.guardIds[0], 44.0);
-                    if (g1)
-                        g1->hurt = 56.0;
-                    if (pip)
-                        pip->leaderId = playerId;
-                    inst.phaseAt = nowT;
-                    tutorialSpeak(inst.partnerId, "Up on your paws — shake it off! Take him with me this time!");
-                    world_.startTutorialBattle(inst.guardIds[0], playerId);
-                    updateMovementModes();
-                    if (conn)
-                        sendSnapshot(conn);
-                }
-                else
-                {
-                    // Victory! Pip warns of the Watch whistle & bolts west into the alleys; reinforcements sweep in!
-                    inst.step = 2;
-                    inst.subPhase = 0;
-                    inst.phaseAt = nowT;
-                    inst.hiddenSeconds = 0.0;
-                    inst.playerLocked = false;
-                    inst.pipFleeing = true;
-                    inst.slipSpot = player->position;
-                    inst.spottedGraceUntil = nowT + 9.0;
-
-                    player->hurt = 0.0;
-                    player->downedLeft = 0.0;
-                    player->stamina = 100.0;
-                    if (pip)
-                    {
-                        pip->leaderId.clear();
-                        pip->hurt = 0.0;
-                        pip->downedLeft = 0.0;
-                        pip->stamina = 100.0;
-                    }
-                    tutorialSpeak(inst.partnerId,
-                                  "Nice hit — his mate just blew a Watch whistle! Split up — duck behind a building and lie low!");
-
-                    // Bring fresh Watch reinforcement down the north alley (6.5s pause for breathing room) + Guard 2 patrolling west!
-                    world_.reviveTutorialEntity(inst.guardIds[0], 100.0);
-                    if (auto* rg1 = world_.entity(inst.guardIds[0]))
-                    {
-                        rg1->position = {51.5, 24.5};
-                        rg1->facing = 1.5708;
-                        rg1->velocity = {};
-                    }
-                    inst.patrols.clear();
-                    inst.patrols.push_back({
-                        inst.guardIds[0],
-                        {{51.5, 23.5}, {42.5, 23.5}, {51.5, 23.5}, {51.5, 32.5}, {36.5, 32.5}, {51.5, 32.5}},
-                        3,
-                        6.5,
-                    });
-                    if (g2)
-                    {
-                        g2->position = {26.5, 32.5};
-                        g2->facing = -1.5708;
-                        g2->velocity = {};
-                    }
-                    inst.patrols.push_back({
-                        inst.guardIds[1],
-                        {{26.5, 32.5}, {26.5, 20.5}, {15.5, 20.5}, {15.5, 32.5}},
-                        1,
-                        2.0,
-                    });
-
-                    inst.prompt = "HIDE · Run south or west, duck behind a Sump building, and crouch (X or right-click → Senses → Crouch / Sneak). Guards only see in a cone in front of them!";
-                    inst.hint = "Their vision cones aren't drawn — keep walls between you and where they're facing.";
-                    updateMovementModes();
-                    if (conn)
-                        sendSnapshot(conn);
-                }
-            }
             continue;
         }
 
-        // After the 2v1 scrap, Pip bolts west around the tenements and despawns cleanly out of sight.
-        if (inst.pipFleeing)
-        {
-            if (auto* pip = world_.entity(inst.partnerId))
-            {
-                Vec2 fleeGoal = pip->position.y < 32.2 ? Vec2{51.5, 32.5} : Vec2{27.0, 32.5};
-                if (stepToward(*pip, fleeGoal, 5.6, real) && pip->position.x <= 28.0)
-                {
-                    world_.removeInstanceNpc(inst.partnerId);
-                    inst.pipFleeing = false;
-                }
-            }
-            else
-            {
-                inst.pipFleeing = false;
-            }
-        }
-
-        // ------------------------------------------------------------------
-        // BEATS 2, 3, 4: Patrol Watchmen moving naturally through the real Sump slums
-        // ------------------------------------------------------------------
-        for (auto& pat : inst.patrols)
-        {
-            auto* g = world_.entity(pat.npcId);
-            if (!g || pat.waypoints.empty())
-                continue;
-            if (pat.pauseLeft > 0.0)
-            {
-                pat.pauseLeft -= real;
-                g->velocity = {};
-                const double sweep = std::sin(nowT * 1.1 + double(pat.nextIndex)) * 0.42;
-                const Vec2 nextPt = pat.waypoints[pat.nextIndex % pat.waypoints.size()];
-                const double baseFace = std::atan2(nextPt.y - g->position.y, nextPt.x - g->position.x);
-                g->facing = turnToward(g->facing, baseFace + sweep, real * 1.8);
-                continue;
-            }
-            const Vec2 target = pat.waypoints[pat.nextIndex % pat.waypoints.size()];
-            const double patrolSpeed = (inst.step == 3 && pat.npcId == inst.guardIds[0]) ? 2.1 : 1.65;
-            if (stepToward(*g, target, patrolSpeed, real))
-            {
-                pat.nextIndex = (pat.nextIndex + 1) % pat.waypoints.size();
-                pat.pauseLeft = 1.8;
-            }
-        }
-
-        auto outOfSight = [&] {
-            for (const auto& pat : inst.patrols)
-            {
-                const auto* g = world_.entity(pat.npcId);
-                if (!g)
-                    continue;
-                if (world_.inVisionCone(*g, *player))
-                    return false;
-            }
-            return true;
-        };
-
-        // --- BEAT 2: Run away from the grapple, duck behind a Sump building, and crouch ---
-        if (inst.step == 2)
-        {
-            const bool crouched = player->posture == "crouching";
-            const bool still = std::hypot(player->velocity.x, player->velocity.y) < 0.25;
-            const double movedAway = std::hypot(player->position.x - inst.slipSpot.x, player->position.y - inst.slipSpot.y);
-            if (crouched && outOfSight() && movedAway >= 2.2)
-            {
-                inst.hiddenSeconds += real * (still ? 1.0 : 0.6);
-                if (inst.hiddenSeconds >= 1.0)
-                {
-                    inst.step = 3;
-                    inst.phaseAt = nowT;
-                    inst.sensesSeconds = 0.0;
-                    inst.hideSpot = player->position;
-                    // Dynamically anchor Guard 1 just behind cover (~7-10 tiles away) heading straight past the
-                    // player's hiding street so Listen IMMEDIATELY shows yellow droplet ripples behind the building
-                    // AND Guard 1 walks right across the open lane in view!
-                    if (auto* g1 = world_.entity(inst.guardIds[0]))
-                    {
-                        if (player->position.y >= 29.0)
-                        {
-                            if (player->position.x < 50.0)
-                            {
-                                // Player hid along the south street/alleys -> Guard 1 approaches down the east lane
-                                // (just behind the stone tenement) and sweeps west straight along y=32.5 right past them
-                                // so Listen shows droplets behind cover AND Guard 1 steps into view leaving fresh lavender mist!
-                                g1->position = {51.5, 29.0};
-                                g1->facing = 1.5708;
-                                inst.patrols[0].nextIndex = 3; // (51.5, 32.5) -> (36.5, 32.5) -> (51.5, 32.5)
-                            }
-                            else
-                            {
-                                // Player hid in the south-east lane -> Guard 1 approaches behind the tenement from north-west
-                                g1->position = {45.5, 23.5};
-                                g1->facing = 0.0;
-                                inst.patrols[0].nextIndex = 2; // (51.5, 23.5) -> (51.5, 32.5) -> (36.5, 32.5)
-                            }
-                        }
-                        else if (player->position.x < 50.0)
-                        {
-                            // Player hid along the north back-lane (y < 29) -> Guard 1 approaches up the east lane
-                            // (behind the stone tenement) and sweeps west along y=23.5 right past them!
-                            g1->position = {51.5, 28.5};
-                            g1->facing = -1.5708;
-                            inst.patrols[0].nextIndex = 0; // (51.5, 23.5) -> (42.5, 23.5) -> (51.5, 23.5)
-                        }
-                        else
-                        {
-                            // Player hid in the north-east lane -> Guard 1 approaches from south-west behind the tenement
-                            g1->position = {43.5, 32.5};
-                            g1->facing = 0.0;
-                            inst.patrols[0].nextIndex = 5; // (51.5, 32.5) -> (51.5, 23.5) -> (42.5, 23.5)
-                        }
-                        inst.patrols[0].pauseLeft = 0.0;
-                    }
-                    inst.prompt = "SENSES · Stay hidden and still — click LISTEN (L) and right-click → Senses → Smell to track the guards walking by.";
-                    inst.hint = "Yellow droplet ripples spread from their footsteps; lavender mist lingers along their trail.";
-                    if (conn)
-                        sendSnapshot(conn);
-                }
-            }
-            continue;
-        }
-
-        // --- BEAT 3: Use Listen & Smell while hidden and watch the patrol walk by in & out of view ---
+        // ==================================================================
+        // ACT 4 (step == 3): South Ridgemere Shoreline Awakening & Injuries Check
+        // ==================================================================
         if (inst.step == 3)
         {
-            if (inst.usedListen && inst.usedSmell)
+            const double elapsed = nowT - inst.phaseAt;
+            if (inst.subPhase == 0 && elapsed >= 2.6)
             {
-                inst.sensesSeconds += real;
-                if (inst.sensesSeconds >= 4.2)
-                {
-                    inst.step = 4;
-                    inst.phaseAt = nowT;
-                    inst.spottedGraceUntil = nowT + 1.5;
-                    inst.prompt = "ESCAPE · Stay crouched, read the patrol with Listen & Smell, and sneak south-west around the tenements toward The Knucklebones street (←)!";
-                    inst.hint = "Keep buildings between you and the Watch guards' forward sight.";
-                    if (conn)
-                        sendSnapshot(conn);
-                }
+                inst.subPhase = 1;
+                inst.phaseAt = nowT;
+                tutorialShowCutscene(inst, "shore_dots_1", player->name, playerId, "...", {}, true);
+                if (conn)
+                    sendSnapshot(conn);
+            }
+            else if (inst.subPhase == 5 && elapsed >= 5.0)
+            {
+                // 5 seconds of slow staggered movement elapsed -> freeze & exclaim "...Pip!?"!
+                inst.subPhase = 55;
+                inst.phaseAt = nowT;
+                inst.playerLocked = true;
+                inst.hint.clear();
+                player->velocity = {};
+                player->path.clear();
+                tutorialShowCutscene(inst, "shore_pip_bang", player->name, playerId, "/fear ...Pip!?");
+                updateMovementModes();
+                if (conn)
+                    sendSnapshot(conn);
             }
             continue;
         }
-
-        // --- BEAT 4: Sneak the rest of the way out of the Sump back-alleys ---
-        if (inst.step == 4)
-        {
-            // Escaped clear of the tenements onto the open Sump street by The Knucklebones (x <= 24.5)!
-            if (player->position.x <= 24.5)
-            {
-                completed.push_back(playerId);
-                continue;
-            }
-            if (nowT >= inst.spottedGraceUntil)
-            {
-                std::string spotter;
-                const bool noisy = player->posture != "crouching" &&
-                                   (std::hypot(player->velocity.x, player->velocity.y) > 0.25 || !player->path.empty());
-                for (const auto& pat : inst.patrols)
-                {
-                    const auto* g = world_.entity(pat.npcId);
-                    if (!g)
-                        continue;
-                    const double d = std::hypot(player->position.x - g->position.x, player->position.y - g->position.y);
-                    if (world_.inVisionCone(*g, *player) ||
-                        (noisy && d <= 3.2 && world_.lineOfSight(inst.cellId, g->position, player->position)))
-                    {
-                        spotter = pat.npcId;
-                        break;
-                    }
-                }
-                if (!spotter.empty())
-                {
-                    ++inst.spottedCount;
-                    inst.spottedGraceUntil = nowT + 2.0;
-                    tutorialSpeak(spotter, "Hey! Over there — stop!");
-                    world_.teleport(playerId, inst.cellId, inst.hideSpot.x, inst.hideSpot.y);
-                    if (auto* p = world_.entity(playerId))
-                    {
-                        p->velocity = {};
-                        p->path.clear();
-                    }
-                    inst.prompt = "SPOTTED · Duck back into shadow! Stay crouched, use Listen & Smell, and stay out of the guards' forward sight.";
-                    inst.hint = "Wait for the patrol to pass before crossing open lanes.";
-                    if (conn)
-                        sendSnapshot(conn);
-                }
-            }
-        }
     }
-
-    for (const auto& pid : completed)
-        finishPlayableTutorial(clientOf(pid), pid, false);
 }
 
 json::Value Game::tutorialView(const std::string& playerId) const
@@ -1751,34 +1774,74 @@ json::Value Game::tutorialView(const std::string& playerId) const
     if (it == tutorials_.end())
         return json::Value();
     const auto& inst = it->second;
-    auto v = json::Value::object();
-    v.add("origin", inst.origin);
-    v.add("title", inst.title);
-    v.add("location", "Ridgemere · The Sump");
-    v.add("subtitle", "Behind The Knucklebones");
-    v.add("step", std::min(inst.step + 1, inst.totalSteps));
-    v.add("total", inst.totalSteps);
-    v.add("prompt", inst.prompt);
-    v.add("hint", inst.hint);
-    v.add("canSkip", true);
-    if (inst.playerLocked)
-        v.add("locked", true);
-    if (!inst.choices.empty())
+    auto o = json::Value::object();
+    o.add("origin", inst.origin);
+    o.add("title", inst.title);
+    o.add("location", inst.step == 2 ? "The Knucklebones" : (inst.step == 3 ? "Ridgemere Bay — South Shore" : "Ridgemere — The Sump"));
+    o.add("subtitle", "Sump Thief Opening");
+    o.add("step", inst.step + 1);
+    o.add("totalSteps", inst.totalSteps);
+    o.add("locked", inst.playerLocked);
+    if (!inst.prompt.empty())
+        o.add("prompt", inst.prompt);
+    if (!inst.hint.empty())
+        o.add("hint", inst.hint);
+    if (!inst.highlight.empty())
+        o.add("highlight", inst.highlight);
+    if (!inst.highlightLabel.empty())
+        o.add("highlightLabel", inst.highlightLabel);
+    if (!inst.soundKey.empty() && !inst.soundCue.empty())
     {
-        auto ch = json::Value::array();
-        for (const auto& line : inst.choices)
-            ch.push(line);
-        v.add("choices", std::move(ch));
+        o.add("soundKey", inst.soundKey);
+        o.add("soundCue", inst.soundCue);
     }
-    if (inst.step == 3)
+    if (!inst.fadeKey.empty())
     {
-        auto ex = json::Value::object();
-        ex.add("x", 28.0);
-        ex.add("y", 30.5);
-        ex.add("label", "THE KNUCKLEBONES DOOR");
-        v.add("exit", std::move(ex));
+        auto f = json::Value::object();
+        f.add("key", inst.fadeKey);
+        f.add("mode", inst.fadeMode);
+        if (!inst.fadeTitle.empty())
+            f.add("title", inst.fadeTitle);
+        if (!inst.fadeSubtitle.empty())
+            f.add("subtitle", inst.fadeSubtitle);
+        if (!inst.fadeLocation.empty())
+            f.add("location", inst.fadeLocation);
+        f.add("durationMs", inst.fadeDurationMs);
+        o.add("fade", std::move(f));
     }
-    return v;
+    if (inst.cutActive)
+    {
+        auto cut = json::Value::object();
+        cut.add("id", inst.cutId);
+        cut.add("speaker", inst.cutSpeaker);
+        cut.add("speakerId", inst.cutSpeakerId);
+        cut.add("text", inst.cutText);
+        cut.add("noPortrait", inst.cutNoPortrait);
+        if (!inst.cutNoPortrait && !inst.cutSpeakerId.empty())
+        {
+            if (const auto* sp = world_.entity(inst.cutSpeakerId))
+            {
+                cut.add("appearance", wire::appearance(*sp->appearance));
+            }
+        }
+        if (!inst.cutChoices.empty())
+        {
+            auto ch = json::Value::array();
+            for (const auto& line : inst.cutChoices)
+                ch.push(line);
+            cut.add("choices", std::move(ch));
+        }
+        o.add("cutscene", std::move(cut));
+    }
+    // Show glowing exit beacon on The Knucklebones door during Act 2's chase!
+    if (inst.step == 1 && inst.subPhase == 10)
+    {
+        auto exit = json::Value::object();
+        exit.add("x", 28.0);
+        exit.add("y", 30.5);
+        exit.add("label", "THE KNUCKLEBONES DOOR");
+        o.add("exit", std::move(exit));
+    }
+    return o;
 }
-
 } // namespace ratw::game

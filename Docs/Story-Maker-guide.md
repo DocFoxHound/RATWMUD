@@ -1161,7 +1161,7 @@ Made from the trigger catalogue (`Data/Storylines/trigger-catalogue.json`), the 
 
 ### Events
 
-223 events. A trigger names one (`"on"`) and may filter its fields by exact text (`"match"`: actor, target, cell, item, detail). Fields not listed are empty for that event.
+235 events. A trigger names one (`"on"`) and may filter its fields by exact text (`"match"`: actor, target, cell, item, detail). Fields not listed are empty for that event.
 
 #### Story engine
 
@@ -1483,6 +1483,59 @@ An embedded scene could not go on (marked failed) and ended; item says why where
 {"id": "when-scene-failed", "on": "scene failed", "actions": [{"do": "note", "text": "A scene fails"}]}
 ```
 
+<a id="event-cutscene-reply"></a>**`cutscene reply`**: A wolf advances or replies in a cutscene dialogue popup (mission evidence)
+
+Fires when a wolf clicks Continue or picks a numbered option in a cutscene dialogue popup.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the cutscene beat id (text) | any beat |
+| `detail` | the chosen option index or continue (text) | any reply |
+
+```json
+{"id": "when-cutscene-reply", "on": "cutscene reply", "actions": [{"do": "note", "text": "A wolf advances or replies in a cutscene dialogue popup"}]}
+```
+
+<a id="event-modal-opened"></a>**`modal opened`**: A wolf opens a menu sheet (mission evidence)
+
+Fires when a wolf opens Character, Equipment & Loadout, Inventory, or another HUD sheet.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `detail` | the sheet name (text) | any sheet |
+
+```json
+{"id": "when-modal-opened", "on": "modal opened", "actions": [{"do": "note", "text": "A wolf opens a menu sheet"}]}
+```
+
+<a id="event-modal-closed"></a>**`modal closed`**: A wolf closes a menu sheet (mission evidence)
+
+Fires when a wolf closes a HUD sheet such as Character or Equipment & Loadout.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `detail` | the sheet name (text) | any sheet |
+
+```json
+{"id": "when-modal-closed", "on": "modal closed", "actions": [{"do": "note", "text": "A wolf closes a menu sheet"}]}
+```
+
+<a id="event-posture-changed"></a>**`posture changed`**: A wolf changes posture (sneak, stand, lie) (mission evidence)
+
+Fires when a wolf crouches to sneak, stands back up, or lies down.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `detail` | the posture (text) | any posture |
+
+```json
+{"id": "when-posture-changed", "on": "posture changed", "actions": [{"do": "note", "text": "A wolf changes posture (sneak, stand, lie)"}]}
+```
+
 #### Regions
 
 <a id="event-region-entered"></a>**`region entered`**: A wolf enters a story region (mission evidence, has a tile)
@@ -1532,83 +1585,6 @@ The count of the story's wolves standing in one of its regions went from none to
 
 ```json
 {"id": "when-region-occupied", "on": "region occupied", "match": {"target": "square"}, "actions": [{"do": "note", "text": "A region is no longer empty"}]}
-```
-
-#### Landmarks and points of interest
-
-<a id="event-poi-discovered"></a>**`poi discovered`**: A wolf discovers a world landmark (mission evidence, has a tile)
-
-A wolf stepped within a discoverable landmark's radius for the first time.
-
-| Field | Holds | Left out means |
-|---|---|---|
-| `actor` | the wolf (wolf) | any wolf |
-| `target` | the landmark's id (text) | any landmark |
-| `cell` | where it stands (place) | anywhere |
-| `detail` | the landmark's kind (text) | any kind |
-
-```json
-{"id": "when-poi-discovered", "on": "poi discovered", "match": {"target": "poi_split_milestone"}, "actions": [{"do": "note", "text": "A wolf discovered a landmark"}]}
-```
-
-<a id="event-poi-smelled"></a>**`poi smelled`**: A wolf smells a world landmark (mission evidence, has a tile)
-
-A wolf used Smell (`smell_poi` or `/smell` close up) on a world landmark to read its scent layers.
-
-| Field | Holds | Left out means |
-|---|---|---|
-| `actor` | the wolf (wolf) | any wolf |
-| `target` | the landmark's id (text) | any landmark |
-| `cell` | where it stands (place) | anywhere |
-| `detail` | the landmark's kind (text) | any kind |
-
-```json
-{"id": "when-poi-smelled", "on": "poi smelled", "match": {"target": "poi_split_milestone"}, "actions": [{"do": "note", "text": "A wolf smelled a landmark"}]}
-```
-
-<a id="event-poi-examined"></a>**`poi examined`**: A wolf examines a world landmark (mission evidence, has a tile)
-
-A wolf inspected a world landmark closely with Examine (`examine_poi`).
-
-| Field | Holds | Left out means |
-|---|---|---|
-| `actor` | the wolf (wolf) | any wolf |
-| `target` | the landmark's id (text) | any landmark |
-| `cell` | where it stands (place) | anywhere |
-| `detail` | the landmark's kind (text) | any kind |
-
-```json
-{"id": "when-poi-examined", "on": "poi examined", "match": {"target": "poi_split_milestone"}, "actions": [{"do": "note", "text": "A wolf examined a landmark"}]}
-```
-
-<a id="event-poi-listened"></a>**`poi listened`**: A wolf listens at a world landmark (mission evidence, has a tile)
-
-A wolf listened carefully at a world landmark (`listen_poi`).
-
-| Field | Holds | Left out means |
-|---|---|---|
-| `actor` | the wolf (wolf) | any wolf |
-| `target` | the landmark's id (text) | any landmark |
-| `cell` | where it stands (place) | anywhere |
-| `detail` | the landmark's kind (text) | any kind |
-
-```json
-{"id": "when-poi-listened", "on": "poi listened", "match": {"target": "poi_weeping_cairn"}, "actions": [{"do": "note", "text": "A wolf listened at a landmark"}]}
-```
-
-<a id="event-poi-searched"></a>**`poi searched`**: A wolf searches a world landmark (mission evidence, has a tile)
-
-A wolf rummaged through or searched a world landmark (`search_poi`).
-
-| Field | Holds | Left out means |
-|---|---|---|
-| `actor` | the wolf (wolf) | any wolf |
-| `target` | the landmark's id (text) | any landmark |
-| `cell` | where it stands (place) | anywhere |
-| `detail` | the landmark's kind (text) | any kind |
-
-```json
-{"id": "when-poi-searched", "on": "poi searched", "match": {"target": "poi_sunken_kiln"}, "actions": [{"do": "note", "text": "A wolf searched a landmark"}]}
 ```
 
 <a id="event-region-emptied"></a>**`region emptied`**: A region is empty again (watched, has a tile)
@@ -2336,6 +2312,35 @@ A wolf's held item fell to the ground (knocked loose in a fight). Written only w
 
 ```json
 {"id": "when-item-dropped", "on": "item dropped", "match": {"item": "rope"}, "actions": [{"do": "note", "text": "A wolf drops an item"}]}
+```
+
+<a id="event-container-looted"></a>**`container looted`**: A wolf takes items from a container or crate (mission evidence, has a tile)
+
+Fires when a wolf loots an item from a spawned chest or stash crate.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the container id (text) | any container |
+| `item` | the item (item) | any item |
+| `cell` | where the container stands (place) | anywhere |
+
+```json
+{"id": "when-container-looted", "on": "container looted", "match": {"item": "rope"}, "actions": [{"do": "note", "text": "A wolf takes items from a container or crate"}]}
+```
+
+<a id="event-item-equipped"></a>**`item equipped`**: A wolf equips an item (mission evidence)
+
+Fires when a wolf wears or equips gear from their belongings.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `item` | the item (item) | any item |
+| `detail` | the body slot (text) | any slot |
+
+```json
+{"id": "when-item-equipped", "on": "item equipped", "match": {"item": "rope"}, "actions": [{"do": "note", "text": "A wolf equips an item"}]}
 ```
 
 #### Fights, hunting, death
@@ -4572,6 +4577,20 @@ A party ended (disbanded, or down to one). Written only while a live story liste
 {"id": "when-party-ended", "on": "party ended", "actions": [{"do": "note", "text": "A party breaks up"}]}
 ```
 
+<a id="event-origin-started"></a>**`origin started`**: A wolf begins an origin starting quest (mission evidence)
+
+Fires when a new wolf enters the world with a starting quest origin.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `cell` | where they start (place) | anywhere |
+| `detail` | the origin id (text) | any origin |
+
+```json
+{"id": "when-origin-started", "on": "origin started", "actions": [{"do": "note", "text": "A wolf begins an origin starting quest"}]}
+```
+
 #### Doors and buildings
 
 <a id="event-door-opened"></a>**`door opened`**: A wolf opens a door (watched, mission evidence, has a tile)
@@ -4647,6 +4666,81 @@ A wolf left an interior. Written only while a live story listens for it (the sto
 
 ```json
 {"id": "when-building-left", "on": "building left", "match": {"target": "greyfen-square"}, "actions": [{"do": "note", "text": "A wolf comes out of a building"}]}
+```
+
+<a id="event-poi-discovered"></a>**`poi discovered`**: A wolf discovers a landmark (mission evidence, has a tile)
+
+A wolf stepped into an Atlas landmark/POI for the first time, pinning it permanently to their map.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the landmark id (text) | any landmark |
+| `cell` | where the landmark stands (place) | anywhere |
+| `detail` | the landmark kind (ruin, cairn, camp...) (text) | any kind |
+
+```json
+{"id": "when-poi-discovered", "on": "poi discovered", "actions": [{"do": "note", "text": "A wolf discovers a landmark"}]}
+```
+
+<a id="event-poi-smelled"></a>**`poi smelled`**: A wolf smells a landmark or clue (mission evidence, has a tile)
+
+A wolf used Smell up close on an Atlas landmark/POI (or /smell beside it), reading its deeper scent trail.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the landmark id (text) | any landmark |
+| `cell` | where the landmark stands (place) | anywhere |
+| `detail` | the landmark kind (text) | any kind |
+
+```json
+{"id": "when-poi-smelled", "on": "poi smelled", "actions": [{"do": "note", "text": "A wolf smells a landmark or clue"}]}
+```
+
+<a id="event-poi-examined"></a>**`poi examined`**: A wolf examines a landmark or clue (mission evidence, has a tile)
+
+A wolf closely examined an Atlas landmark/POI.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the landmark id (text) | any landmark |
+| `cell` | where the landmark stands (place) | anywhere |
+| `detail` | the landmark kind (text) | any kind |
+
+```json
+{"id": "when-poi-examined", "on": "poi examined", "actions": [{"do": "note", "text": "A wolf examines a landmark or clue"}]}
+```
+
+<a id="event-poi-searched"></a>**`poi searched`**: A wolf searches a landmark or cache (mission evidence, has a tile)
+
+A wolf searched around an Atlas landmark/POI for hidden clues or caches.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the landmark id (text) | any landmark |
+| `cell` | where the landmark stands (place) | anywhere |
+| `detail` | the landmark kind (text) | any kind |
+
+```json
+{"id": "when-poi-searched", "on": "poi searched", "actions": [{"do": "note", "text": "A wolf searches a landmark or cache"}]}
+```
+
+<a id="event-poi-listened"></a>**`poi listened`**: A wolf listens at a landmark (mission evidence, has a tile)
+
+A wolf listened closely beside an Atlas landmark/POI.
+
+| Field | Holds | Left out means |
+|---|---|---|
+| `actor` | the wolf (wolf) | any wolf |
+| `target` | the landmark id (text) | any landmark |
+| `cell` | where the landmark stands (place) | anywhere |
+| `detail` | the landmark kind (text) | any kind |
+
+```json
+{"id": "when-poi-listened", "on": "poi listened", "actions": [{"do": "note", "text": "A wolf listens at a landmark"}]}
 ```
 
 #### Time, weather and calendar
@@ -5943,7 +6037,7 @@ Reads: Go to the phase **muster**
 
 ### Effects
 
-93 world effects, each one action `{"do": "effect", "effect": {...}}` (or, for a phase, one of what it sends as it opens). Each becomes an order the game applies and may refuse, with a receipt, except the story's own. On any effect the game applies, `ifRefused` says what the story does when it is refused: `pause` (the default), `skip`, or `when here` (an effect to one wolf, held until they are next in the world, `waitDays` 1 to 90).
+103 world effects, each one action `{"do": "effect", "effect": {...}}` (or, for a phase, one of what it sends as it opens). Each becomes an order the game applies and may refuse, with a receipt, except the story's own. On any effect the game applies, `ifRefused` says what the story does when it is refused: `pause` (the default), `skip`, or `when here` (an effect to one wolf, held until they are next in the world, `waitDays` 1 to 90).
 
 #### Telling the wolves
 
@@ -6777,6 +6871,40 @@ Reads: **$actor** is no longer called
 {"do": "effect", "effect": {"kind": "title.take", "player": "$actor"}}
 ```
 
+<a id="effect-player-control"></a>**`player.control`**: Control player movement, posture, or speed cap (acts on wolves)
+
+Freezes or releases a wolf during a cutscene, caps max movement speed (e.g. 50 for half-speed injury), or sets their posture.
+
+Reads: Set control for **$actor**: freeze, speed cap, posture
+
+| Parameter | What | Kind |
+|---|---|---|
+| `player` | the wolf | wolf |
+| `freeze` | freeze movement | bool; optional |
+| `speedCap` | max speed percent | int; 20 to 100; optional |
+| `posture` | posture | choice; one of: `standing`, `crouching`, `lying`, `sitting`; optional |
+
+```json
+{"do": "effect", "effect": {"kind": "player.control", "player": "$actor"}}
+```
+
+<a id="effect-character-teleport"></a>**`character.teleport`**: Teleport a wolf to a walkable tile (acts on wolves)
+
+Safely loads the destination place and moves the wolf to the nearest walkable tile.
+
+Reads: Move **$actor** to **greyfen-square, 1, 1**
+
+| Parameter | What | Kind |
+|---|---|---|
+| `player` | the wolf | wolf |
+| `cell` | the place | place |
+| `x` | tile x | int; 0 to 4095 |
+| `y` | tile y | int; 0 to 4095 |
+
+```json
+{"do": "effect", "effect": {"kind": "character.teleport", "player": "$actor", "cell": "greyfen-square", "x": 1, "y": 1}}
+```
+
 #### Places and regions
 
 <a id="effect-story-area-damage"></a>**`story.area.damage`**: Hurt the wolves in a region (acts on wolves)
@@ -6966,6 +7094,41 @@ Reads: The next hunt in **square** meets **1** **bear** (for **120** minutes)
 {"do": "effect", "effect": {"kind": "hunt.stage", "region": "square", "species": "bear", "count": 1, "minutes": 120}}
 ```
 
+<a id="effect-container-spawn"></a>**`container.spawn`**: Spawn a lootable crate or chest
+
+Places an interactive chest or crate on a tile with comma-separated item:qty entries. By default items go into Belongings unequipped.
+
+Reads: Place container **The Pale Rider** at **greyfen-square, 1, 1** with **A few words.**
+
+| Parameter | What | Kind |
+|---|---|---|
+| `name` | container name | text; up to 80 characters |
+| `cell` | the place | place |
+| `x` | tile x | int; 0 to 4095 |
+| `y` | tile y | int; 0 to 4095 |
+| `items` | item:qty list | text; up to 200 characters |
+| `autoEquip` | auto-equip | bool; optional |
+
+```json
+{"do": "effect", "effect": {"kind": "container.spawn", "name": "The Pale Rider", "cell": "greyfen-square", "x": 1, "y": 1, "items": "A few words."}}
+```
+
+<a id="effect-instance-enter"></a>**`instance.enter`**: Move a wolf into a private story instance (acts on wolves)
+
+Places the wolf into a private instanced scene (such as a Sump alley or closed pub) with chosen weather.
+
+Reads: Move **$actor** into instance **A few words.** (**rain**)
+
+| Parameter | What | Kind |
+|---|---|---|
+| `player` | the wolf | wolf |
+| `template` | instance template id | text; up to 80 characters |
+| `weather` | weather | choice; one of: `clear`, `overcast`, `rain`, `storm`, `fog`, `snow`; default "rain" |
+
+```json
+{"do": "effect", "effect": {"kind": "instance.enter", "player": "$actor", "template": "A few words.", "weather": "rain"}}
+```
+
 #### Foes
 
 <a id="effect-foe-add"></a>**`foe.add`**: Bring a foe (undone at the end)
@@ -7022,6 +7185,23 @@ Reads: **rm113** turns on the wolves with a band of **1** for **60** minutes (**
 
 ```json
 {"do": "effect", "effect": {"kind": "foe.outlaw", "npc": "rm113", "minutes": 60, "strength": "tough", "band": 1}}
+```
+
+<a id="effect-fight-scripted"></a>**`fight.scripted`**: Start a scripted fight (acts on wolves)
+
+Opens a scripted combat encounter with one or more armed/unarmed foes; mark unwinnable so defeat advances the scene instead of resetting.
+
+Reads: Start scripted fight against **$actor** with **A few words.**
+
+| Parameter | What | Kind |
+|---|---|---|
+| `player` | the wolf | wolf |
+| `foes` | comma-separated foe ids | text; up to 200 characters |
+| `unwinnable` | unwinnable | bool; optional |
+| `armed` | armed foes | bool; optional |
+
+```json
+{"do": "effect", "effect": {"kind": "fight.scripted", "player": "$actor", "foes": "A few words."}}
 ```
 
 #### Towns, markets and factions
@@ -7463,6 +7643,86 @@ Reads: Stop the scene
 
 ```json
 {"do": "effect", "effect": {"kind": "scene.stop"}}
+```
+
+<a id="effect-cutscene-say"></a>**`cutscene.say`**: Show a cutscene dialogue popup
+
+Opens the large-portrait cutscene dialogue popup with animated inline /emotion transitions, optional no-portrait mode, and optional player choices.
+
+Reads: Cutscene popup for **$actor**: says **The bells ring for the ford.**
+
+| Parameter | What | Kind |
+|---|---|---|
+| `player` | the wolf | wolf |
+| `speaker` | speaker name | text; up to 80 characters; optional |
+| `text` | spoken line (supports /emotion tags) | text; up to 300 characters |
+| `choices` | pipe-separated reply choices | text; up to 300 characters; optional |
+| `noPortrait` | hide portrait | bool; optional |
+
+```json
+{"do": "effect", "effect": {"kind": "cutscene.say", "player": "$actor", "text": "The bells ring for the ford."}}
+```
+
+<a id="effect-cutscene-close"></a>**`cutscene.close`**: Close the cutscene dialogue popup
+
+Closes any active cutscene dialogue popup for the wolf.
+
+Reads: Close the cutscene popup for **$actor**
+
+| Parameter | What | Kind |
+|---|---|---|
+| `player` | the wolf | wolf |
+
+```json
+{"do": "effect", "effect": {"kind": "cutscene.close", "player": "$actor"}}
+```
+
+<a id="effect-ui-highlight"></a>**`ui.highlight`**: Highlight a UI button or world target
+
+Spotlights a HUD control, inventory item, wear slot, radial option, NPC, or crate with a pulsing golden ring and callout. Leave target empty to clear.
+
+Reads: Highlight **A few words.** for **$actor** ()
+
+| Parameter | What | Kind |
+|---|---|---|
+| `player` | the wolf | wolf |
+| `target` | UI or world target key | text; up to 80 characters |
+| `label` | callout text | text; up to 160 characters; optional |
+
+```json
+{"do": "effect", "effect": {"kind": "ui.highlight", "player": "$actor", "target": "A few words."}}
+```
+
+<a id="effect-screen-fade"></a>**`screen.fade`**: Fade the screen or show a title card
+
+Smoothly fades the screen in from black, fades out to black, or displays a full-screen title card.
+
+Reads: Fade screen (**in**) for **$actor**
+
+| Parameter | What | Kind |
+|---|---|---|
+| `player` | the wolf | wolf |
+| `mode` | fade mode | choice; one of: `in`, `out`, `title`; default "in" |
+| `title` | title card text | text; up to 120 characters; optional |
+| `durationMs` | duration (ms) | int; 300 to 6000; optional |
+
+```json
+{"do": "effect", "effect": {"kind": "screen.fade", "player": "$actor", "mode": "in"}}
+```
+
+<a id="effect-sound-play"></a>**`sound.play`**: Play a sound cue
+
+Plays a sound cue (such as doorKnock, thunder, or quest chimes) for the wolf.
+
+Reads: Play sound **A few words.** for **$actor**
+
+| Parameter | What | Kind |
+|---|---|---|
+| `player` | the wolf | wolf |
+| `cue` | sound cue id | text; up to 40 characters |
+
+```json
+{"do": "effect", "effect": {"kind": "sound.play", "player": "$actor", "cue": "A few words."}}
 ```
 
 <!-- reference:end -->

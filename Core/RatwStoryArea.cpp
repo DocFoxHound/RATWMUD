@@ -203,6 +203,8 @@ Result Game::applyStoryTell(const std::string& run, const json::Value& payload)
             const auto* e = world_.entity(c->entityId);
             if (!e || e->npc || (to == "party" && !whom.count(c->entityId)))
                 continue;
+            if (tutorials_.count(c->entityId))
+                continue; // Keep ambient world announcements out of instanced starting cutscenes.
             storylineToast(c, wordsFor(c->entityId));
             ++told;
         }
@@ -227,7 +229,7 @@ Result Game::applyStoryTell(const std::string& run, const json::Value& payload)
             if (!area->contains(e->cellId, x, y))
                 continue;
         }
-        if (c)
+        if (c && !tutorials_.count(id))
         {
             storylineToast(c, wordsFor(id));
             ++told;

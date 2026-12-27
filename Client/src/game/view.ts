@@ -10,6 +10,7 @@ import {Painter} from '../ui/painter.ts';
 import {Portraits} from '../ui/portrait.ts';
 import {Hud} from '../ui/hud/hud.ts';
 import {Sound} from '../ui/sound.ts';
+import {gameMusic} from '../ui/menuMusic.ts';
 import type {Json} from './json.ts';
 import type {MotionFrame} from '../net/motion.ts';
 import type {NetSample} from '../net/connection.ts';
@@ -131,9 +132,12 @@ export class GameView {
             if (volume !== null && Number.isFinite(Number(volume))) this.state.soundVolume = Math.max(0, Math.min(1, Number(volume)));
         } catch { /* No storage here: the default width. */ }
         if (new URLSearchParams(location.search).has('perf')) this.state.perfOverlay = true;
-        // Game sound effects & continuous weather ambience (ui/sound.ts).
+        // Game sound effects, continuous weather ambience, and regional/battle music.
         this.sound = new Sound();
         this.state.onCue = cue => this.sound.play(cue, this.state.soundVolume);
+        this.state.musicMuted = gameMusic.isMuted();
+        this.state.onToggleMusic = () => { this.state.musicMuted = gameMusic.toggleMute(); };
+        this.cleanup.push(gameMusic.onChange(() => { this.state.musicMuted = gameMusic.isMuted(); }));
         this.hud = new Hud(this.root, this.state, portraits);
         this.canvas = this.hud.canvas;
         this.composer = composer = new TextareaComposer(this.hud.story.textarea, this.canvas);
@@ -163,6 +167,7 @@ export class GameView {
 
     destroy() {
         cancelAnimationFrame(this.frame);
+        gameMusic.leaveWorld();
         this.sound.dispose();
         for (const undo of this.cleanup) undo();
         this.root.remove();
@@ -312,6 +317,7 @@ export class GameView {
         const inBattle = Boolean(this.state.battle && !this.state.battle.over);
         if (inBattle && !this.hadBattle) this.sound.play('fightStart', this.state.soundVolume);
         this.hadBattle = inBattle;
+        gameMusic.setWorldState(inBattle, this.state.isInRidgemere(), this.state.soundVolume);
         const c = this.canvas.getContext('2d')!;
         const dpr = window.devicePixelRatio || 1;
         c.setTransform(dpr, 0, 0, dpr, 0, 0);

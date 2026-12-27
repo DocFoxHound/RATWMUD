@@ -278,13 +278,23 @@ async function handleAction(cmdName, args) {
             const p = await snap();
             return `Typed "${text}". Screenshot: ${p}`;
         }
+        if (cmdName === 'scroll') {
+            const x = Math.max(0, Math.min(1279, Number(args[0] ?? 640)));
+            const y = Math.max(0, Math.min(719, Number(args[1] ?? 360)));
+            const dy = Number(args[2] ?? 360);
+            await page.mouse.move(x, y, {steps: 8});
+            await page.mouse.wheel(0, dy);
+            await sleep(450);
+            const p = await snap();
+            return `Scrolled (${x}, ${y}) by dy=${dy}. Screenshot: ${p}`;
+        }
         if (cmdName === 'wait') {
             const ms = Math.max(100, Math.min(6500, Number(args[0] || 1500)));
             await sleep(ms);
             const p = await snap();
             return `Waited ${ms}ms. Screenshot: ${p}`;
         }
-        throw new Error(`Unknown command '${cmdName}'. Use: look, click, rightclick, hover, move, key, type, wait, stop`);
+        throw new Error(`Unknown command '${cmdName}'. Use: look, click, rightclick, hover, move, key, type, scroll, wait, stop`);
     } finally {
         stopRecording();
     }

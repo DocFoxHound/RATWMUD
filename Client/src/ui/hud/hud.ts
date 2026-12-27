@@ -16,9 +16,11 @@ import {NavIcons, SenseIcons, TimeIcons, WeatherIcons, senseLevel, timeOfDay, we
 import './hud.css';
 import {describeWolf, lookAt, type Look} from '../../game/look.ts';
 import {Dialogs} from './dialogs.ts';
-import {liftIntroCurtain, playIntroTitleCard} from '../introCurtain.ts';
+import {liftIntroCurtain, playIntroTitleCard, playScreenFade} from '../introCurtain.ts';
 import {CinematicPanel} from './cinematic.ts';
+import {CutsceneDialoguePanel} from './cutsceneDialogue.ts';
 import {DialogueWindow} from './dialogue.ts';
+import {TutorialSpotlight} from './spotlight.ts';
 import {SceneStage} from './stage.ts';
 import {MapRenderer, MapScales} from '../../game/minimap.ts';
 import {artCache} from '../artwork.ts';
@@ -86,6 +88,8 @@ export class Hud {
     private portraits: Portraits;
     private dialogs: Dialogs;
     private dialogue: DialogueWindow;
+    private cutscene: CutsceneDialoguePanel;
+    private spotlight: TutorialSpotlight;
     private cinematic: CinematicPanel;
     private stage: SceneStage;
     // The surroundings bar: the place, the time of day, the weather, what kind of day, the senses.
@@ -110,6 +114,8 @@ export class Hud {
     private tutorialSkipBtn: HTMLButtonElement;
     private tutorialKey = '';
     private seenIntroKey = '';
+    private lastFadeKey = '';
+    private lastTutSoundKey = '';
     private liftedCurtain = false;
     private trackingHint: HTMLElement;
     private trackingWords: HTMLElement;
@@ -268,6 +274,7 @@ export class Hud {
                 state.sendAction(crouching ? 'stand' : 'crouch');
             });
         this.sneakBtn = sneak.btn;
+        this.sneakBtn.dataset.tut = 'sneak_btn';
         this.sneakWord = sneak.word;
         const smell = makeWolfBtn('smell', 'SMELL', 'N',
             'Stand still and smell: catch wind-borne scents and lingering trails (N)', () => state.toggleScenting());
@@ -290,7 +297,8 @@ export class Hud {
             b.dataset.page = label;
             return b;
         };
-        page('character', 'CHARACTER', 'Char', 'Character (C)', () => act('character'));
+        const charBtn = page('character', 'CHARACTER', 'Char', 'Character (C)', () => act('character'));
+        charBtn.dataset.tut = 'character_btn';
         page('chapter', 'CHAPTER', 'Chap', 'Chapter', () => act('chapter_window'));
         page('inventory', 'INVENTORY', 'Pack', 'Inventory (I)', () => act('inventory'));
         this.journalButton = page('journal', 'JOURNAL', 'Jour', 'Journal & Quests', () => state.send({type: 'journal'}));
@@ -396,6 +404,9 @@ export class Hud {
         this.dialogs = new Dialogs(this.root, state, portraits);
         this.cinematic = new CinematicPanel(this.mapWrap,state,portraits);
         this.dialogue = new DialogueWindow(this.mapWrap, state, portraits);   // (Talk and Trade: doc 83.)
+        this.cutscene = new CutsceneDialoguePanel(this.mapWrap, state, portraits);
+        this.spotlight = new TutorialSpotlight(this.root, state, this.canvas);
+        state.cutsceneKeys = code => this.cutscene.handleKey(code);
         this.stage = new SceneStage(this.mapWrap, state, portraits);
         this.discovery = el('div', 'discovery-banner', this.mapWrap);
         this.discoveryTitle = el('div', 'discovery-title', this.discovery);
@@ -431,19 +442,55 @@ export class Hud {
                 const introKey = `${s.cellId}|${str(tut, 'origin')}`;
                 if (introKey !== this.seenIntroKey) {
                     this.seenIntroKey = introKey;
-                    playIntroTitleCard({
-                        location: str(tut, 'location', s.cellName),
-                        title: str(tut, 'title', 'Opening'),
-                        subtitle: str(tut, 'subtitle'),
-                    });
+                    const fade = obj(tut, 'fade');
+                    if (fade) {
+                        const fk = str(fade, 'key');
+                        this.lastFadeKey = fk;
+                        playScreenFade({
+                            mode: (str(fade, 'mode', 'in') as 'in' | 'out' | 'title'),
+                            location: str(fade, 'location', str(tut, 'location', s.cellName)),
+                            title: str(fade, 'title', str(tut, 'title', 'Opening')),
+                            subtitle: str(fade, 'subtitle', str(tut, 'subtitle')),
+                            durationMs: num(fade, 'durationMs', 2200),
+                        });
+                    } else {
+                        playIntroTitleCard({
+                            location: str(tut, 'location', s.cellName),
+                            title: str(tut, 'title', 'Opening'),
+                            subtitle: str(tut, 'subtitle'),
+                        });
+                    }
                 }
             } else {
                 liftIntroCurtain();
             }
         }
+        // Trigger mid-quest screen fades / title cards and scripted sound cues (e.g. 8-bit door knock!).
+        if (tut) {
+            const fade = obj(tut, 'fade');
+            const fk = fade ? str(fade, 'key') : '';
+            if (fade && fk && fk !== this.lastFadeKey) {
+                this.lastFadeKey = fk;
+                playScreenFade({
+                    mode: (str(fade, 'mode', 'in') as 'in' | 'out' | 'title'),
+                    location: str(fade, 'location'),
+                    title: str(fade, 'title'),
+                    subtitle: str(fade, 'subtitle'),
+                    durationMs: num(fade, 'durationMs', 2000),
+                });
+            }
+            const soundKey = str(tut, 'soundKey');
+            const soundCue = str(tut, 'soundCue');
+            if (soundKey && soundCue && soundKey !== this.lastTutSoundKey) {
+                this.lastTutSoundKey = soundKey;
+                s.onCue?.(soundCue);
+            }
+        }
+        this.cutscene.update(performance.now());
+        this.spotlight.update();
         const showTut = !!tut && !s.worldMap;
         show(this.tutorialSkipBtn, showTut);
-        if (showTut && !s.battle) {
+        if (showTut && !s.battle && !this.cutscene.open()) {
             const prompt = str(tut, 'prompt');
             const hint = str(tut, 'hint');
             const choices = arr(tut, 'choices').filter((x): x is string => typeof x === 'string' && x.length > 0);
@@ -572,7 +619,7 @@ export class Hud {
         setText(this.lookWhat, look ? look.what : '');
         setText(this.lookWhy, look ? (look.why ? `  —  ${look.why}` : '') : 'Point at anything on the map to see what it is.');
         // Beside the pointer too, after a moment's rest, unless moving with keyboard, a menu/sheet is open, or turned off.
-        const tip = !!look && !pointed && !s.hoverHidden && !s.battle && s.hoverTooltips && !s.modal && !s.contextTarget && s.clock - this.lookSince >= 0.15;
+        const tip = !!look && !pointed && !s.hoverHidden && !s.battle && !this.cutscene.open() && s.hoverTooltips && !s.modal && !s.contextTarget && s.clock - this.lookSince >= 0.15;
         show(this.tooltip, tip);
         if (!tip || !look) return;
         setText(this.tipWhat, look.what);
@@ -773,9 +820,9 @@ export class Hud {
         setIcon(this.timeIcon, TimeIcons[time.icon], when);
         const weather = weatherIcon(e.weather, e.intensity, s.outdoors);
         const light = s.outdoors ? '' : e.illumination < 0.25 ? 'Unlit' : e.glowStrength > 0.05 ? `${upperFirst(e.lightingTone)} light` : '';
-        // Hide the bright daytime sun icon when outdoor rain/storm/snow/overcast obscures the sky,
-        // so the top bar never displays a contradictory sun beside a raincloud; fold time-of-day into its tooltip.
-        const sunObscured = s.outdoors && e.phase === 'day' && time.icon === 'sun' && e.weather !== 'clear';
+        // Hide the bright daytime sun icon whenever rain/storm/snow/overcast obscures the sky (outdoors OR sheltered),
+        // so the top bar never shows a contradictory bright sun while rain drums outside; fold time-of-day into its tooltip.
+        const sunObscured = e.phase === 'day' && time.icon === 'sun' && e.weather !== 'clear';
         show(this.timeIcon, !sunObscured);
         const weatherTip = [sunObscured ? when : '', weather.words, light].filter(Boolean).join(' · ');
         setIcon(this.weatherIcon, WeatherIcons[weather.icon], weatherTip);
@@ -842,6 +889,7 @@ export class Hud {
             setClass(item, 'wraps', entry.words.length > 34);
             if (isGroup) el('span', 'radial-hint', words, entry.hint);
             item.dataset[isGroup ? 'group' : 'action'] = action;
+            item.dataset.tut = `wheel:${action}`;
             setStyle(item, 'left', `${x.toFixed(1)}px`);
             setStyle(item, 'top', `${y.toFixed(1)}px`);
             if (isGroup) item.title = entry.actions.length > 1 ? `${entry.words}: ${entry.hint}` : entry.hint;

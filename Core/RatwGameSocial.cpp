@@ -141,7 +141,7 @@ void Game::afterSocial()
         if (!e.partner.empty())
             starBook_.chances(accountKey(e.actor), int(std::count(e.partner.begin(), e.partner.end(), ',')) + 1);
         const bool fight = e.session.rfind("fight-", 0) == 0;
-        if (auto* c = clientOf(e.actor))
+        if (auto* c = clientOf(e.actor); c && tutorials_.count(e.actor) == 0)
             system(c, fight ? "The fight is over" + (e.amount > 0 ? ": +" + std::to_string(e.amount) + " social" : std::string()) +
                                   ". Give a Gold Star to each who roleplayed it well (above where you write)."
                             : e.amount > 0 ? "The scene ends. +" + std::to_string(e.amount) + " social." : "The scene ends.");

@@ -268,6 +268,8 @@ struct Entity
     double facing = 0.0;
     // Directional sight cone for patrolling guards / stealth encounters (0 = inactive).
     double visionConeRange = 0.0, visionConeAngle = 0.0;
+    // Optional speed cap (1.0 = full speed; 0.5 = injured/staggering half-speed cap).
+    double speedCap = 1.0;
     // Stationary turns are authoritative, shortest-arc, and rate limited.
     double turnTarget = 0.0;
     bool turning = false;
@@ -623,6 +625,7 @@ struct WorldContainer
     std::string id, cellId, name, kind, description;
     double x = 0.0, y = 0.0;
     bool locked = false;
+    bool autoEquip = false;
     std::vector<std::pair<std::string, int>> items;
 };
 
@@ -2008,12 +2011,17 @@ class World
     Entity& addInstanceNpc(const std::string& id, const std::string& name, const std::string& cellId, Vec2 pos, double facing,
                            const Appearance& look);
     void removeInstanceNpc(const std::string& id);
+    void setPartyTogether(std::function<bool(const std::string&, const std::string&)> fn) { partyTogether_ = std::move(fn); }
+    bool findWalkableNear(const std::string& cellId, Vec2 preferred, Vec2& out);
     bool inVisionCone(const Entity& watcher, const Entity& target) const;
     Result startTutorialBattle(const std::string& attacker, const std::string& target);
+    Result startScriptedBattle(const std::string& attacker, const std::string& target,
+                               const std::vector<std::string>& extraFoes = {});
     void endTutorialBattle(const std::string& playerId);
     void reviveTutorialEntity(const std::string& id, double health);
 
   private:
+    std::function<bool(const std::string&, const std::string&)> partyTogether_;
     // Reads one cell file named by the manifest into `text`; returns a problem, or "" on success.
     using CellReader = std::function<std::string(const std::string& relative, std::string& text)>;
     Result loadWorld(std::istream& input, const CellReader& readCell, const std::string& path);

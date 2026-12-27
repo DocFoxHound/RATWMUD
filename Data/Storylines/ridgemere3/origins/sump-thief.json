@@ -1,0 +1,713 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "origin-sump-thief",
+  "title": "Out of the Sump (Sump Thief Starting Quest)",
+  "prefix": "ost",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "act1_alley",
+  "quietAfterHours": 0,
+  "regions": [],
+  "tests": [
+    {
+      "name": "sump-thief-full-arc",
+      "events": [
+        {
+          "kind": "origin started",
+          "actor": "wolf_test",
+          "cell": "w_ridgemere_0_1",
+          "detail": "normal_street_thief"
+        },
+        {
+          "kind": "cutscene reply",
+          "actor": "wolf_test",
+          "target": "pip_wake_1",
+          "detail": "continue"
+        },
+        {
+          "kind": "cutscene reply",
+          "actor": "wolf_test",
+          "target": "pip_wake_2",
+          "detail": "0"
+        },
+        {
+          "kind": "container looted",
+          "actor": "wolf_test",
+          "target": "crate_sump",
+          "item": "satchel",
+          "cell": "w_ridgemere_0_1"
+        },
+        {
+          "kind": "modal opened",
+          "actor": "wolf_test",
+          "detail": "character"
+        },
+        {
+          "kind": "modal opened",
+          "actor": "wolf_test",
+          "detail": "status"
+        },
+        {
+          "kind": "item equipped",
+          "actor": "wolf_test",
+          "item": "satchel",
+          "detail": "chest_left"
+        },
+        {
+          "kind": "item equipped",
+          "actor": "wolf_test",
+          "item": "leg_guards",
+          "detail": "paws"
+        },
+        {
+          "kind": "modal closed",
+          "actor": "wolf_test",
+          "detail": "status"
+        },
+        {
+          "kind": "party joined",
+          "actor": "wolf_test",
+          "target": "pip"
+        },
+        {
+          "kind": "posture changed",
+          "actor": "wolf_test",
+          "detail": "crouching"
+        },
+        {
+          "kind": "fight ends",
+          "actor": "wolf_test"
+        },
+        {
+          "kind": "cutscene reply",
+          "actor": "wolf_test",
+          "target": "crum_cut_ties",
+          "detail": "continue"
+        },
+        {
+          "kind": "wolf downed",
+          "actor": "wolf_test"
+        },
+        {
+          "kind": "modal closed",
+          "actor": "wolf_test",
+          "detail": "character"
+        }
+      ],
+      "expect": {
+        "phase": "act4_shoreline",
+        "effects": [
+          "cutscene.say",
+          "ui.highlight",
+          "sound.play",
+          "screen.fade",
+          "quest.start"
+        ]
+      }
+    }
+  ],
+  "variables": [
+    {
+      "id": "satchel_worn",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player equipped the Satchel."
+    },
+    {
+      "id": "guards_worn",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player equipped Leg Guards and Paw Boots."
+    },
+    {
+      "id": "pip_in_party",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player invited Pip into their party."
+    },
+    {
+      "id": "checked_injuries",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player opened Character window on the shoreline to inspect their injuries."
+    }
+  ],
+  "quests": [
+    {
+      "id": "find_pip",
+      "title": "Find Pip",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "The Watch beat you both down inside The Knucklebones and dumped you in Ridgemere Bay. Drag yourself back on your paws and find out what happened to Pip.",
+      "objectives": [
+        {
+          "id": "search_for_pip",
+          "label": "Recover from your wounds and search Ridgemere for any sign of Pip.",
+          "on": "conversation"
+        }
+      ],
+      "rewards": []
+    }
+  ],
+  "phases": [
+    {
+      "id": "act1_alley",
+      "triggers": [
+        {
+          "id": "start_sump",
+          "on": "origin started",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "instance.enter",
+                "player": "$actor",
+                "template": "sump_alley",
+                "weather": "rain"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "screen.fade",
+                "player": "$actor",
+                "mode": "in",
+                "durationMs": 2200
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "player.control",
+                "player": "$actor",
+                "freeze": true,
+                "posture": "lying"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "container.spawn",
+                "name": "Syndicate Stash Crate",
+                "cell": "w_ridgemere_0_1",
+                "x": 50,
+                "y": 24,
+                "items": "satchel:1,leg_guards:1,meal:2",
+                "autoEquip": false
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Pip",
+                "text": "/surprise Well look who rejoined the living. /satisfied Another minute and I'd have checked your pockets myself."
+              }
+            }
+          ],
+          "match": {
+            "detail": "normal_street_thief"
+          },
+          "audience": "participant"
+        },
+        {
+          "id": "pip_line2",
+          "on": "cutscene reply",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Pip",
+                "text": "/concern Come on, shake yourself off. /amused I've got the wine, let's go.",
+                "choices": "What're we doing?|Let's get to work, then."
+              }
+            }
+          ],
+          "match": {
+            "target": "pip_wake_1"
+          },
+          "audience": "participant"
+        },
+        {
+          "id": "pip_opt1",
+          "on": "cutscene reply",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Pip",
+                "text": "/stern You WERE supposed to be watching for me! /amused But I did the job anyway. Now we're delivering it to Knucklebones. /normal So, pick up your stuff, I put it all in that crate so it didn't get wet."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "player.control",
+                "player": "$actor",
+                "freeze": false,
+                "posture": "standing"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "crate",
+                "label": "Click the crate to take your gear"
+              }
+            }
+          ],
+          "match": {
+            "target": "pip_wake_2",
+            "detail": "0"
+          },
+          "audience": "participant"
+        },
+        {
+          "id": "pip_opt2",
+          "on": "cutscene reply",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Pip",
+                "text": "/amused You ain't doin' anything naked, get your stuff. /normal I put it all in that crate so it didn't get wet."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "player.control",
+                "player": "$actor",
+                "freeze": false,
+                "posture": "standing"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "crate",
+                "label": "Click the crate to take your gear"
+              }
+            }
+          ],
+          "match": {
+            "target": "pip_wake_2",
+            "detail": "1"
+          },
+          "audience": "participant"
+        },
+        {
+          "id": "crate_taken",
+          "on": "container looted",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Pip",
+                "text": "/doubt Here, let me help you put that on."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "character_btn",
+                "label": "Open Character"
+              }
+            }
+          ],
+          "audience": "participant"
+        },
+        {
+          "id": "char_opened_for_equip",
+          "on": "modal opened",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "equipment_tab",
+                "label": "Open Equipment & Loadout"
+              }
+            }
+          ],
+          "match": {
+            "detail": "character"
+          },
+          "audience": "participant"
+        },
+        {
+          "id": "equip_tab_opened",
+          "on": "modal opened",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "item:satchel",
+                "label": "Select Satchel, then Wear Left or Right Side"
+              }
+            }
+          ],
+          "match": {
+            "detail": "status"
+          },
+          "audience": "participant"
+        },
+        {
+          "id": "satchel_equipped",
+          "on": "item equipped",
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "satchel_worn"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "item:leg_guards",
+                "label": "Select Leg Guards and Paw Boots, then Wear Paws"
+              }
+            }
+          ],
+          "match": {
+            "item": "satchel"
+          },
+          "audience": "participant"
+        },
+        {
+          "id": "leg_guards_equipped",
+          "on": "item equipped",
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "guards_worn"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "close_modal",
+                "label": "Close the window (X)"
+              }
+            }
+          ],
+          "match": {
+            "item": "leg_guards"
+          },
+          "audience": "participant"
+        },
+        {
+          "id": "equip_window_closed",
+          "on": "modal closed",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Pip",
+                "text": "/satisfied There you go. Now come on, follow me."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "wheel:party",
+                "label": "Right-click Pip -> Party -> Invite"
+              }
+            }
+          ],
+          "if": {
+            "test": "all",
+            "conditions": [
+              {
+                "test": "switch",
+                "var": "satchel_worn",
+                "is": true
+              },
+              {
+                "test": "switch",
+                "var": "guards_worn",
+                "is": true
+              }
+            ]
+          },
+          "audience": "participant"
+        },
+        {
+          "id": "pip_party_joined",
+          "on": "party joined",
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "pip_in_party"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "none"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Pip",
+                "text": "/happy Perfect. /stern Now follow me, the drop off is just to the west."
+              }
+            },
+            {
+              "do": "enter",
+              "phase": "act2_sneak_and_chase"
+            }
+          ],
+          "audience": "participant"
+        }
+      ],
+      "journal": "Rain fades in over the Sump back-court. Pip wakes the player, walks them through looting the crate, equipping their Satchel and Leg Guards, inviting Pip to their party, and sneaking west.",
+      "effects": [],
+      "exits": []
+    },
+    {
+      "id": "act2_sneak_and_chase",
+      "triggers": [
+        {
+          "id": "sneak_activated",
+          "on": "posture changed",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "none"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Pip",
+                "text": "/alert Alright, you lead on! Get us out and to the west. Just make sure nobody picks up on us."
+              }
+            }
+          ],
+          "match": {
+            "detail": "crouching"
+          },
+          "audience": "participant"
+        },
+        {
+          "id": "lone_guard_beaten",
+          "on": "fight ends",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Watch Guard",
+                "text": "/alert Hey! I heard fighting!"
+              }
+            },
+            {
+              "do": "enter",
+              "phase": "act3_knucklebones"
+            }
+          ],
+          "audience": "participant"
+        }
+      ],
+      "journal": "Pip waits at the alley mouth, prompts Sneak, lets the player lead past the corner to ambush a lone stationary guard, then runs with the player from pursuing reinforcements to The Knucklebones.",
+      "effects": [],
+      "exits": []
+    },
+    {
+      "id": "act3_knucklebones",
+      "triggers": [
+        {
+          "id": "door_knock_freeze",
+          "on": "cutscene reply",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "sound.play",
+                "player": "$actor",
+                "cue": "doorKnock"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Watch Guard",
+                "text": "/anger Open up! We know you're in there!"
+              }
+            }
+          ],
+          "match": {
+            "target": "crum_cut_ties"
+          },
+          "audience": "participant"
+        },
+        {
+          "id": "arrest_defeat",
+          "on": "wolf downed",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "screen.fade",
+                "player": "$actor",
+                "mode": "title",
+                "title": "RUN AGAINST THE WORLD",
+                "durationMs": 4200
+              }
+            },
+            {
+              "do": "enter",
+              "phase": "act4_shoreline"
+            }
+          ],
+          "audience": "participant"
+        }
+      ],
+      "journal": "Closed pub interior with Crum, loud 8-bit door knocking, Crum bolting out the back door, three armed Watch guards bursting in, unwinnable defeat, and RUN AGAINST THE WORLD title card.",
+      "effects": [],
+      "exits": []
+    },
+    {
+      "id": "act4_shoreline",
+      "triggers": [
+        {
+          "id": "shore_enter",
+          "on": "story phase",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "character.teleport",
+                "player": "$actor",
+                "cell": "w_ridgemere_0_2",
+                "x": 100,
+                "y": 238
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "screen.fade",
+                "player": "$actor",
+                "mode": "in",
+                "durationMs": 3200
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "character.injury",
+                "player": "$actor",
+                "add": "deep_gash",
+                "severity": 2
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "character.injury",
+                "player": "$actor",
+                "add": "cut_foreleg",
+                "severity": 2
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "player.control",
+                "player": "$actor",
+                "freeze": true,
+                "speedCap": 50,
+                "posture": "lying"
+              }
+            }
+          ],
+          "audience": "participant"
+        },
+        {
+          "id": "injuries_checked_closed",
+          "on": "modal closed",
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "checked_injuries"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "none"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "player.control",
+                "player": "$actor",
+                "freeze": false,
+                "speedCap": 50,
+                "posture": "standing"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "quest.start",
+                "quest": "find_pip",
+                "player": "$actor"
+              }
+            }
+          ],
+          "match": {
+            "detail": "character"
+          },
+          "audience": "participant"
+        }
+      ],
+      "journal": "Slow visual and audio fade-in on the bay shore south of Ridgemere. Player staggers 5s, inspects injuries in Character sheet, keeps half-speed injured status, and picks up Find Pip.",
+      "effects": [],
+      "exits": []
+    }
+  ]
+}
