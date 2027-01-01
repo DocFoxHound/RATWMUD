@@ -9,7 +9,7 @@ import {elevationLabel, scentLabel, windLabel} from './labels.ts';
 import {Size as SheetSize, type Art, type Sheets} from './weatherArt.ts';
 import {entityExpression, type EntityView, type GameState} from './state.ts';
 import {screenRect, screenTile} from './screen.ts';
-import {apart, chanceFrom, coverTile, coneTiles, FamilyColours, giftArea, myTurn, octantGap, pathTo, placeAt, stepToward, strikeFrom, type BattleView,
+import {apart, chanceFrom, coverTile, coneTiles, FamilyColours, giftArea, myTurn, octant, octantGap, pathTo, placeAt, stepToward, strikeFrom, type BattleView,
     type FighterView} from './battle.ts';
 import type {Mark} from './fightFx.ts';
 import {fitScale, MapRenderer, wolfInWorld} from './minimap.ts';
@@ -31,7 +31,7 @@ const HostileRed = rgb(0xe0695e);
 export {terrainInfo};
 
 /** Tile sizes for the zoom steps, closest last. */
-export const ZoomTiles = [14, 18, 22, 28];
+export const ZoomTiles = [14, 18, 22, 28, 34];
 
 interface Atmosphere {
     bounds: Rect;
@@ -1437,20 +1437,26 @@ export class GamePainter {
         // What Gifts have put on each wolf (doc 43): a glyph or two beside its token; a foe whose line is read, its intent.
         this.drawGiftMarks(b, centre, tile, radius);
         // On one's own turn, one's own tile turns the wolf: split three by three, each of its eight outer parts faces
-        // that way. Shown when the pointer is on it (a drag from it turns the wolf too); a click on any tile or wolf
-        // round it still moves or strikes there. Pushed last, so it wins over one's own wolf.
+        // that way. When an enemy is to your side or behind you, gently keep the turning ring visible (with the arrow
+        // toward your foe highlighted in warm gold) so turning to face the enemy is immediately apparent!
         if (me && (mine || b.placing) && me.status === 'fighting' && !s.aiming) {
             const x0 = ox + me.x * tile, y0 = oy + me.y * tile, third = tile / 3;
             const over = hx === me.x && hy === me.y;
+            const focusFoe = b.fighters.find(f => f.id === s.fightTargetId() && f.side !== me.side && f.status === 'fighting')
+                ?? b.fighters.filter(f => f.side !== me.side && f.status === 'fighting').sort((a, d) => apart(me.x, me.y, a.x, a.y) - apart(me.x, me.y, d.x, d.y))[0];
+            const foeDir = focusFoe ? octant(focusFoe.x - me.x, focusFoe.y - me.y) : -1;
+            const needsTurn = foeDir >= 0 && octantGap(me.facing, foeDir) >= 2;
             for (let dir = 0; dir < 8; ++dir) {
                 const angle = dir * Math.PI / 4;
                 const gx = Math.round(Math.cos(angle)), gy = Math.round(Math.sin(angle));
                 const r = rect(x0 + (gx + 1) * third, y0 + (gy + 1) * third, x0 + (gx + 2) * third, y0 + (gy + 2) * third);
-                if (over && !s.faceDrag) {
+                const isFoeDir = needsTurn && dir === foeDir;
+                if ((over || needsTurn) && !s.faceDrag) {
                     const near = contains(r, s.hover[0], s.hover[1]);
-                    if (near) p.box(r.left, r.top, third, third, withAlpha(Amber, 0.35));
-                    this.turnedText((r.left + r.right) / 2, (r.top + r.bottom) / 2, '>', Math.max(8, Math.round(third * 0.8)),
-                        withAlpha(dir === me.facing ? Amber : Paper, dir === me.facing || near ? 1 : 0.6), angle);
+                    if (near || isFoeDir) p.box(r.left, r.top, third, third, withAlpha(Amber, near ? 0.42 : 0.22));
+                    const alpha = dir === me.facing || near || isFoeDir ? 1 : over ? 0.65 : 0.32;
+                    this.turnedText((r.left + r.right) / 2, (r.top + r.bottom) / 2, '>', Math.max(8, Math.round(third * 0.85)),
+                        withAlpha(dir === me.facing || isFoeDir ? Amber : Paper, alpha), angle);
                 }
                 s.hits.push({rect: r, action: 'face', target: String(dir)});
             }
@@ -1673,9 +1679,8 @@ export class GamePainter {
     private fightView: {cx: number; cy: number; tile: number} | null = null;
 
     /**
-     * In a fight the view frames the fight, not the wolf's frozen place in the lineup: oneself (where one stands in
-     * the arena), everyone within a dozen tiles and at least the nearest foe, with the tiles one can reach, zoomed in
-     * as close as that allows. It eases from frame to frame, so a step doesn't jolt it.
+     * In a fight, keep the camera steadily centered on the player wolf so enemy steps never jolt or throw the view off!
+     * Zoom stays comfortably tight around the player, easing out slightly only if the nearest fighting foe is far away.
      */
     private fightFrame(mapW: number, mapH: number): {cx: number; cy: number; tile: number} | null {
         const s = this.s, b = s.battle;
@@ -1685,23 +1690,24 @@ export class GamePainter {
         }
         const standing = b.fighters.filter(f => f.status !== 'fled');
         const me = standing.find(f => f.id === s.selfId);
-        let group = standing;
+        let cx = b.arena.x + b.arena.w / 2;
+        let cy = b.arena.y + b.arena.h / 2;
+        let maxDx = 5;
+        let maxDy = 4;
         if (me) {
-            const apart = (f: {x: number; y: number}) => Math.max(Math.abs(f.x - me.x), Math.abs(f.y - me.y));
-            group = standing.filter(f => apart(f) <= 12);
-            const foe = standing.filter(f => f.side !== me.side && f.status === 'fighting').sort((a, c) => apart(a) - apart(c))[0];
-            if (foe && !group.includes(foe)) group.push(foe);
+            cx = me.x + 0.5;
+            cy = me.y + 0.5;
+            const foe = standing.filter(f => f.side !== me.side && f.status === 'fighting')
+                .sort((a, d) => apart(me.x, me.y, a.x, a.y) - apart(me.x, me.y, d.x, d.y))[0];
+            if (foe) {
+                maxDx = Math.max(maxDx, Math.min(10, Math.abs(foe.x - me.x) + 2));
+                maxDy = Math.max(maxDy, Math.min(8, Math.abs(foe.y - me.y) + 2));
+            }
         }
-        const tiles: [number, number][] = group.map(f => [f.x, f.y]);
-        if (me && myTurn(b, s.selfId)) tiles.push(...b.reach);
-        if (!tiles.length) tiles.push([b.arena.x + b.arena.w / 2, b.arena.y + b.arena.h / 2]);
-        const xs = tiles.map(t => t[0]), ys = tiles.map(t => t[1]);
-        const x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, y0 = Math.min(...ys), y1 = Math.max(...ys) + 1;
-        // Room round the edge for names and bars, and at the top for the turn banner.
-        const tile = clamp(Math.min(mapW * 0.95 / (x1 - x0 + 6), mapH * 0.95 / (y1 - y0 + 8)), 12, 34);
-        const want = {cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 - 1, tile};
+        const tile = clamp(Math.min(mapW * 0.92 / (maxDx * 2 + 4), mapH * 0.9 / (maxDy * 2 + 5)), 18, 30);
+        const want = {cx, cy, tile};
         const v = this.fightView;
-        const ease = (a: number, c: number) => Math.abs(c - a) < 0.01 ? c : a + (c - a) * 0.15;
+        const ease = (a: number, c: number) => Math.abs(c - a) < 0.01 ? c : a + (c - a) * 0.16;
         this.fightView = !v ? want : {cx: ease(v.cx, want.cx), cy: ease(v.cy, want.cy), tile: ease(v.tile, want.tile)};
         return this.fightView;
     }

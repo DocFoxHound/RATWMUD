@@ -2,7 +2,10 @@
    server browser, the wolf for a server, and the Character Editor. Loaded after styles.css: what is here wins over the
    older door rules there. The painted wolves stand on nothing: no paper card behind them. */
 
-.door { --door-glow: #2a3d37; --door-deep: #0b1112; --door-line: rgba(217, 182, 123, .22); transition: background .35s ease; }
+.door { --door-glow: #2a3d37; --door-deep: #0b1112; --door-line: rgba(217, 182, 123, .22); transition: background .4s ease; }
+.door-body > * { animation: door-page-in .32s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes door-page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .door-body > *, .title-side { animation: none !important; } }
 .door[data-page=login], .door[data-page=menu], .door[data-page=servers], .door[data-page=pick] {
     background: radial-gradient(ellipse 80% 70% at 28% 30%, var(--door-glow) 0%, #152022 48%, var(--door-deep) 100%); }
 /* Create Account: warm dusk-amber backdrop & opposite-side layout so it feels unmistakably distinct from Sign In. */

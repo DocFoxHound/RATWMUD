@@ -289,28 +289,43 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
     if (!built)
         return false;
 
-    // Ensure the back-court corner and south alley stay cleanly walkable even on live Ridgemere clones.
+    // Ensure the back-court corner, east alley, main Sump street, and wide escape route around The Knucklebones
+    // are cleanly unobstructed (2–3 tiles wide, zero artificial snag tiles or wall-carved traps!).
     for (int x = 45; x <= 52; ++x)
+    {
         world_.setInstanceTile(inst.cellId, x, 23, '.');
-    for (int x = 45; x <= 52; ++x)
         world_.setInstanceTile(inst.cellId, x, 24, '.');
-    for (int y = 24; y <= 33; ++y)
+    }
+    for (int y = 24; y <= 35; ++y)
     {
         world_.setInstanceTile(inst.cellId, 51, y, '.');
         world_.setInstanceTile(inst.cellId, 52, y, '.');
     }
-    for (int x = 36; x <= 53; ++x)
+    // Wide 3-tile main Sump cobblestone street (y=33..35, keeping building walls at y=32 and x=35 intact!).
+    for (int x = 36; x <= 54; ++x)
     {
-        world_.setInstanceTile(inst.cellId, x, 32, '.');
         world_.setInstanceTile(inst.cellId, x, 33, '.');
+        world_.setInstanceTile(inst.cellId, x, 34, '.');
+        world_.setInstanceTile(inst.cellId, x, 35, '.');
     }
-    // South-west wrap around The Knucklebones tavern to its real front door at (28, 30).
-    for (int y = 32; y <= 37; ++y)
+    // Spacious 3-tile south-west turn around The Knucklebones tavern (x=28..35, y=24..36) to its front door at (28, 30).
+    for (int y = 33; y <= 38; ++y)
+    {
         world_.setInstanceTile(inst.cellId, 36, y, '.');
-    for (int x = 27; x <= 36; ++x)
+        world_.setInstanceTile(inst.cellId, 37, y, '.');
+        world_.setInstanceTile(inst.cellId, 38, y, '.');
+    }
+    for (int x = 25; x <= 38; ++x)
+    {
         world_.setInstanceTile(inst.cellId, x, 37, '.');
-    for (int y = 29; y <= 37; ++y)
+        world_.setInstanceTile(inst.cellId, x, 38, '.');
+    }
+    for (int y = 28; y <= 38; ++y)
+    {
+        world_.setInstanceTile(inst.cellId, 25, y, '.');
+        world_.setInstanceTile(inst.cellId, 26, y, '.');
         world_.setInstanceTile(inst.cellId, 27, y, '.');
+    }
     world_.setInstanceTile(inst.cellId, 28, 30, '+');
 
     // Strip any stray starting kit so the player genuinely loots & equips it from the crate during Act 1!
@@ -331,8 +346,9 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
         p->path.clear();
     }
 
-    // Spawn Pip slightly east so he slowly walks up to wake the player as the screen fades in!
-    auto& pip = world_.addInstanceNpc(inst.partnerId, "Pip", inst.cellId, {51.4, 23.5}, 3.14159,
+    // Spawn Pip further down the alley (51.5, 30.5) so he walks in from afar while the screen slowly fades in
+    // and the player has a calm moment (movement locked) to orient themselves!
+    auto& pip = world_.addInstanceNpc(inst.partnerId, "Pip", inst.cellId, {51.5, 30.5}, -1.5708,
                                       sumpWolfLook(inst.partnerId, false));
     pip.description = "A wiry Sump runner with damp grey-brown fur and a crooked grin.";
     pip.pace = 2;
@@ -350,8 +366,8 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
     crate.items = {{"satchel", 1}, {"leg_guards", 1}, {"meal", 2}};
     world_.addContainer(std::move(crate));
 
-    // Slow visual fade-in with rain ambience (no rushed title banner before waking up!).
-    tutorialTriggerFade(inst, "in", "", "", 2400);
+    // Slow 3.2-second visual fade-in with rain ambience so the player can take in the alley before Pip arrives!
+    tutorialTriggerFade(inst, "in", "", "", 3200);
 
     tutorials_[playerId] = std::move(inst);
     updateMovementModes();
@@ -642,9 +658,9 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             inst.subPhase = 3;
             inst.phaseAt = nowT;
             inst.hint = "Lead Pip west down the lane while sneaking";
-            // Spawn the lone stationary Watch Guard blocking the west alley junction!
+            // Spawn the lone stationary Watch Guard cleanly in the middle of the wide open Sump street (41.5, 34.0)!
             auto& g1 = world_.addInstanceNpc(inst.guardIds[0], "Watch Guard", inst.cellId,
-                                             {40.5, 32.5}, 0.0, sumpWolfLook(inst.guardIds[0], true));
+                                             {41.5, 34.0}, 0.0, sumpWolfLook(inst.guardIds[0], true));
             g1.description = "A lone Ridgemere Watch guard standing post in the rain-slick Sump lane.";
             g1.pace = 3;
             g1.hurt = 44.0;
@@ -679,8 +695,14 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
                 pip->hurt = 0.0;
                 pip->stamina = 100.0;
                 pip->leaderId = playerId;
-                if (player && std::hypot(pip->position.x - player->position.x, pip->position.y - player->position.y) > 3.5)
-                    pip->position = {player->position.x + 1.0, player->position.y};
+                // Place Pip on a verified wide-open street tile beside the player so he is never wedged in combat!
+                if (player)
+                {
+                    Vec2 pipSpot{};
+                    const Vec2 pref{std::max(player->position.x + 1.2, g1 ? g1->position.x + 3.0 : 44.5), 34.5};
+                    if (world_.findWalkableNear(inst.cellId, pref, pipSpot))
+                        pip->position = pipSpot;
+                }
             }
             if (g1)
             {
@@ -1132,10 +1154,12 @@ void Game::tutorialTick(double real)
 
             if (inst.subPhase == 0 && pip)
             {
-                // Rain fades in slowly while Pip walks gently up to the sleeping player!
-                if (elapsed >= 0.8)
+                // Let the slow rain fade-in settle (~1.6s) while the player orients themselves,
+                // then Pip walks steadily up the alley from afar (51.5,30.5 -> 51.5,23.5 -> 47.8,23.5)!
+                if (elapsed >= 1.6)
                 {
-                    if (stepToward(*pip, {47.9, 23.5}, 1.35, real))
+                    Vec2 walkGoal = (pip->position.y > 24.0) ? Vec2{51.5, 23.5} : Vec2{47.8, 23.5};
+                    if (stepToward(*pip, walkGoal, 2.2, real) && pip->position.x <= 48.2 && pip->position.y <= 24.0)
                     {
                         pip->facing = std::atan2(player->position.y - pip->position.y,
                                                  player->position.x - pip->position.x);
@@ -1228,9 +1252,9 @@ void Game::tutorialTick(double real)
                 if (pip)
                 {
                     pip->posture = player->posture == "crouching" ? "crouching" : "standing";
-                    Vec2 followTarget = (player->position.y < 31.2)
+                    Vec2 followTarget = (player->position.y < 32.0)
                                             ? Vec2{51.5, std::max(27.6, player->position.y - 1.3)}
-                                            : Vec2{std::min(51.5, player->position.x + 1.4), 32.5};
+                                            : Vec2{std::min(51.5, player->position.x + 1.4), 34.0};
                     if (std::hypot(followTarget.x - pip->position.x, followTarget.y - pip->position.y) > 0.65)
                         stepToward(*pip, followTarget, 2.3, real);
                     else
@@ -1310,13 +1334,21 @@ void Game::tutorialTick(double real)
                             pip->downedLeft = 0.0;
                             pip->stamina = 100.0;
                         }
-                        // Spawn chasing Watch guards further east so the player has a fair head start to run!
+                        // Ensure player & Pip stand cleanly in the open Sump street (never wedged on a wall after combat!).
+                        if (player->position.y < 33.1 || player->position.y > 35.4)
+                        {
+                            Vec2 openSpot{};
+                            if (world_.findWalkableNear(inst.cellId, {player->position.x, 34.0}, openSpot))
+                                player->position = openSpot;
+                        }
+                        player->transitioned = true;
+                        // Spawn chasing Watch guards further east down the wide open street!
                         auto& g2 = world_.addInstanceNpc(inst.guardIds[1], "Watch Guard", inst.cellId,
-                                                         {53.0, 32.5}, 3.14159, sumpWolfLook(inst.guardIds[1], true));
+                                                         {53.0, 34.0}, 3.14159, sumpWolfLook(inst.guardIds[1], true));
                         g2.description = "A Ridgemere Watch guard rushing down the lane after hearing the scuffle.";
                         g2.pace = 3;
                         auto& g3 = world_.addInstanceNpc(inst.guardIds[2], "Watch Guard", inst.cellId,
-                                                         {54.5, 33.2}, 3.14159, sumpWolfLook(inst.guardIds[2], true));
+                                                         {54.5, 34.8}, 3.14159, sumpWolfLook(inst.guardIds[2], true));
                         g3.description = "A Ridgemere Watch guard pursuing close behind.";
                         g3.pace = 3;
 
@@ -1334,25 +1366,18 @@ void Game::tutorialTick(double real)
             else if (inst.subPhase == 10)
             {
                 // Chase to The Knucklebones front door (28.0, 30.5)!
-                // Pip sprints ahead around the corners, pausing if too far ahead so he guides the player cleanly.
+                // Pip sprints ahead around the wide open corners, pausing if too far ahead so he guides the player cleanly.
                 if (pip)
                 {
                     static const std::vector<Vec2> pipRoute = {
-                        {36.5, 32.5}, {36.5, 37.3}, {27.5, 37.3}, {27.5, 31.0},
+                        {36.5, 34.0}, {36.5, 37.5}, {26.5, 37.5}, {26.5, 31.0},
                     };
-                    std::size_t bestIdx = 0;
-                    for (std::size_t i = 0; i < pipRoute.size(); ++i)
-                    {
-                        if (std::hypot(pip->position.x - pipRoute[i].x, pip->position.y - pipRoute[i].y) <= 0.7 && i + 1 < pipRoute.size())
-                            bestIdx = i + 1;
-                    }
-                    // Advance Pip along route checkpoints based on his position.
                     Vec2 pGoal = pipRoute.back();
                     if (pip->position.x > 37.2)
                         pGoal = pipRoute[0];
-                    else if (pip->position.y < 36.6 && pip->position.x > 32.0)
+                    else if (pip->position.y < 36.8 && pip->position.x > 32.0)
                         pGoal = pipRoute[1];
-                    else if (pip->position.x > 28.4)
+                    else if (pip->position.x > 27.6)
                         pGoal = pipRoute[2];
                     else
                         pGoal = pipRoute[3];
@@ -1408,12 +1433,12 @@ void Game::tutorialTick(double real)
                         }
                         // Navigate cleanly around the tavern corners behind the player.
                         Vec2 cGoal = player->position;
-                        if (cg->position.x > 37.5 && player->position.y > 34.5)
-                            cGoal = {36.5, 32.5};
-                        else if (cg->position.x > 31.0 && cg->position.y < 36.2 && player->position.x < 31.0)
-                            cGoal = {36.5, 37.3};
-                        else if (cg->position.x > 28.5 && player->position.y < 34.0 && player->position.x < 29.0)
-                            cGoal = {27.5, 37.3};
+                        if (cg->position.x > 37.5 && player->position.y > 35.5)
+                            cGoal = {36.5, 34.0};
+                        else if (cg->position.x > 31.0 && cg->position.y < 36.8 && player->position.x < 31.0)
+                            cGoal = {36.5, 37.5};
+                        else if (cg->position.x > 28.0 && player->position.y < 34.5 && player->position.x < 29.0)
+                            cGoal = {26.5, 37.5};
                         stepToward(*cg, cGoal, gi == 1 ? 1.35 : 1.20, real);
 
                         // If a guard actually catches up to the player, a fight opens!

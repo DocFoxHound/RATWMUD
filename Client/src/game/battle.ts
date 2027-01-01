@@ -562,11 +562,17 @@ export function fightTips(b: BattleView, me: FighterView, mine: boolean): Array<
         out.push({id: 'place', where: 'top', text: 'Take your ground: click a green tile on your side (red is cut off from the fight), turn, and Ready.'});
         return out;
     }
-    const foes = b.fighters.some(f => f.side !== me.side && f.status === 'fighting');
-    if (mine) out.push({id: 'turn', where: 'top', text: 'Your turn: click a tile inside the outline to move, and a foe to strike, or use the bar below. Q and E turn you.'});
+    const fightingFoes = b.fighters.filter(f => f.side !== me.side && f.status === 'fighting');
+    const foes = fightingFoes.length > 0;
+    const nearestFoe = fightingFoes.slice().sort((a, c) => apart(me.x, me.y, a.x, a.y) - apart(me.x, me.y, c.x, c.y))[0];
+    const needsTurn = !!nearestFoe && octantGap(me.facing, octant(nearestFoe.x - me.x, nearestFoe.y - me.y)) >= 2;
+    if (mine && needsTurn) {
+        out.push({id: 'face', where: 'top', text: 'Face your enemy to strike: press Q or E, drag from your wolf toward them, or click a golden arrow on your tile (free).'});
+    }
+    if (mine) out.push({id: 'turn', where: 'top', text: 'Your turn: click a lit tile to move and a foe to strike. Press Q / E or drag from your wolf to turn (free).'});
     if (mine && !b.acted && foes)
         out.push({id: 'odds', where: 'right', text: 'Point at a foe, or their card, to see your chance: from their side it is better, from behind better still.'});
-    if (mine && (b.moved || b.acted)) out.push({id: 'end', where: 'bottom', text: 'End turn (Space) ends it sooner: your bar starts filling again at once.'});
+    if (mine && (b.moved || b.acted)) out.push({id: 'end', where: 'bottom', text: 'Out of moves? Click End turn (Space) so your initiative bar starts filling right away.'});
     if (!mine && b.planning)
         out.push({id: 'plan', where: 'top', text: 'While your bar fills, plan your turn: click where to go and whom to strike. It plays as your turn comes.'});
     return out;

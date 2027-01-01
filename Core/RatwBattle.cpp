@@ -662,7 +662,8 @@ Result World::startBattle(const std::string& attacker, const std::string& target
             }
         }
     }
-    lineUp(b);
+    if (b.cellId.rfind("inst_", 0) != 0)
+        lineUp(b);
     std::map<std::string, int> ownFacing;          // As they stood, before turning to the fight (an ambush keeps it).
     for (const auto& f : b.fighters)
         ownFacing[f.id] = f.facing;
@@ -2059,7 +2060,10 @@ void World::beginPlacing(Battle& b)
     {
         f.ready = true;
         const auto* e = entity(f.id);
-        if (!e || f.status != "fighting" || !animalOf(f.id).empty() || placeable(b, f, f.x, f.y))
+        const bool keepExactInInst = b.cellId.rfind("inst_", 0) == 0 && b.inArena(f.x, f.y) &&
+                                     !b.zones.empty() && b.zones[std::size_t((f.y - b.y0) * b.w + (f.x - b.x0))] == b.mainZone &&
+                                     arenaOpen(b, f.x, f.y, f.id);
+        if (!e || f.status != "fighting" || !animalOf(f.id).empty() || placeable(b, f, f.x, f.y) || keepExactInInst)
         {
             if (e && !e->npc && f.status == "fighting")
                 f.ready = false;
@@ -2105,7 +2109,8 @@ void World::endPlacing(Battle& b)
     for (auto& f : b.fighters)
         if (f.status == "fighting" && !reachesFoe(b, f))
             unstick(b, f);
-    lineUp(b);
+    if (b.cellId.rfind("inst_", 0) != 0)
+        lineUp(b);
     fightLine(b, {}, {}, "begin", "The fight begins.");
     magicFightStart(b);
     checkOver(b);

@@ -573,21 +573,19 @@
     border: 1px solid rgba(217, 182, 123, .52); border-top: 2.5px solid var(--gold);
     box-shadow: 0 18px 48px rgba(0, 0, 0, .72), 0 0 28px rgba(217, 182, 123, .12);
     animation: hud-fanfare-rise .26s cubic-bezier(.2, .8, .2, 1) both; }
-.cutscene-popup.no-portrait { width: min(740px, 100%); min-height: 204px; padding: 18px 24px; }
+.cutscene-popup.no-portrait { width: min(740px, 100%); min-height: 224px; padding: 18px 24px; }
 .cutscene-popup.beat-pulse .cutscene-line { animation: cutscene-beat-in .22s ease-out both; }
 @keyframes cutscene-beat-in { from { opacity: .25; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-.cutscene-portrait-col { flex: none; width: 158px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.cutscene-portrait-col { flex: none; width: 192px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .cutscene-face { --mood: #8aa395; --mood-tint: transparent; --talk: 0;
-    position: relative; width: 156px; height: 170px; border-radius: 12px; overflow: hidden;
-    background: radial-gradient(circle at 50% 42%, rgba(255, 248, 232, .07), rgba(9, 14, 15, .86));
+    position: relative; width: 192px; height: 204px; border-radius: 10px; overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, rgba(54, 68, 61, .72), rgba(14, 21, 22, .94));
     transform-origin: 50% 90%; will-change: transform;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 55%, transparent),
-                0 0 calc(6px + var(--talk) * 14px) rgba(217, 182, 123, .28); }
-.cutscene-face canvas, .map .cutscene-face canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    box-shadow: inset 0 0 22px rgba(0, 0, 0, .42),
+                0 0 0 1.5px color-mix(in srgb, var(--gold) 44%, transparent),
+                0 0 calc(6px + var(--talk) * 14px) rgba(217, 182, 123, .24); }
+.cutscene-face canvas, .map .cutscene-face canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cutscene-portrait-col.emo-shift .cutscene-face { animation: emo-pop .3s cubic-bezier(.22, 1, .36, 1); }
-.cutscene-emo-badge { font: 10px/1.15 'RATW Mono', monospace; letter-spacing: .12em; color: var(--gold);
-    padding: 2px 9px; border-radius: 999px; background: rgba(217, 182, 123, .14);
-    border: 1px solid rgba(217, 182, 123, .34); }
 .cutscene-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
 .cutscene-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cutscene-speaker { font: 13px/1.2 'RATW Mono', monospace; letter-spacing: .16em; color: var(--gold); font-weight: 600; }
@@ -618,6 +616,17 @@
     background: rgba(14, 21, 22, .95); border: 1px solid rgba(244, 207, 122, .75);
     box-shadow: 0 6px 20px rgba(0, 0, 0, .65); white-space: nowrap; }
 .tut-spotlight-label.below { transform: translate(-50%, 0); }
+
+/* Combat highlights: pulsing End Turn when out of moves, and soft turn cue on Q/E when not facing enemy. */
+.game button.abtn.end.end-turn-ready { border-color: #f6e7c4; background: rgba(217, 182, 123, .24);
+    box-shadow: 0 0 0 2px rgba(217, 182, 123, .65), 0 0 18px rgba(217, 182, 123, .45);
+    animation: end-turn-pulse 1.25s ease-in-out infinite; }
+.game button.abtn.small.face-needed { border-color: var(--gold); background: rgba(217, 182, 123, .16);
+    box-shadow: 0 0 10px rgba(217, 182, 123, .32); }
+@keyframes end-turn-pulse {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(217, 182, 123, .55), 0 0 12px rgba(217, 182, 123, .35); }
+    50% { box-shadow: 0 0 0 4px rgba(246, 231, 196, .85), 0 0 24px rgba(217, 182, 123, .65); }
+}
 @keyframes tut-pulse {
     0%, 100% { transform: scale(1); opacity: .95; }
     50% { transform: scale(1.045); opacity: 1; }

@@ -2,7 +2,7 @@
 // about the fight only: the order turns will come in along the top of the map, a card for each fighter on the right,
 // what this wolf can do as icon buttons under the map (keys 1–8, Space to end the turn), and the fight told line by
 // line above the composer. Everything else on the screen steps aside (hud.ts: the `fight-mode` class).
-import {clockLabel, fightTips, meterNow, myTurn, nextAim, secondsToTurn, termsWords, TurnSeconds, type BattleLine, type BattleView, type FighterView} from '../../game/battle.ts';
+import {clockLabel, fightTips, meterNow, myTurn, nextAim, octant, octantGap, secondsToTurn, termsWords, TurnSeconds, type BattleLine, type BattleView, type FighterView} from '../../game/battle.ts';
 import {lawLabel} from '../../game/labels.ts';
 import {arr, bool, isObject, num, obj, str, type Json} from '../../game/json.ts';
 import type {GameState} from '../../game/state.ts';
@@ -494,7 +494,7 @@ export class CombatScreen {
         const gifts = b.over || b.observer || !me || b.placing && !b.gifts.some(g => g.kind === 'fightlong' || g.kind === 'reaction') ? [] : this.giftActions(b, mine);
         const key = JSON.stringify([b.over, b.banner, this.actions.map(a => [a.id, a.label, a.sub, a.enabled, a.tip, a.kind, a.planned]),
             gifts.map(a => [a.id, a.label, a.sub, a.enabled, a.tip, a.kind]), s.giftShape.length, s.giftFoe,
-            b.truceBy, b.agreed, b.observer, b.yieldBy, mine, b.moved, b.acted, b.faced, b.resting, s.aiming]);
+            b.truceBy, b.agreed, b.observer, b.yieldBy, mine, b.moved, b.acted, b.faced, b.resting, b.reach.length, me?.facing, target?.x, target?.y, s.aiming]);
         if (key !== this.barKey) {
             this.barKey = key;
             this.bar.replaceChildren();
@@ -544,10 +544,17 @@ export class CombatScreen {
                     : `${aimed.name}: ${aimHint(aimed)} · Esc cancels`);
                 for (const a of gifts) this.button(giftRow, a);
             }
+            const readyToEnd = mine && !b.placing && !b.over && me?.status === 'fighting' &&
+                ((b.acted && (b.moved || b.reach.length === 0)) || b.resting);
+            const needsTurn = mine && !b.placing && !b.over && !!me && me.status === 'fighting' && !!target &&
+                target.side !== me.side && target.status === 'fighting' &&
+                octantGap(me.facing, octant(target.x - me.x, target.y - me.y)) >= 2;
             const row = el('div', 'bar-actions', this.bar);
             for (const a of this.actions) {
                 const btn = this.button(row, a);
+                if (needsTurn && (a.id === 'left' || a.id === 'right')) btn.classList.add('face-needed');
                 if (a.kind === 'end') {
+                    if (readyToEnd) btn.classList.add('end-turn-ready');
                     this.endFill = el('span', 'end-fill', btn);
                     btn.prepend(this.endFill);
                     this.endText = btn.querySelector('.abtn-sub');

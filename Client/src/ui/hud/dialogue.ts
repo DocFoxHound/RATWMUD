@@ -21,6 +21,7 @@ export class FaceSlot {
     readonly root: HTMLElement;
     readonly canvas: HTMLCanvasElement;
     private portraits: Portraits;
+    private paper: boolean;
     private look: Json | null = null;
     private drawn = '';
     private transform = '';
@@ -32,8 +33,9 @@ export class FaceSlot {
     /** The painted views there are (every expression is supported via drawPortrait). */
     hasView: (view: string) => boolean = view => view === 'face' || view.startsWith('face.mood.');
 
-    constructor(parent: HTMLElement, portraits: Portraits, className = 'dialogue-face') {
+    constructor(parent: HTMLElement, portraits: Portraits, className = 'dialogue-face', paper = true) {
         this.portraits = portraits;
+        this.paper = paper;
         this.root = el('div', className, parent);
         this.root.dataset.face = '';
         this.canvas = el('canvas', '', this.root);
@@ -87,7 +89,7 @@ export class FaceSlot {
         if (!c) return;
         c.clearRect(0, 0, this.canvas.width, this.canvas.height);
         if (drawPortrait(c, this.portraits, this.look, 0, 0, this.canvas.width, this.canvas.height, undefined,
-            {view: 'face', expression, paper: true}))
+            {view: 'face', expression, paper: this.paper, pad: this.paper ? 0.07 : 0.01}))
             this.drawn = key;
     }
 }

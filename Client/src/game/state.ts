@@ -484,6 +484,8 @@ export class GameState {
     travelAtlas = false;
     storyWidth = 460;           // The story column, in CSS pixels (dragged, or one of the presets).
     zoom = 2;                   // Index into paint.ts ZoomTiles.
+    private userZoomed = false;
+    private tutorialZoomApplied = false;
     contextPage: [number, number] | null = null;   // A menu opened from a panel, at this page point (else on the map).
     highlight = '';             // A wolf pointed at in the In Sight list: ringed on the map.
     hoveredEntity = '';         // The wolf under the pointer on the map: lit in the list.
@@ -675,6 +677,15 @@ export class GameState {
         if (poseTime >= this.latestMotionTime) this.observeMotionTime(poseTime);
         this.cellName = str(cell, 'name', this.cellName);
         this.cellRegion = str(cell, 'region', '');
+        // Zoom in slightly for opening tutorials so the player immediately sees themselves, Pip, and the alley clearly.
+        if (obj(obj(s, 'self'), 'tutorial')) {
+            if (!this.userZoomed && !this.tutorialZoomApplied) {
+                this.zoom = 3;
+                this.tutorialZoomApplied = true;
+            }
+        } else {
+            this.tutorialZoomApplied = false;
+        }
         this.sceneDescription = str(cell, 'description', this.sceneDescription);
         this.cellWidth = clamp(Math.trunc(num(cell, 'width', 32)), 1, 256);
         this.cellHeight = clamp(Math.trunc(num(cell, 'height', 24)), 1, 256);
@@ -3372,7 +3383,8 @@ export class GameState {
             }
             this.send({type: a});
         } else if (a === 'zoom') {
-            this.zoom = clamp(this.zoom + (h.target === 'in' ? 1 : -1), 0, 3);
+            this.userZoomed = true;
+            this.zoom = clamp(this.zoom + (h.target === 'in' ? 1 : -1), 0, 4);
             this.mapPan = [0, 0];
         } else if (a === 'target') {
             this.contextTarget = h.target;

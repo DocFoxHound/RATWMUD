@@ -5,7 +5,7 @@
 
 import {arr, bool, obj, str, type Json} from '../../game/json.ts';
 import type {GameState} from '../../game/state.ts';
-import {buildExpressionTimeline, expressionSpec, parseExpressionTags, type ExpressionId, type TimedBeat} from '../../game/expressions.ts';
+import {buildExpressionTimeline, parseExpressionTags, type ExpressionId, type TimedBeat} from '../../game/expressions.ts';
 import {FaceSlot} from './dialogue.ts';
 import {readAppearance, type Portraits} from '../portrait.ts';
 import {button, el, setClass, setText, show} from './dom.ts';
@@ -16,7 +16,6 @@ export class CutsceneDialoguePanel {
     private card: HTMLElement;
     private portraitCol: HTMLElement;
     private face: FaceSlot;
-    private emoBadge: HTMLElement;
     private speakerEl: HTMLElement;
     private lineEl: HTMLElement;
     private choicesEl: HTMLElement;
@@ -37,8 +36,7 @@ export class CutsceneDialoguePanel {
         this.root = el('div', 'cutscene-popup-wrap', parent);
         this.card = el('section', 'cutscene-popup', this.root);
         this.portraitCol = el('div', 'cutscene-portrait-col', this.card);
-        this.face = new FaceSlot(this.portraitCol, portraits, 'cutscene-face');
-        this.emoBadge = el('div', 'cutscene-emo-badge', this.portraitCol);
+        this.face = new FaceSlot(this.portraitCol, portraits, 'cutscene-face', false);
 
         const body = el('div', 'cutscene-body', this.card);
         const head = el('div', 'cutscene-head', body);
@@ -215,7 +213,6 @@ export class CutsceneDialoguePanel {
     private setEmotion(emo: ExpressionId, animate: boolean) {
         this.currentEmotion = emo;
         this.face.setExpression(emo);
-        setText(this.emoBadge, expressionSpec(emo).label.toUpperCase());
         if (animate) {
             this.portraitCol.classList.remove('emo-shift');
             void this.portraitCol.offsetWidth;
