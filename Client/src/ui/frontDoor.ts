@@ -247,6 +247,14 @@ export class FrontDoor {
     hostToken = '';                          // A token just made, shown this once (gone when the page is left).
     hostTokenWorld = '';
     private typedUsername = '';
+    private authErrors = {user: '', pass: '', year: '', month: '', form: ''};
+    private authErrEls: {
+        user?: HTMLElement; userInput?: HTMLInputElement;
+        pass?: HTMLElement; passInput?: HTMLInputElement;
+        year?: HTMLElement; yearInput?: HTMLInputElement;
+        month?: HTMLElement; monthInput?: HTMLSelectElement;
+        form?: HTMLElement;
+    } = {};
     /** The Editor's screens (doc 78, section 2), when the shell has the Editor. */
     readonly editorDoor: EditorDoor | null = null;
     private readonly edition: string;
@@ -293,12 +301,14 @@ export class FrontDoor {
         this.status = el('p', {className: 'door-status'});
         const central = this.mode === 'central';
         this.edition = options.edition ?? (central ? 'EARLY DEVELOPMENT' : 'BROWSER CLIENT  /  EARLY DEVELOPMENT');
+        const encrypted = typeof location !== 'undefined' && location.protocol === 'https:';
         const stage = el('div', {className: 'door-stage'},
             el('header', {className: 'door-header'},
                 el('div', {className: 'door-title'}, el('h1', {}, 'RUN AGAINST THE WORLD')),
                 el('div', {className: 'door-edition'}, this.edition)),
             this.body, this.status,
             el('p', {className: 'door-footnote'}, options.footnote ?? (central ? ''
+                : encrypted ? 'BROWSER PREVIEW SERVER · Accounts here are local to this preview world.'
                 : 'LOCAL TEST ACCOUNTS ONLY · This connection is not encrypted yet. Use a unique test password, never a real one.')));
         const musicBtn = el('button', {
             type: 'button',
@@ -387,9 +397,58 @@ export class FrontDoor {
         }
     }
 
+    private clearAuthErrors() {
+        this.authErrors = {user: '', pass: '', year: '', month: '', form: ''};
+        this.syncAuthErrors();
+    }
+
+    private setAuthErrors(next: Partial<typeof this.authErrors>) {
+        this.authErrors = {user: '', pass: '', year: '', month: '', form: '', ...next};
+        this.syncAuthErrors();
+    }
+
+    private syncAuthErrors() {
+        const e = this.authErrors;
+        const els = this.authErrEls;
+        const apply = (errEl: HTMLElement | undefined, input: HTMLElement | undefined, msg: string) => {
+            if (errEl) {
+                errEl.textContent = msg;
+                errEl.style.display = msg ? '' : 'none';
+            }
+            input?.classList.toggle('has-error', !!msg);
+        };
+        apply(els.user, els.userInput, e.user);
+        apply(els.pass, els.passInput, e.pass);
+        apply(els.year, els.yearInput, e.year);
+        apply(els.month, els.monthInput, e.month);
+        if (els.form) {
+            els.form.textContent = e.form;
+            els.form.style.display = e.form ? '' : 'none';
+        }
+    }
+
+    private routeAuthError(text: string) {
+        const lower = text.toLowerCase();
+        if (!text) { this.clearAuthErrors(); return; }
+        if (/\bmonth\b/.test(lower)) this.setAuthErrors({month: text});
+        else if (/\byear\b|\b16\b|\bage\b/.test(lower)) this.setAuthErrors({year: text});
+        else if (/(password|breach|passphrase)/.test(lower) && !/(account|username|name)/.test(lower)) this.setAuthErrors({pass: text});
+        else if (/(account name|username|already taken|already exists|not found|unknown account|characters)/.test(lower) && !/password/.test(lower)) this.setAuthErrors({user: text});
+        else this.setAuthErrors({form: text});
+    }
+
     setMessage(text: string, error = false) {
         this.message = text;
         this.error = error;
+        if ((this.page === 'login' || this.page === 'register') && error) {
+            this.routeAuthError(text);
+            this.status.textContent = '';
+            this.status.classList.remove('error');
+            return;
+        }
+        if (this.page === 'login' || this.page === 'register') {
+            if (!text) this.clearAuthErrors();
+        }
         this.status.textContent = text;
         this.status.classList.toggle('error', error);
     }
@@ -560,6 +619,8 @@ export class FrontDoor {
         this.pagePainters = [];
         this.panelPainters = [];
         this.password = null;
+        this.authErrEls = {};
+        if (page !== 'login' && page !== 'register') this.authErrors = {user: '', pass: '', year: '', month: '', form: ''};
         this.serverJoin = null;
         this.worldLines.clear();
         // The Editor's password boxes are emptied whenever its screen is left or drawn again.
@@ -634,31 +695,93 @@ export class FrontDoor {
         return canvas;
     }
 
+    private validateAuthFields(username: string, secret: string, register: boolean): boolean {
+        const errs: Partial<typeof this.authErrors> = {};
+        if (!username) {
+            errs.user = register ? 'Choose an account name.' : 'Enter your account name.';
+        } else if (username.length < 3) {
+            errs.user = 'Account names must be at least 3 characters.';
+        } else if (username.length > 32) {
+            errs.user = 'Account names can be at most 32 characters.';
+        } else if (!/^[A-Za-z0-9_-]+$/.test(username)) {
+            errs.user = 'Use only letters, numbers, _ or -.';
+        }
+        if (!secret) {
+            errs.pass = register ? 'Choose a password.' : 'Enter your password.';
+        } else if (utf8Length(secret) < 12) {
+            errs.pass = 'Passwords must be at least 12 characters.';
+        } else if (utf8Length(secret) > 128) {
+            errs.pass = 'Passwords can be at most 128 characters.';
+        }
+        if (errs.user || errs.pass) {
+            this.setAuthErrors(errs);
+            this.status.textContent = '';
+            this.status.classList.remove('error');
+            if (errs.user) this.authErrEls.userInput?.focus();
+            else this.authErrEls.passInput?.focus();
+            return false;
+        }
+        return true;
+    }
+
     private worldLoginForm(): HTMLElement {
         const register = this.page === 'register';
-        const user = el('input', {type: 'text', autocomplete: 'username', placeholder: '3–32 letters, digits, _ or -', maxLength: 32});
+        const user = el('input', {type: 'text', autocomplete: 'username',
+            placeholder: register ? 'Choose an account name' : 'Your account name', maxLength: 32});
+        user.value = this.typedUsername;
         const pass = el('input', {type: 'password', autocomplete: register ? 'new-password' : 'current-password',
-            placeholder: 'Unique test password · 12–128 bytes'});
+            placeholder: register ? 'At least 12 characters' : 'Your password'});
+        const userErr = el('span', {className: 'field-error'});
+        const passErr = el('span', {className: 'field-error'});
+        const formErr = el('p', {className: 'form-error'});
+        user.addEventListener('input', () => {
+            this.typedUsername = user.value;
+            if (this.authErrors.user || this.authErrors.form) {
+                this.authErrors.user = '';
+                this.authErrors.form = '';
+                this.syncAuthErrors();
+            }
+        });
+        pass.addEventListener('input', () => {
+            if (this.authErrors.pass || this.authErrors.form) {
+                this.authErrors.pass = '';
+                this.authErrors.form = '';
+                this.syncAuthErrors();
+            }
+        });
         this.password = pass;
-        const form = el('form', {className: 'door-card door-login title-card'},
-            el('h2', {}, register ? 'Create a test account' : 'Sign in'),
-            el('label', {}, el('span', {}, 'ACCOUNT NAME'), user),
-            el('label', {}, el('span', {}, 'TEST PASSWORD'), pass),
+        this.authErrEls = {user: userErr, userInput: user, pass: passErr, passInput: pass, form: formErr};
+        const form = el('form', {className: `door-card door-login title-card${register ? ' is-register' : ''}`},
+            el('div', {className: 'title-card-kicker'}, register ? 'NEW ACCOUNT' : 'WELCOME BACK'),
+            el('h2', {}, register ? 'Create an account' : 'Sign in'),
+            ...(register ? [el('p', {className: 'title-card-sub'}, 'Pick an account name and password to begin your story.')] : []),
+            el('label', {},
+                el('span', {}, 'ACCOUNT NAME'),
+                user,
+                ...(register ? [el('span', {className: 'field-hint'}, 'At least 3 characters — letters, numbers, _ or -')] : []),
+                userErr),
+            el('label', {},
+                el('span', {}, 'PASSWORD'),
+                pass,
+                ...(register ? [el('span', {className: 'field-hint'}, 'At least 12 characters')] : []),
+                passErr),
+            formErr,
             el('button', {type: 'submit', className: 'primary', textContent: register ? 'CREATE ACCOUNT' : 'SIGN IN'}),
-            this.button(register ? 'Back to sign in' : 'New here? Create an account', () => {
+            this.button(register ? 'Already have an account? Sign in' : 'New here? Create an account', () => {
                 pass.value = '';
+                this.clearAuthErrors();
                 this.setMessage('');
                 this.show(register ? 'login' : 'register');
             }));
+        this.syncAuthErrors();
         form.addEventListener('submit', e => {
             e.preventDefault();
             if (this.busy) return;
             const username = user.value.trim(), secret = pass.value;
-            if (!username || !secret) return this.setMessage('Enter an account name and a test password.', true);
-            if (username.length < 3 || username.length > 32 || utf8Length(secret) < 12 || utf8Length(secret) > 128)
-                return this.setMessage('Account names need 3–32 characters; test passwords need 12–128 UTF-8 bytes.', true);
+            if (!this.validateAuthFields(username, secret, register)) return;
+            this.clearAuthErrors();
             pass.value = '';
-            this.setMessage('Contacting the world authority…');
+            this.setMessage(register ? 'Creating your account…' : 'Signing in…');
             this.submit({type: register ? 'auth_register' : 'auth_login', username, password: secret});
         });
         return form;
@@ -669,12 +792,12 @@ export class FrontDoor {
      *  never the password. */
     private centralLoginForm(): HTMLElement {
         const register = this.page === 'register';
-        const user = el('input', {type: 'text', autocomplete: 'username', placeholder: '3–32 letters, digits, _ or -', maxLength: 32});
+        const user = el('input', {type: 'text', autocomplete: 'username',
+            placeholder: register ? 'Choose an account name' : 'Your account name', maxLength: 32});
         user.name = 'username';
         user.value = this.typedUsername;                // (Kept when the page is shown again after a refusal; never the password.)
-        user.addEventListener('input', () => { this.typedUsername = user.value; });
         const pass = el('input', {type: 'password', autocomplete: register ? 'new-password' : 'current-password',
-            placeholder: '12–128 characters'});
+            placeholder: register ? 'At least 12 characters' : 'Your password'});
         pass.name = 'password';
         this.password = pass;
         const thisYear = new Date().getFullYear();
@@ -685,43 +808,85 @@ export class FrontDoor {
         month.append(el('option', {value: '', textContent: 'Month'}),
             ...['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
                 .map((m, i) => el('option', {value: String(i + 1), textContent: m})));
-        const monthLabel = el('label', {}, el('span', {}, 'MONTH OF BIRTH · YOU TURN 16 THIS YEAR'), month);
+        const userErr = el('span', {className: 'field-error'});
+        const passErr = el('span', {className: 'field-error'});
+        const yearErr = el('span', {className: 'field-error'});
+        const monthErr = el('span', {className: 'field-error'});
+        const formErr = el('p', {className: 'form-error'});
+        const monthLabel = el('label', {}, el('span', {}, 'MONTH OF BIRTH · YOU TURN 16 THIS YEAR'), month, monthErr);
         const showMonth = () => { monthLabel.style.display = Number(year.value) === thisYear - 16 ? '' : 'none'; };
-        year.addEventListener('input', showMonth);
+        user.addEventListener('input', () => {
+            this.typedUsername = user.value;
+            if (this.authErrors.user || this.authErrors.form) { this.authErrors.user = ''; this.authErrors.form = ''; this.syncAuthErrors(); }
+        });
+        pass.addEventListener('input', () => {
+            if (this.authErrors.pass || this.authErrors.form) { this.authErrors.pass = ''; this.authErrors.form = ''; this.syncAuthErrors(); }
+        });
+        year.addEventListener('input', () => {
+            showMonth();
+            if (this.authErrors.year || this.authErrors.form) { this.authErrors.year = ''; this.authErrors.form = ''; this.syncAuthErrors(); }
+        });
+        month.addEventListener('change', () => {
+            if (this.authErrors.month || this.authErrors.form) { this.authErrors.month = ''; this.authErrors.form = ''; this.syncAuthErrors(); }
+        });
         showMonth();
         const remember = el('input', {type: 'checkbox'});
         remember.name = 'remember';
-        const form = el('form', {className: 'door-card door-login title-card'},
+        this.authErrEls = {
+            user: userErr, userInput: user, pass: passErr, passInput: pass,
+            year: yearErr, yearInput: year, month: monthErr, monthInput: month, form: formErr,
+        };
+        const form = el('form', {className: `door-card door-login title-card${register ? ' is-register' : ''}`},
+            el('div', {className: 'title-card-kicker'}, register ? 'NEW ACCOUNT' : 'WELCOME BACK'),
             el('h2', {}, register ? 'Create an account' : 'Sign in'),
-            el('label', {}, el('span', {}, 'ACCOUNT NAME'), user),
-            el('label', {}, el('span', {}, 'PASSWORD'), pass),
-            ...(register ? [el('label', {}, el('span', {}, 'YEAR OF BIRTH · YOU MUST BE 16 OR OLDER'), year), monthLabel] : []),
+            ...(register ? [el('p', {className: 'title-card-sub'}, 'Pick an account name and password to begin your story.')] : []),
+            el('label', {},
+                el('span', {}, 'ACCOUNT NAME'),
+                user,
+                ...(register ? [el('span', {className: 'field-hint'}, 'At least 3 characters — letters, numbers, _ or -')] : []),
+                userErr),
+            el('label', {},
+                el('span', {}, 'PASSWORD'),
+                pass,
+                ...(register ? [el('span', {className: 'field-hint'}, 'At least 12 characters')] : []),
+                passErr),
+            ...(register ? [el('label', {}, el('span', {}, 'YEAR OF BIRTH · YOU MUST BE 16 OR OLDER'), year, yearErr), monthLabel] : []),
             ...(this.canRemember ? [el('label', {className: 'door-check'}, remember, el('span', {}, 'REMEMBER ME ON THIS COMPUTER'))] : []),
+            formErr,
             el('button', {type: 'submit', className: 'primary', textContent: register ? 'CREATE ACCOUNT' : 'SIGN IN'}),
-            this.button(register ? 'Back to sign in' : 'New here? Create an account', () => {
+            this.button(register ? 'Already have an account? Sign in' : 'New here? Create an account', () => {
                 pass.value = '';
+                this.clearAuthErrors();
                 this.setMessage('');
                 this.show(register ? 'login' : 'register');
             }));
+        this.syncAuthErrors();
         form.addEventListener('submit', e => {
             e.preventDefault();
             if (this.busy) return;
             const username = user.value.trim(), secret = pass.value;
-            if (!username || !secret) return this.setMessage('Enter an account name and a password.', true);
-            if (username.length < 3 || username.length > 32 || utf8Length(secret) < 12 || utf8Length(secret) > 128)
-                return this.setMessage('Account names need 3–32 characters; passwords need 12–128 UTF-8 bytes.', true);
+            if (!this.validateAuthFields(username, secret, register)) return;
             const command: Json = {type: register ? 'auth_register' : 'auth_login', username, password: secret, remember: remember.checked};
             if (register) {
                 const born = Math.trunc(Number(year.value));
-                if (!year.value || !Number.isFinite(born) || born < 1900 || born > thisYear) return this.setMessage('Give your year of birth.', true);
+                if (!year.value || !Number.isFinite(born) || born < 1900 || born > thisYear) {
+                    this.setAuthErrors({year: 'Enter your year of birth.'});
+                    year.focus();
+                    return;
+                }
                 command.birth_year = born;
                 if (born === thisYear - 16) {
-                    if (!month.value) return this.setMessage('You turn 16 this year: give the month you were born, too.', true);
+                    if (!month.value) {
+                        this.setAuthErrors({month: 'You turn 16 this year — choose your birth month too.'});
+                        month.focus();
+                        return;
+                    }
                     command.birth_month = Number(month.value);
                 }
             }
+            this.clearAuthErrors();
             pass.value = '';
-            this.setMessage('Contacting central…');
+            this.setMessage(register ? 'Creating your account…' : 'Signing in…');
             this.submit(command);
         });
         return form;

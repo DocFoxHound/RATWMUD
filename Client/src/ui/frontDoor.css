@@ -2,9 +2,12 @@
    server browser, the wolf for a server, and the Character Editor. Loaded after styles.css: what is here wins over the
    older door rules there. The painted wolves stand on nothing: no paper card behind them. */
 
-.door { --door-glow: #2a3d37; --door-deep: #0b1112; --door-line: rgba(217, 182, 123, .22); }
-.door[data-page=login], .door[data-page=register], .door[data-page=menu], .door[data-page=servers], .door[data-page=pick] {
+.door { --door-glow: #2a3d37; --door-deep: #0b1112; --door-line: rgba(217, 182, 123, .22); transition: background .35s ease; }
+.door[data-page=login], .door[data-page=menu], .door[data-page=servers], .door[data-page=pick] {
     background: radial-gradient(ellipse 80% 70% at 28% 30%, var(--door-glow) 0%, #152022 48%, var(--door-deep) 100%); }
+/* Create Account: warm dusk-amber backdrop & opposite-side layout so it feels unmistakably distinct from Sign In. */
+.door[data-page=register] {
+    background: radial-gradient(ellipse 82% 72% at 72% 30%, #443122 0%, #211a16 48%, #0d0b0a 100%); }
 .door[data-page=login] .door-header, .door[data-page=register] .door-header, .door[data-page=menu] .door-header,
 .door[data-page=servers] .door-header, .door[data-page=pick] .door-header { display: none; }
 .door-header { margin-bottom: 18px; }
@@ -36,14 +39,38 @@
     -webkit-text-fill-color: transparent; filter: drop-shadow(0 4px 18px rgba(0, 0, 0, .55)); }
 .title-name { font-size: 104px; }
 .title-name::after { content: ''; display: block; width: 180px; height: 3px; margin-top: 26px; background: linear-gradient(90deg, var(--gold), transparent); }
-.title-side { position: absolute; right: 8px; top: 50%; transform: translateY(-52%); z-index: 2; display: flex; flex-direction: column; gap: 18px; width: 470px; }
-.door .title-card { width: auto; align-self: stretch; padding: 34px 36px 28px; background: rgba(16, 24, 25, .82); border: 1px solid var(--door-line);
+.title-side { position: absolute; right: 8px; top: 50%; transform: translateY(-52%); z-index: 2; display: flex; flex-direction: column; gap: 18px; width: 470px;
+    animation: title-card-in-right .26s cubic-bezier(.2, .8, .2, 1) both; }
+.door .title-card { width: auto; align-self: stretch; padding: 30px 36px 26px; background: rgba(16, 24, 25, .84); border: 1px solid var(--door-line);
     border-radius: 6px; box-shadow: 0 24px 60px rgba(0, 0, 0, .5); backdrop-filter: blur(6px); }
-.door .title-card h2 { font-size: 30px; font-weight: 500; letter-spacing: .02em; margin-bottom: 22px; }
-.door .title-card label { margin-bottom: 18px; }
+.door .title-card.is-register { background: rgba(26, 20, 17, .88); border-color: rgba(235, 188, 118, .38); border-top: 3px solid var(--gold); }
+.title-card-kicker { display: inline-block; align-self: flex-start; margin-bottom: 8px; padding: 3px 9px; border-radius: 999px;
+    font: 11px/1.15 'RATW Mono', monospace; letter-spacing: .16em; color: var(--sage);
+    background: rgba(140, 168, 152, .12); border: 1px solid rgba(140, 168, 152, .28); }
+.title-card.is-register .title-card-kicker { color: #f6e7c4; background: rgba(217, 182, 123, .18); border-color: rgba(217, 182, 123, .55); }
+.door .title-card h2 { font-size: 30px; font-weight: 500; letter-spacing: .02em; margin: 0 0 8px; }
+.door .title-card-sub { margin: 0 0 18px; font-size: 14.5px; line-height: 1.45; color: var(--muted); }
+.door .title-card:not(.is-register) h2 { margin-bottom: 20px; }
+.door .title-card label { margin-bottom: 16px; }
+.door .title-card .field-hint { display: block; margin-top: 5px; font-size: 12px; letter-spacing: .01em; color: var(--muted); text-transform: none; }
+.door .title-card .field-error { display: block; margin-top: 5px; font-size: 12.5px; line-height: 1.35; letter-spacing: .01em; color: #f4a492; text-transform: none; }
+.door .title-card .form-error { margin: 0 0 12px; padding: 9px 12px; border-radius: 4px; font-size: 13.5px; line-height: 1.4;
+    color: #ffd0c4; background: rgba(148, 48, 38, .28); border: 1px solid rgba(235, 118, 98, .55); }
+.door .title-card input.has-error, .door .title-card select.has-error { border-color: #e47864 !important; box-shadow: 0 0 0 1px rgba(228, 120, 100, .45); }
 .door .title-card button.primary { margin-top: 6px; padding: 16px 18px; font-size: 18px; letter-spacing: .12em; }
 .door .title-card button.secondary { background: transparent; color: var(--muted); padding: 10px; font-weight: 400; }
 .door .title-card button.secondary:hover { color: var(--paper); }
+
+/* Mirror Create Account onto the left side of the screen (title & wolves shift smoothly to the right). */
+.door[data-page=register] .title-side { left: 8px; right: auto; animation: title-card-in-left .26s cubic-bezier(.2, .8, .2, 1) both; }
+.door[data-page=register] .title-brand { align-items: flex-end; text-align: right; margin-left: auto; padding: 36px 6px 0 0; }
+.door[data-page=register] .title-kicker { color: #d8b583; }
+.door[data-page=register] .title-name::after { margin-left: auto; background: linear-gradient(270deg, var(--gold), transparent); }
+.door[data-page=register] .title-art { left: auto; right: -42px; transform: scaleX(-1); }
+.door[data-page=register] .title-edition { left: auto; right: 6px; }
+.door[data-page=register] .door-status { text-align: left; padding-left: 8px; padding-right: 0; }
+@keyframes title-card-in-right { from { opacity: 0; transform: translate(18px, -52%); } to { opacity: 1; transform: translate(0, -52%); } }
+@keyframes title-card-in-left { from { opacity: 0; transform: translate(-18px, -52%); } to { opacity: 1; transform: translate(0, -52%); } }
 .title-editor { display: flex; align-items: center; gap: 14px; padding: 0 4px; color: var(--muted); font-size: 15px; }
 .door .title-editor button { margin: 0; padding: 10px 18px; font-size: 14px; letter-spacing: .14em; background: rgba(41, 55, 47, .85);
     border: 1px solid var(--door-line); }
