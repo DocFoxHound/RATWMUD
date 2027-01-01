@@ -302,6 +302,10 @@ std::string contentType(const std::string& relative)
     if (ext == "ico") return "image/x-icon";
     if (ext == "ttf") return "font/ttf";
     if (ext == "woff2") return "font/woff2";
+    if (ext == "wasm") return "application/wasm";
+    if (ext == "mp3") return "audio/mpeg";
+    if (ext == "ogg") return "audio/ogg";
+    if (ext == "wav") return "audio/wav";
     if (ext == "txt") return "text/plain; charset=utf-8";
     if (ext == "map") return "application/json";
     return "application/octet-stream";
