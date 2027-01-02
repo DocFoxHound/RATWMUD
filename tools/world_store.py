@@ -312,11 +312,16 @@ def link_row(w, link, position):
 
 
 def landmark_row(w, lm, position, concealed=True):
+    scent_text = lm.get('scentText') or lm.get('smell') or ''
+    scent_summary = lm.get('scentSummary') or (scent_text[:110].rstrip(' .,;') if scent_text else '')
+    look_text = lm.get('lookText') or lm.get('examine') or lm.get('description') or ''
+    listen_text = lm.get('listenText') or lm.get('listen') or ''
+    search_text = lm.get('searchText') or lm.get('search') or ''
     row = (
         w, lm['id'], position, lm['name'], lm.get('kind', 'landmark'), lm['cell'], float(lm['x']), float(lm['y']),
-        lm.get('glyph', '◈'), float(lm.get('radius', 8.0)), lm.get('scentSummary', ''), lm.get('scentText', ''),
-        float(lm.get('scentRange', 36.0)), int(lm.get('scentStrength', 2)), lm.get('lookText', ''),
-        lm.get('listenText', ''), lm.get('searchText', ''), lm.get('storyHint', ''), bool(lm.get('discoverable', True)),
+        lm.get('glyph', '◈'), float(lm.get('radius', 8.0)), scent_summary, scent_text,
+        float(lm.get('scentRange', 36.0)), int(lm.get('scentStrength', 2)), look_text,
+        listen_text, search_text, lm.get('storyHint', ''), bool(lm.get('discoverable', True)),
     )
     return row + (bool(lm.get('concealed', False)),) if concealed else row
 

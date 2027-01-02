@@ -1478,6 +1478,255 @@ Result World::loadWorld(std::istream& input, const CellReader& readCell, const s
             for (auto& [rid, route] : roster.routes)
                 for (auto& p : route.posts)
                     rotSpot(p);
+            for (auto& lm : candidate.landmarks_)
+            {
+                if (const auto s = origSize.find(lm.cellId); s != origSize.end())
+                {
+                    Vec2 pos{lm.x, lm.y};
+                    rotatePointCW(pos, s->second.first, s->second.second, bestRot);
+                    lm.x = pos.x;
+                    lm.y = pos.y;
+                }
+            }
+        }
+    }
+    // Landmark placement & sensory text repair pass:
+    // 1) Fill in authored sensory copy for Ridgemere 3 faction/campaign landmarks that were exported with blank text.
+    // 2) Move known misplaced Ridgemere 3 landmarks onto their real terrain (e.g. Sump Cellar Pits off the Wharf pier
+    //    into the Sump warehouse courtyard, Northgate to the actual wall archway, coastal wreck & drowned pier to the shore,
+    //    quarry collapse to the Flooded Lime Pit rim, ambush clearing beside the Greenholt road, and separate stacked pairs).
+    // 3) Safety-snap any landmark sitting on deep water, solid walls/roofs, an unreachable tile, or an inappropriate pier
+    //    over deep water onto the nearest passable tile in its cell.
+    {
+        struct LandmarkFix
+        {
+            const char* id;
+            const char* cell;
+            double oldX, oldY, oldRadius; // Relocate if within oldRadius of (oldX, oldY); <= 0 means don't relocate by coord.
+            double newX, newY;
+            const char* scentSummary;
+            const char* lookText;
+            const char* scentText;
+            const char* searchText;
+            const char* listenText;
+        };
+        static const LandmarkFix fixes[] = {
+            {"poi_whitefang_warden_outpost", "w_ridgemere_7_0", 0, 0, 0, 0, 0,
+             "mountain pine, coal-braziers, cold iron, and oiled black wool",
+             "Weathered granite bastions rise out of the Whitefang snowdrifts, crowned with twin iron braziers burning low against the mountain wind. Above the ironbound gate stands the three-peaked crest of the Concord; the open doorway just north leads into the outpost hall.",
+             "Sharp mountain pine, coal-braziers, cold iron, and the unmistakable tang of oiled black wool.",
+             "Tucked into a sheltered niche beside the gatepost sits a waxed snow-runner's tally marking courier arrivals from Upper Accord and sightings down the southern passes toward Highmere and Ridgemere.",
+             "Wind keens over the stone parapets, punctuated by the steady crackle of the gate braziers."},
+            {"poi_warden_dispatch_board", "warden_outpost_hall", 0, 0, 0, 0, 0,
+             "warm beeswax, pine pitch, old parchment, and coastal ink",
+             "Heavy slate weights pin black-wax dispatches across a scarred oak table: rider tallies from Upper Accord, Watch reports from Ridgemere, and thin parchment files tracking unsworn Quickened Mavericks spotted in the shires.",
+             "Warm beeswax, pine pitch, old parchment, and faint traces of rain-soaked coastal ink.",
+             "Marginalia in Marshal Aldric's crisp hand notes the Order's standing priority: every reported Maverick is to be traced through local rumors and recruited under the silver hem if possible—neutralized only if they refuse.",
+             "The north hearth pops softly as snow sleets against the high stone slits."},
+            {"poi_sump_alley_drain", "w_ridgemere_0_1", 0, 0, 0, 0, 0,
+             "wet coal-soot, harbour brine, oiled leather, and hidden copper",
+             "Heavy iron bars slick with coal-rain span a sunken storm-runnel beneath the Sump's crooked eaves—too narrow to climb down, though chalk paw-marks scratched under the stone lip show which Watch patrols turn down the Wharf at dusk and which alleys stay quiet.",
+             "Wet coal-soot, harbour brine, oiled boot-leather, and the faint tang of copper coins stashed under dry brick.",
+             "Behind a loose cobble beside the grate lies a dry hollow dusted with chalk—a street-thief dead-drop used by Sump runners watching the Wharf warehouses.",
+             "Rainwater rushes under the iron bars while distant dockhands shout over creaking hawsers."},
+            {"poi_heights_bell_step", "w_ridgemere_1_1", 0, 0, 0, 0, 0,
+             "warm sealing wax, damp limestone, cedar hearth-smoke, and lavender",
+             "Rain-polished limestone steps rise between the Commons and the upper terraces. Beside the bronze bell-post, freshly pressed wax seals mark House petitions, merchant disputes, and public notices.",
+             "Warm sealing wax, damp limestone, cedar hearth-smoke from the upper houses, and lavender pomade.",
+             "Tucked beneath the bell-post's brass rim sits a neat ledger-strip listing the week's House sponsors and whose word carries weight with Ridgemere's merchants.",
+             "The bronze hour-bell hums softly in the drizzle above the murmur of the Commons market."},
+            {"poi_hq_sump_syndicate", "r2_the_knucklebones", 0, 0, 0, 0, 0,
+             "wet coal-smoke, sour ale, chalk dust, and oiled lock-pins",
+             "Codes, tide-marks, and chalk initials fill a black slate bolted beside the hearth—the Sump Syndicate's quiet ledger of dockside jobs and alley favours.",
+             "Wet coal-smoke, cheap sour ale, chalk dust, and oiled lock-pins.",
+             "Every job chalked here pays cleanly in unmarked silver and builds standing with the Sump Syndicate.",
+             "Low voices murmur over dice cups while rain drums against the cellar steps."},
+            {"poi_hq_wildwood_lodge", "wildwood_trackers_lodge", 0, 0, 0, 0, 0,
+             "fresh cedar shavings, pine resin, cured buckskin, and hearth smoke",
+             "Charcoal sketches of Rainwood trails, Greenholt deer runs, and Whitefang passes are pinned under antler pegs across the Wildwood Trackers' dispatch board.",
+             "Fresh cedar shavings, pine resin, cured buckskin, and hearth-wood smoke.",
+             "Fenn Mossstride's pinned notes welcome solo hunters and packs alike to take on Wildwood Trackers contracts.",
+             "Rain patters softly on the cedar-shingle roof above the crackle of the lodge hearth."},
+            {"poi_hq_wharf_guild", "rm_the_harbourmaster_s_office", 0, 0, 0, 0, 0,
+             "salt spray, dry hemp rope, beeswax seals, and harbour parchment",
+             "Wax-sealed bills of lading connect Ridgemere's Wharf to Sunfields, Fenshore, Greenholt, and the Ochre Caravan Pass across the Harbourmaster's shipping desk.",
+             "Salt spray, dry hemp rope, beeswax seals, and damp harbour ledger-paper.",
+             "Open guild contracts for escort guards, couriers, and traders are posted daily by Dagny Rustcot and the regional factors.",
+             "Gull cries and the creak of dock cranes drift through the harbour office shutters."},
+            {"poi_hq_old_stones", "r2_the_records_office", 0, 0, 0, 0, 0,
+             "dry parchment, charcoal powder, beeswax candles, and granite dust",
+             "Linen rubbings from the Ring of Seven Stones, the First Accord Barrow, and drowned coastal shrines cover the Keepers' wide oak study table.",
+             "Dry parchment, charcoal powder, beeswax candles, and old granite dust.",
+             "Elara Chalkwell posts fieldwork contracts here for scholars, scouts, and curious wolves exploring the realm's ruins.",
+             "Quills scratch softly across vellum in the quiet stone hall."},
+            {"poi_cathedral_catacombs_mosaic", "r2_the_cathedral_of_ridgemere_crypt", 0, 0, 0, 0, 0,
+             "old lime-mortar, cold candle tallow, beeswax, and red ochre pigment",
+             "Behind cracked brick and mortar gleams a hidden pre-Concord mosaic: a falling black wolf with silver eyes shattering crimson threads that once bound kneeling wolves. The masonry behind it is solid bedrock—nothing to enter, only what survives in stone.",
+             "Old lime-mortar, cold candle tallow, beeswax, and century-old iron-red pigment.",
+             "Tucked behind a loose tile sits a red-ribboned scroll fragment written in the dead liturgical script—a lament of captivity, not praise.",
+             "Distant choir notes filter down through the flagstones above the silent crypt."},
+            {"poi_warden_order_vault", "warden_outpost_hall", 0, 0, 0, 0, 0,
+             "cold mountain iron, ozone, cedar-ash, and centuries-old vellum ink",
+             "An iron-banded records chest bolted straight to the hall flagstones; silver-stamped black wax seals guard the unredacted Founding Accord between the Dark One's Order and the Concord Hegemony.",
+             "Cold mountain iron, ozone, cedar-ash, and centuries-old vellum ink.",
+             "Inside lies the unredacted Founding Accord: confirming the Bright One was a Blood Wolf tyrant and the Dark One founded the Wardens to free wolfkind.",
+             "Wind howls across the Whitefang battlements outside the thick stone walls."},
+            {"poi_palace_undercroft_grate", "r2_the_administrative_wing", 0, 0, 0, 0, 0,
+             "sweet poppy resin, lamp oil, damp basement stone, and frightened fur",
+             "A heavy bronze floor-grate tucked behind the Royal Secretary's archive cabinets, bolted fast from below. Fresh boot-scuffs and royal-wax shavings ring the iron bars looking down toward subterranean holding cells—no way through the grate itself, only what you can read from above.",
+             "Sweet sedative poppy, lamp oil, wet basement stone, and frightened young wolf-scent drifting up from below.",
+             "Beneath the rim latch sit duplicate Palace Logistics seals, secret embezzlement ledgers, and iron keys to the holding cells below the throne.",
+             "Faint, muffled whimpers and the tramp of heavy unbadged boots echo far below the stone floor."},
+            {"poi_sump_fighting_pits", "w_ridgemere_0_1", 122.0, 128.0, 20.0, 218.5, 118.5,
+             "wet fur, sour ale, copper pennies, cinder-ash, and clove-smoke",
+             "An open, sunken courtyard tucked behind the Sump warehouses. Chalk odds-boards, dented lantern tins, and fresh paw-scuffs ring the rain-slick flagstones around a padlocked iron cellar grate—no doorway leads below, though the yard is thick with clues if you smell, listen, or search around the crates.",
+             "Wet fur, sour ale, copper pennies, coal-cinder, and cheap clove-smoke.",
+             "Behind a stacked crate sits a Syndicate fence ledger showing brigand raids hitting Sump smuggling routes just as hard as Watch wagons.",
+             "Low cheers, clinking silver, and hissed warnings ripple through the surrounding Sump alleys."},
+            {"poi_watch_quartermaster_desk", "r2_the_keep", 0, 0, 0, 0, 0,
+             "sharp ink, old leather, crushed winter-mint, and silver-moss balm",
+             "A scarred oak ledger desk strewn with canary-trap route slips and broken wax. The drawer lock shows fresh brass scratches from a spare key—not forced entry—and the northern pass route is circled in red.",
+             "Sharp ink, old leather, and an unmistakable trace of rare crushed winter-mint and silver-moss—an apothecary's balm.",
+             "Tucked under the blotter is a folded Watch parchment scrap bearing medicinal herb stains pointing straight to the Keep's own inner advisor.",
+             "Boots pace across the flagstones outside the Watch Office door."},
+            {"poi_mountain_war_memorial", "w_ridgemere_13_0", 120.0, 120.0, 3.0, 123.5, 116.5,
+             "glacier wind, cold granite, rusted steel, and old carrion",
+             "A snow-scoured granite monolith rising just above the High-Pass Mammoth Ribs. Deep frost-worn chiseling lists hundreds of wolves who fell in the Concord-Warden War beside a weathered marker where the Silent General keeps his mute vigil.",
+             "Bitter glacier wind, cold granite, ancient rusted steel, faint crimson threads, and the unmistakable chill of old carrion.",
+             "At the base of the stone marker rest ancient war-tokens and smooth river stones laid in dead silence—ready to either rally weapons against Hemlock or leave him his silent vigil.",
+             "Absolute, crushing mountain silence wraps the stone marker—not even the high-pass wind dares break the vigil."},
+            {"poi_desert_dark_one_shrine", "w_ridgemere_14_10", 120.0, 120.0, 3.0, 124.5, 121.5,
+             "hot dry sand, metallic ozone, dried blood, and old carrion",
+             "A half-buried obsidian-and-sandstone altar sheltered beside the Sun-Split Obelisk. Nothing is looted; dust has been brushed cleanly off an old carved chronicle detailing the final days of the Concord-Warden War and the Dark One's silver-eyed rebellion.",
+             "Hot dry sand, metallic ozone, fresh blood-stains on the altar, and unmistakable old carrion scent left by a silent visitor.",
+             "Examining the brushed-clean sandstone recess reveals both an unredacted pre-Concord chronicle and silent paw-prints leading north toward the Whitefangs.",
+             "Dry desert wind hisses across the cracked obelisk face."},
+            {"poi_swamp_abbey_scrolls", "w_ridgemere_4_13", 0, 0, 0, 0, 0,
+             "peat-bog tannins, oxidized iron, damp vellum, and old carrion",
+             "Half-submerged stone arches beside the Sunken Bell-Tower where pre-Concord abbey vaults meet a century-old marsh massacre. Rusted Concord breastplates and shifted bones jut from the peat beside a stone tablet naming the Concord's Blood Wolf field commander: Hemlock.",
+             "Peat-bog tannins, oxidized iron, damp vellum, faint crimson threads in the mud, and century-old carrion.",
+             "Inside the dry upper niche lie both an antique burial-and-deed scroll naming the Bright One as a mortal Blood Wolf and a war tablet naming Hemlock, the Silent General.",
+             "Black marsh water laps softly against the sunken cloister stones."},
+            {"poi_quarry_collapse_site", "w_ridgemere_6_3", 120.0, 116.0, 12.0, 160.5, 56.5,
+             "crushed wet limestone, raw splintered pine, sweat, and chalk dust",
+             "Splintered pine shoring props and fallen limestone blocks spill along the northern rim of the Flooded Lime Pit. The beams are undersized scrap timber—House Greatly's foreman notes show a sudden civic timber-tax gutted their safety budget.",
+             "Crushed wet limestone, raw splintered pine, sweat, and chalk dust.",
+             "Pinned beneath a broken tally-board is a tax assessment stamped by Ridgemere's Administrative Wing alongside rescued quarry tools.",
+             "Loose pebbles trickle down the quarry face into the dark water below."},
+            {"poi_canyon_tollbooth", "w_ridgemere_10_11", 0, 0, 0, 0, 0,
+             "red canyon dust, sun-warmed leather, brine-kegs, and bribe-silver",
+             "A rough timber barricade and canvas awning pitched beside the Ochre Canyon caravan track. Double-column toll ledgers show crooked Watchmen and Sand-Strider thugs skimming twenty percent off every caravan and smuggling water-casks.",
+             "Red canyon dust, sun-warmed leather, brine-kegs, and cheap bribe-silver.",
+             "Under the toll-bench sit hidden brigand water-casks, falsified House fee receipts, and a bribe roster naming corrupt outpost guards.",
+             "Canvas snaps in the hot canyon gusts while distant wagon-wheels creak."},
+            {"poi_ridgemere_main_gates", "w_ridgemere_1_0", 120.0, 124.0, 12.0, 104.5, 149.5,
+             "rain-wet granite, lantern oil, iron soot, and Watch armour",
+             "Ridgemere's fortified Northgate archway and cobbled approach cut straight through the northern stone wall. Iron-shod gate beams, watch-lanterns, and carved parapet stones flank the road where city proclamations are cried—and where sieges break.",
+             "Rain-wet granite, lantern oil, iron-work soot, and the iron scent of Watch armour.",
+             "Signal-horn racks and defensive ballast stones line the gatehouse parapet, ready for either a rally or a sermon before the whole city.",
+             "Guard boots ring steadily across the Northgate flagstones above the murmur of city traffic."},
+            {"poi_black_wolf_ambush_site", "w_ridgemere_6_5", 132.0, 116.0, 12.0, 141.5, 52.5,
+             "cold pine fog, rusted iron, dried blood, and old carrion",
+             "A mist-hung clearing just off the Greenholt road littered with shattered brigand weapons. Twelve armed brigands fell here in total silence—not cut down in a brawl, but killed with their own blades turned inward and faint crimson threads dried across their scruffs.",
+             "Cold pine fog, rusted brigand iron, dried crimson thread-blood, and the unmistakable scent of old carrion heading north.",
+             "A single massive black-furred pawprint pressed deep into wet clay points silently toward the northern shrines.",
+             "Dead, unnatural stillness hangs over the clearing; not even the forest birds call near the edge."},
+            // Sculpted coastal/lakeside POIs whose original coords landed inland away from water:
+            {"poi_drowned_pier", "w_ridgemere_6_7", 222.5, 202.5, 8.0, 250.5, 248.5, "", "", "", "", ""},
+            {"poi_alder_wren_wreck", "w_ridgemere_1_4", 222.5, 94.5, 8.0, 68.5, 248.5, "", "", "", "", ""},
+        };
+        const auto isWaterLike = [](char g) { return g == 'W' || g == '~'; };
+        const auto isRoofOrWall = [](char g) {
+            return g == '#' || g == 'H' || g == 'M' || g == 'I' || g == 'n' || g == 'C' ||
+                   g == 'Z' || g == 'L' || g == 'Q' || g == 'V' || g == '[' || g == ']' || g == 'j' || g == '`';
+        };
+        const auto isWalkableTile = [&](const Cell& c, int tx, int ty) {
+            const Tile* t = c.tile(tx, ty);
+            if (!t) return false;
+            const auto* info = terrainInfo(t->glyph);
+            return info && !info->solid && !isWaterLike(t->glyph);
+        };
+        const auto allowsWaterPier = [](const Landmark& lm) {
+            std::string s = lm.name + " " + lm.lookText;
+            for (char& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            return s.find("pier") != std::string::npos || s.find("dock") != std::string::npos ||
+                   s.find("wharf") != std::string::npos || s.find("bridge") != std::string::npos ||
+                   s.find("boardwalk") != std::string::npos || s.find("harbour") != std::string::npos ||
+                   s.find("jetty") != std::string::npos || s.find("quay") != std::string::npos;
+        };
+        for (auto& lm : candidate.landmarks_)
+        {
+            for (const auto& fx : fixes)
+            {
+                if (lm.id != fx.id)
+                    continue;
+                if (fx.oldRadius > 0.0 && lm.cellId == fx.cell &&
+                    std::hypot(lm.x - fx.oldX, lm.y - fx.oldY) <= fx.oldRadius)
+                {
+                    lm.x = fx.newX;
+                    lm.y = fx.newY;
+                }
+                if (lm.scentSummary.empty() && fx.scentSummary[0]) lm.scentSummary = fx.scentSummary;
+                if (lm.lookText.empty() && fx.lookText[0]) lm.lookText = fx.lookText;
+                if (lm.scentText.empty() && fx.scentText[0]) lm.scentText = fx.scentText;
+                if (lm.searchText.empty() && fx.searchText[0]) lm.searchText = fx.searchText;
+                if (lm.listenText.empty() && fx.listenText[0]) lm.listenText = fx.listenText;
+                break;
+            }
+            // Universal terrain sanity check: ensure no landmark sits in deep water, inside a wall/roof,
+            // unreachable (0 walkable neighbors), or on a wooden sea-pier when it isn't a waterfront landmark.
+            const auto cit = candidate.cells_.find(lm.cellId);
+            if (cit == candidate.cells_.end() || !cit->second.loaded)
+                continue;
+            const Cell& c = cit->second;
+            const int lx = std::clamp(int(std::floor(lm.x)), 0, std::max(0, c.width - 1));
+            const int ly = std::clamp(int(std::floor(lm.y)), 0, std::max(0, c.height - 1));
+            const Tile* cur = c.tile(lx, ly);
+            if (!cur)
+                continue;
+            int adjWalk = 0;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx)
+                    if ((dx || dy) && isWalkableTile(c, lx + dx, ly + dy))
+                        ++adjWalk;
+            int waterNear = 0;
+            if (cur->glyph == '8')
+                for (int dy = -4; dy <= 4; ++dy)
+                    for (int dx = -4; dx <= 4; ++dx)
+                        if (const Tile* nt = c.tile(lx + dx, ly + dy); nt && isWaterLike(nt->glyph))
+                            ++waterNear;
+            const bool badPier = (cur->glyph == '8' && waterNear >= 10 && !allowsWaterPier(lm));
+            const bool badTile = isWaterLike(cur->glyph) || isRoofOrWall(cur->glyph) || adjWalk == 0 || badPier;
+            if (badTile)
+            {
+                bool found = false;
+                for (int r = 1; r <= 48 && !found; ++r)
+                {
+                    for (int dy = -r; dy <= r && !found; ++dy)
+                        for (int dx = -r; dx <= r && !found; ++dx)
+                        {
+                            if (std::max(std::abs(dx), std::abs(dy)) != r)
+                                continue;
+                            const int nx = lx + dx, ny = ly + dy;
+                            if (!isWalkableTile(c, nx, ny))
+                                continue;
+                            const Tile* nt = c.tile(nx, ny);
+                            if (badPier && nt && nt->glyph == '8')
+                                continue;
+                            int nadj = 0;
+                            for (int ay = -1; ay <= 1; ++ay)
+                                for (int ax = -1; ax <= 1; ++ax)
+                                    if ((ax || ay) && isWalkableTile(c, nx + ax, ny + ay))
+                                        ++nadj;
+                            if (nadj >= 2)
+                            {
+                                lm.x = nx + 0.5;
+                                lm.y = ny + 0.5;
+                                found = true;
+                            }
+                        }
+                }
+            }
         }
     }
     for (const auto& r : roster.residents)

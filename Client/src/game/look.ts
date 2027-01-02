@@ -67,10 +67,11 @@ export function lookAt(s: GameState, point: [number, number]): Look | null {
                     why: [lm.scentSummary ? `on the air: ${lm.scentSummary}` : 'something lingers here', 'move closer and Smell to investigate'].filter(Boolean).join(' · '),
                 };
             }
+            const actions = ['Examine', lm.hasScent ? 'Smell' : '', lm.hasSearch ? 'Search' : '', lm.hasListen ? 'Listen' : ''].filter(Boolean);
             return {
                 key: `landmark:${lm.id}`,
                 what: `${lm.glyph} ${lm.name}`,
-                why: [upperFirst(lm.kind), lm.scentSummary ? `scent: ${lm.scentSummary}` : '', 'click to Smell or Examine'].filter(Boolean).join(' · '),
+                why: [`${upperFirst(lm.kind)} (inspectable site)`, lm.scentSummary ? `scent: ${lm.scentSummary}` : '', `click to ${actions.join(', ')}`].filter(Boolean).join(' · '),
             };
         }
     }

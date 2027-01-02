@@ -108,6 +108,8 @@ export class Hud {
     private listenBtn: HTMLButtonElement;
     private listenWord: HTMLElement;
     private senseBanner: HTMLElement;
+    private poiCard: HTMLElement;
+    private poiKey = '';
     private tutorialWhisper: HTMLElement;
     private tutorialPrompt: HTMLElement;
     private tutorialChoices: HTMLElement;
@@ -246,6 +248,8 @@ export class Hud {
         this.canvas.setAttribute('aria-label', 'The world. WASD to move, Enter to write, right-click for what you can do.');
         this.senseBanner = el('div', 'sense-banner', this.mapWrap);
         show(this.senseBanner, false);
+        this.poiCard = el('div', 'poi-inspect-card', this.mapWrap);
+        show(this.poiCard, false);
         // Subtle floating tutorial whisper & reply pills overlaid at the bottom-center of the map
         // (zero layout shift on the map canvas and never triggers stray tile tooltips).
         this.tutorialWhisper = el('div', 'tutorial-whisper', this.mapWrap);
@@ -561,6 +565,39 @@ export class Hud {
             setText(this.senseBanner, `${activeModes.join(' + ')} · ${detail}`);
             setClass(this.senseBanner, 'scenting', s.scenting && !s.listening);
             setClass(this.senseBanner, 'listening', s.listening && !s.scenting);
+        }
+        const poi = s.poiInspect;
+        const showPoi = !!poi && !s.worldMap && !s.battle && !s.modal && !this.cutscene.open();
+        show(this.poiCard, showPoi);
+        if (showPoi && poi) {
+            const pKey = `${poi.id}|${poi.action}|${poi.text}|${poi.hasScent}|${poi.hasSearch}|${poi.hasListen}`;
+            if (pKey !== this.poiKey) {
+                this.poiKey = pKey;
+                this.poiCard.replaceChildren();
+                const head = el('div', 'poi-inspect-head', this.poiCard);
+                const titleWrap = el('div', 'poi-inspect-title-wrap', head);
+                el('span', 'poi-inspect-glyph', titleWrap, poi.glyph || '◈');
+                el('span', 'poi-inspect-name', titleWrap, poi.name);
+                const modeLabel = poi.action === 'smell_poi' ? 'Scent'
+                    : poi.action === 'search_poi' ? 'Search'
+                    : poi.action === 'listen_poi' ? 'Sound' : 'Sight';
+                el('span', 'poi-inspect-tag', titleWrap, `${upperFirst(poi.kind)} · ${modeLabel}`);
+                const closeBtn = button('×', 'poi-inspect-close', head, () => { s.poiInspect = null; });
+                closeBtn.title = 'Close (Esc)';
+                el('div', 'poi-inspect-body', this.poiCard, poi.text);
+                const bar = el('div', 'poi-inspect-actions', this.poiCard);
+                const addSense = (actId: string, label: string) => {
+                    const b = button(label, `poi-inspect-btn${poi.action === actId ? ' active' : ''}`, bar,
+                        () => s.inspectLandmark(poi.id, actId));
+                    b.type = 'button';
+                };
+                addSense('examine_poi', 'Examine');
+                if (poi.hasScent) addSense('smell_poi', 'Smell');
+                if (poi.hasSearch) addSense('search_poi', 'Search');
+                if (poi.hasListen) addSense('listen_poi', 'Listen');
+            }
+        } else {
+            this.poiKey = '';
         }
         const wild = obj(snapshot, 'wild');
         const tracks = arr(wild, 'tracks');

@@ -536,6 +536,29 @@
     width: 17px; height: 17px; border-radius: 3px; font-size: 10.5px; font-weight: 700; flex: none;
     background: rgba(217, 182, 123, .24); color: var(--gold); }
 
+/* Floating Landmark Inspection Card (non-blocking bottom-center readout with quick sense toggles) */
+.poi-inspect-card { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 9;
+    width: min(540px, calc(100% - 32px)); padding: 12px 15px 11px; border-radius: 8px;
+    background: linear-gradient(180deg, rgba(18, 26, 26, .96), rgba(10, 15, 16, .97));
+    border: 1px solid rgba(217, 182, 123, .45); border-top: 2px solid var(--gold);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .65); pointer-events: auto; }
+.poi-inspect-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+.poi-inspect-title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: wrap; }
+.poi-inspect-glyph { color: var(--gold); font-size: 14px; line-height: 1; }
+.poi-inspect-name { font-size: 13.5px; font-weight: 600; color: #f6ebd1; letter-spacing: .01em; }
+.poi-inspect-tag { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: rgba(217, 182, 123, .82);
+    padding: 2px 7px; border-radius: 999px; background: rgba(217, 182, 123, .11);
+    border: 1px solid rgba(217, 182, 123, .24); }
+.poi-inspect-close { background: transparent; border: none; color: var(--muted); font-size: 18px; line-height: 1;
+    cursor: pointer; padding: 0 4px; }
+.poi-inspect-close:hover { color: #fff4d6; }
+.poi-inspect-body { font-size: 12.5px; line-height: 1.5; color: #dfd8c8; margin-bottom: 10px; }
+.poi-inspect-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.poi-inspect-btn { padding: 4px 10px; border-radius: 5px; font-size: 11px; font-weight: 600; letter-spacing: .03em;
+    color: #e4dcc8; background: rgba(255, 255, 255, .05); border: 1px solid rgba(217, 182, 123, .28); cursor: pointer; }
+.poi-inspect-btn:hover { background: rgba(217, 182, 123, .16); border-color: rgba(217, 182, 123, .65); color: #fff8e6; }
+.poi-inspect-btn.active { background: rgba(217, 182, 123, .24); border-color: var(--gold); color: #fff8e6; }
+
 /* World Container (chest / crate / stash) sheet rows */
 .container-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 14px; }
 .container-row { display: flex; align-items: center; justify-content: space-between; gap: 10px;

@@ -7666,6 +7666,7 @@ void Game::command(Connection* c, const std::string& raw)
                 return;
             }
             discoverLandmark(c, *player, *lm);
+            std::string body;
             if (action == "smell_poi")
             {
                 if (player->smell <= 0 || player->noseHealth <= 0)
@@ -7673,7 +7674,7 @@ void Game::command(Connection* c, const std::string& raw)
                     system(c, "You cannot distinguish scents with your nose in its current condition.");
                     return;
                 }
-                const std::string body = !lm->scentText.empty() ? lm->scentText
+                body = !lm->scentText.empty() ? lm->scentText
                     : !lm->scentSummary.empty() ? ("Up close, " + lm->name + " carries the scent of " + lm->scentSummary + ".")
                     : ("You nose over " + lm->name + ", catching only earth, stone, and open weather.");
                 system(c, lm->name + " (scent): " + body);
@@ -7683,7 +7684,7 @@ void Game::command(Connection* c, const std::string& raw)
             }
             else if (action == "examine_poi")
             {
-                const std::string body = !lm->lookText.empty() ? lm->lookText
+                body = !lm->lookText.empty() ? lm->lookText
                     : ("You study " + lm->name + " closely.");
                 system(c, lm->name + ": " + body);
                 world_.recordEvent({"poi examined", id, lm->id, lm->cellId, 0, 0, {}, int(lm->x), int(lm->y), lm->kind});
@@ -7691,7 +7692,7 @@ void Game::command(Connection* c, const std::string& raw)
             }
             else if (action == "listen_poi")
             {
-                const std::string body = !lm->listenText.empty() ? lm->listenText
+                body = !lm->listenText.empty() ? lm->listenText
                     : ("You prick your ears beside " + lm->name + ", hearing only the shift of wind and ground.");
                 system(c, lm->name + " (sound): " + body);
                 world_.recordEvent({"poi listened", id, lm->id, lm->cellId, 0, 0, {}, int(lm->x), int(lm->y), lm->kind});
@@ -7699,11 +7700,27 @@ void Game::command(Connection* c, const std::string& raw)
             }
             else if (action == "search_poi")
             {
-                const std::string body = !lm->searchText.empty() ? lm->searchText
+                body = !lm->searchText.empty() ? lm->searchText
                     : ("You nose and paw carefully around " + lm->name + ", finding nothing hidden loose.");
                 system(c, lm->name + " (search): " + body);
                 world_.recordEvent({"poi searched", id, lm->id, lm->cellId, 0, 0, {}, int(lm->x), int(lm->y), lm->kind});
                 sharePoiActionWithParty(*player, *lm, "poi searched", "searches", body);
+            }
+            if (!body.empty())
+            {
+                auto card = Value::object();
+                card.add("type", "poiInspect");
+                card.add("id", lm->id);
+                card.add("name", lm->name);
+                card.add("kind", lm->kind);
+                card.add("glyph", lm->glyph);
+                card.add("action", action);
+                card.add("text", body);
+                card.add("hasScent", !lm->scentText.empty() || !lm->scentSummary.empty());
+                card.add("hasLook", true);
+                card.add("hasSearch", !lm->searchText.empty());
+                card.add("hasListen", !lm->listenText.empty());
+                send(c, card);
             }
             saveSoon();
         }

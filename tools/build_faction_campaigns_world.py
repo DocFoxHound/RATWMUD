@@ -241,13 +241,13 @@ CAMPAIGN_LANDMARKS = [
     },
     {
         'id': 'poi_sump_fighting_pits',
-        'cell': 'w_ridgemere_0_1', 'x': 122.0, 'y': 128.0,
+        'cell': 'w_ridgemere_0_1', 'x': 218.5, 'y': 118.5,
         'kind': 'camp', 'name': 'The Sump Cellar Pits',
-        'description': 'A sunken chalk-ringed courtyard behind the Sump warehouses where illegal bare-paw bouts and fence deals run after dusk.',
-        'examine': 'Chalk odds-boards, dented lantern tins, and fresh scuff marks circle the rain-slick cobbles.',
-        'smell': 'Wet fur, sour ale, copper pennies, and cheap clove-smoke.',
+        'description': 'An open, sunken flagstone courtyard tucked behind the Sump warehouses where illegal bare-paw bouts and fence deals run after dusk.',
+        'examine': 'An open, sunken courtyard tucked behind the Sump warehouses. Chalk odds-boards, dented lantern tins, and fresh paw-scuffs ring the rain-slick flagstones around a padlocked iron cellar grate—no doorway leads below, though the yard is thick with clues if you smell, listen, or search around the crates.',
+        'smell': 'Wet fur, sour ale, copper pennies, coal-cinder, and cheap clove-smoke.',
         'search': 'Behind a stacked crate sits a Syndicate fence ledger showing brigand raids hitting Sump smuggling routes just as hard as Watch wagons.',
-        'listen': 'Low cheers, clinking silver, and hissed warnings ripple through the alleyways.',
+        'listen': 'Low cheers, clinking silver, and hissed warnings ripple through the surrounding Sump alleys.',
         'concealed': False,
     },
     {
@@ -263,7 +263,7 @@ CAMPAIGN_LANDMARKS = [
     },
     {
         'id': 'poi_mountain_war_memorial',
-        'cell': 'w_ridgemere_13_0', 'x': 120.0, 'y': 120.0,
+        'cell': 'w_ridgemere_13_0', 'x': 123.5, 'y': 116.5,
         'kind': 'shrine', 'name': 'The Concord-Warden War Memorial',
         'description': 'A towering snow-scoured monolith above the High-Pass Mammoth Ribs marking the final retreat of Hemlock\'s century-old legion.',
         'examine': 'Deep frost-worn chiseling lists hundreds of wolves who fell in the Concord-Warden War beside a weathered stone marker where the Silent General keeps his mute vigil.',
@@ -274,7 +274,7 @@ CAMPAIGN_LANDMARKS = [
     },
     {
         'id': 'poi_desert_dark_one_shrine',
-        'cell': 'w_ridgemere_14_10', 'x': 124.0, 'y': 118.0,
+        'cell': 'w_ridgemere_14_10', 'x': 124.5, 'y': 121.5,
         'kind': 'shrine', 'name': 'The Shrine of the Falling Star',
         'description': 'A half-buried obsidian-and-sandstone altar sheltered beside the Sun-Split Obelisk in the Red Waste.',
         'examine': 'Nothing is looted; instead, dust has been brushed cleanly off an old carved chronicle detailing the final days of the Concord-Warden War and the Dark One\'s silver-eyed rebellion.',
@@ -296,7 +296,7 @@ CAMPAIGN_LANDMARKS = [
     },
     {
         'id': 'poi_quarry_collapse_site',
-        'cell': 'w_ridgemere_6_3', 'x': 124.0, 'y': 118.0,
+        'cell': 'w_ridgemere_6_3', 'x': 160.5, 'y': 56.5,
         'kind': 'ruin', 'name': 'The Shored Quarry Collapse',
         'description': 'Splintered pine props and fallen limestone blocks along the rim of the Flooded Lime Pit.',
         'examine': 'The shoring beams are undersized scrap timber—House Greatly\'s foreman notes show a sudden civic timber-tax gutted their safety budget.',
@@ -318,7 +318,7 @@ CAMPAIGN_LANDMARKS = [
     },
     {
         'id': 'poi_ridgemere_main_gates',
-        'cell': 'w_ridgemere_1_0', 'x': 120.0, 'y': 124.0,
+        'cell': 'w_ridgemere_1_0', 'x': 104.5, 'y': 149.5,
         'kind': 'landmark', 'name': 'The Northgate Bridge & Palisade',
         'description': 'Ridgemere\'s fortified stone gatehouse and timber bridge spanning the northern approach.',
         'examine': 'Iron-shod gate beams, watch-lanterns, and a wide cobbled square where city proclamations are cried—and where sieges break.',
@@ -329,7 +329,7 @@ CAMPAIGN_LANDMARKS = [
     },
     {
         'id': 'poi_black_wolf_ambush_site',
-        'cell': 'w_ridgemere_6_5', 'x': 132.0, 'y': 116.0,
+        'cell': 'w_ridgemere_6_5', 'x': 141.5, 'y': 52.5,
         'kind': 'trailhead', 'name': 'The Ash-Stained Ambush Clearing',
         'description': 'A mist-hung clearing off the Greenholt road littered with shattered brigand weapons, faint dried crimson threads across their scruffs, and strange inward-turned claw marks.',
         'examine': 'Twelve armed brigands fell here in total silence—not cut down in a brawl, but killed with their own blades turned inward and faint crimson threads dried across their scruffs.',

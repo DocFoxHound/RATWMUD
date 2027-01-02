@@ -266,6 +266,44 @@ test('unified scent-interest points: sneaking wolves and scent-only landmarks sh
     assert.equal(s.discoveryBanner?.name, 'Buried Cache');
 });
 
+test('landmark inspection auto-approaches when out of reach and displays poiInspect card', () => {
+    const {state: s, commands} = testGame();
+    const lm = {
+        id: 'poi_sump_fighting_pits', name: 'The Sump Cellar Pits', kind: 'camp',
+        x: 22, y: 10, glyph: '◈', discovered: true, hasScent: true, hasLook: true, hasSearch: true, hasListen: true,
+    };
+    s.applySnapshot({
+        cell: {id: 'w_ridgemere_0_1', outdoors: true},
+        self: {id: 'self', name: 'Rowan', x: 10, y: 10},
+        entities: [{id: 'self', name: 'Rowan', kind: 'player', x: 10, y: 10}],
+        landmarks: [lm],
+    });
+    s.inspectLandmark('poi_sump_fighting_pits', 'examine_poi');
+    assert.equal(s.pendingPoi?.id, 'poi_sump_fighting_pits');
+    assert.deepEqual(commands.at(-1), {type: 'path', x: 22, y: 10});
+
+    // Arrive within reach: stops and sends examine_poi automatically.
+    s.applySnapshot({
+        cell: {id: 'w_ridgemere_0_1', outdoors: true},
+        self: {id: 'self', name: 'Rowan', x: 18, y: 10},
+        entities: [{id: 'self', name: 'Rowan', kind: 'player', x: 18, y: 10}],
+        landmarks: [lm],
+    });
+    assert.equal(s.pendingPoi, null);
+    assert.deepEqual(commands.at(-1), {type: 'action', action: 'examine_poi', target: 'poi_sump_fighting_pits'});
+
+    // Server sends structured poiInspect card; Escape dismisses it.
+    s.receiveEvent({
+        type: 'poiInspect', id: 'poi_sump_fighting_pits', name: 'The Sump Cellar Pits', kind: 'camp', glyph: '◈',
+        action: 'examine_poi', text: 'An open, sunken courtyard tucked behind the Sump warehouses.',
+        hasScent: true, hasLook: true, hasSearch: true, hasListen: true,
+    });
+    assert.equal(s.poiInspect?.name, 'The Sump Cellar Pits');
+    assert.ok(s.poiInspect?.text.includes('sunken courtyard'));
+    s.keyDown({code: 'Escape'});
+    assert.equal(s.poiInspect, null);
+});
+
 test('pace and known travel', () => {
     assert.deepEqual([0, 1, 2, 5, 6, 8, 9, 10].map(paceLabel), ['WALK', 'TROT', 'TROT', 'TROT', 'RUN', 'RUN', 'SPRINT', 'SPRINT']);
     const {state: s, commands, composer, painter} = testGame();

@@ -446,6 +446,11 @@ export class GameState {
     pendingTrade: {target: string; until: number} | null = null;
     openContainerId = '';
     pendingContainer: {id: string; x: number; y: number; until: number} | null = null;
+    pendingPoi: {id: string; action: string; x: number; y: number; until: number} | null = null;
+    poiInspect: {
+        id: string; name: string; kind: string; glyph: string; action: string; text: string;
+        hasScent: boolean; hasLook: boolean; hasSearch: boolean; hasListen: boolean; shownAt: number;
+    } | null = null;
     slashPick = 0;                          // The command/expression chosen in the popup above the box.
     slashDismissedAt = '';                  // Draft text at which the user hit Esc to hide the inline popup.
     stageCollapsed = false;                 // Whether the Scene Stage portrait strip at the foot of the map is tucked away.
@@ -1009,6 +1014,33 @@ export class GameState {
         if (this.modal === 'container' && !objects(s, 'containers').some(c => str(c, 'id') === this.openContainerId)) {
             this.modal = '';
             this.openContainerId = '';
+        }
+        // Walking over to a world landmark / POI: runs the chosen sense action once within inspect reach.
+        if (this.pendingPoi) {
+            const pending = this.pendingPoi;
+            const lm = this.landmarks.find(l => l.id === pending.id);
+            const me = this.entities.get(this.selfId);
+            const selfObj = obj(s, 'self');
+            const mx = selfObj && typeof selfObj.x === 'number' ? selfObj.x : me?.x;
+            const my = selfObj && typeof selfObj.y === 'number' ? selfObj.y : me?.y;
+            const tx = lm ? lm.x : pending.x, ty = lm ? lm.y : pending.y;
+            if (this.battle || this.clock > pending.until) {
+                this.pendingPoi = null;
+            } else if (mx !== undefined && my !== undefined && Math.hypot(mx - tx, my - ty) <= 5.5) {
+                this.pendingPoi = null;
+                this.send({type: 'stop'});
+                this.sendAction(pending.action, pending.id);
+            }
+        }
+        if (this.poiInspect) {
+            const me = this.entities.get(this.selfId);
+            const selfObj = obj(s, 'self');
+            const mx = selfObj && typeof selfObj.x === 'number' ? selfObj.x : me?.x;
+            const my = selfObj && typeof selfObj.y === 'number' ? selfObj.y : me?.y;
+            const lm = this.landmarks.find(l => l.id === this.poiInspect?.id);
+            if (this.battle || (mx !== undefined && my !== undefined && lm && Math.hypot(mx - lm.x, my - lm.y) > 12)) {
+                this.poiInspect = null;
+            }
         }
         this.applyFight();
     }
@@ -1719,6 +1751,25 @@ export class GameState {
             this.dialogueEvent(type, e);
             return;
         }
+        if (type === 'poiInspect') {
+            const text = str(e, 'text');
+            if (text) {
+                this.poiInspect = {
+                    id: str(e, 'id'),
+                    name: str(e, 'name', 'Landmark'),
+                    kind: str(e, 'kind', 'landmark'),
+                    glyph: str(e, 'glyph', '◈'),
+                    action: str(e, 'action', 'examine_poi'),
+                    text,
+                    hasScent: bool(e, 'hasScent'),
+                    hasLook: bool(e, 'hasLook', true),
+                    hasSearch: bool(e, 'hasSearch'),
+                    hasListen: bool(e, 'hasListen'),
+                    shownAt: this.clock,
+                };
+            }
+            return;
+        }
         if (type === 'reputation') {
             // Their name about town (doc 32, 1.4), as the residents who know them would put it.
             this.reputation = arr(e, 'lines').filter((l): l is string => typeof l === 'string');
@@ -1852,6 +1903,9 @@ export class GameState {
             if (/^(Your nose grows keener|Your .+ sharpened|You are now (sitting|lying|standing))/i.test(t)) {
                 if (/^(Your nose grows keener|Your .+ sharpened)/i.test(t)) this.showToast(t);
                 return;
+            }
+            if (/^Move closer to .+ first\.$/i.test(t)) {
+                this.showToast(t);
             }
         }
         if (beats.length) {
@@ -2341,6 +2395,19 @@ export class GameState {
         this.sendAction('listen');
     }
 
+    inspectLandmark(id: string, action: string) {
+        const lm = this.landmarks.find(l => l.id === id);
+        const me = this.entities.get(this.selfId);
+        if (lm && me && Math.hypot(me.x - lm.x, me.y - lm.y) > 5.8) {
+            this.pendingPoi = {id: lm.id, action, x: lm.x, y: lm.y, until: this.clock + 18};
+            this.send({type: 'path', x: lm.x, y: lm.y});
+            this.showToast(`Moving closer to ${lm.name}…`);
+            return;
+        }
+        this.pendingPoi = null;
+        this.sendAction(action, id);
+    }
+
     sendAction(action: string, target = '', extra: Json = {}) {
         // Introduce to a resident is the window's own (doc 84 §13.2, Phase 13): "I'm Kestrel." said there, and answered.
         if (action === 'introduce' && target && this.entities.get(target)?.kind === 'npc' && this.dialogueIntroduceServer()) {
@@ -2768,6 +2835,10 @@ export class GameState {
             if (this.contextTarget) {
                 if (wheelInGroup(this)) this.contextCategory = '';      // Back to the kinds first.
                 else this.contextTarget = '';
+                return true;
+            }
+            if (this.poiInspect) {
+                this.poiInspect = null;
                 return true;
             }
             if (this.chat) this.setChat(false);
@@ -3211,6 +3282,7 @@ export class GameState {
             this.movementPending = true;
             this.pendingTrade = null;
             this.pendingContainer = null;
+            this.pendingPoi = null;
             this.send({type: 'path', x: wx, y: wy});
             return 'map';
         }
@@ -3573,6 +3645,9 @@ export class GameState {
                 return;
             }
             else if (h.target === 'gather') this.activate({rect: rect(0, 0, 0, 0), action: 'gather', target: ''});
+            else if (h.target === 'examine_poi' || h.target === 'smell_poi' || h.target === 'search_poi' || h.target === 'listen_poi') {
+                this.inspectLandmark(this.contextTarget, h.target);
+            }
             else this.sendAction(h.target, this.contextTarget);
             this.contextTarget = '';
         } else if (['weather', 'wind', 'time', 'lighting', 'calendar', 'front'].includes(a)) {
