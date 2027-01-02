@@ -39,7 +39,7 @@ export class TutorialSpotlight {
         const tut = obj(obj(s.snapshot, 'self'), 'tutorial');
         const target = str(tut, 'highlight');
         const text = str(tut, 'highlightLabel');
-        if (!target || s.battle || (s.worldMap && !target.startsWith('world_map_'))) {
+        if (!target || (s.battle && target !== 'battle_gift_btn') || (s.worldMap && !target.startsWith('world_map_'))) {
             this.lastScrolledKey = '';
             show(this.root, false);
             return;
@@ -150,15 +150,32 @@ export class TutorialSpotlight {
             }
             return wrap([]);
         }
-        if (target === 'wheel:party') {
+        if (target === 'wheel:party' || target.startsWith('wheel:party:')) {
             if (s.modal) return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
+            const mate = target.startsWith('wheel:party:') ? target.slice(12) : 'pip';
+            const mateLabel = mate.charAt(0).toUpperCase() + mate.slice(1);
             // If radial wheel is open, spotlight Invite (inside Party group) or Party group on outer ring!
             const invite = this.queryDom('[data-tut="wheel:invite"]');
-            if (invite.length) return wrap(invite, 'Click Invite to add Pip to your party');
+            if (invite.length) return wrap(invite, `Click Invite to add ${mateLabel} to your party`);
             const partyGroup = this.queryDom('[data-tut="wheel:party"]');
             if (partyGroup.length) return wrap(partyGroup, 'Click Party');
-            // Otherwise spotlight Pip on the world map so the player knows who to right-click!
-            return this.resolveTarget('npc:pip', defaultLabel);
+            // Otherwise spotlight the companion on the world map so the player knows who to right-click!
+            return this.resolveTarget(`npc:${mate}`, defaultLabel);
+        }
+        if (target === 'giftwork_btn') {
+            const gbtn = this.queryDom('[data-tut="giftwork_btn"]');
+            if (gbtn.length) return wrap(gbtn, defaultLabel || 'Click USE to channel your Gift', true);
+            const eq = this.queryDom('[data-tut="equipment_tab"]');
+            if (eq.length) return wrap(eq, 'Click EQUIPMENT & LOADOUT to view & channel your Gift', true);
+            if (s.modal && s.modal !== 'character' && s.modal !== 'status') {
+                return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
+            }
+            return wrap(this.queryDom('[data-tut="character_btn"]'), 'Open Character → Equipment & Loadout to channel your Gift');
+        }
+        if (target === 'battle_gift_btn') {
+            const gbtns = this.queryDom('[data-tut="battle_gift_btn"]');
+            if (gbtns.length) return wrap(gbtns, defaultLabel || 'Channel one of your Gifted combat abilities!');
+            return wrap([]);
         }
         if (target === 'character_btn') {
             if (s.modal && s.modal !== 'character' && s.modal !== 'status') {

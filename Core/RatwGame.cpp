@@ -388,7 +388,8 @@ Game::Game(Options options)
     world_.mayEnter = [this](const std::string& who, const std::string& cell) { return mayEnterPlace(who, cell); };
     // Healer clinics are instanced per player / party so players share clinic scenes cleanly with zero NPC schedule loops.
     world_.beforeDoorTransition = [this](const std::string& who, const Door& d) {
-        return enterHealerInstance(who, d) || enterKnucklebonesReckoning(who, d) || enterSumpCampaignInstance(who, d);
+        return enterHealerInstance(who, d) || enterKnucklebonesReckoning(who, d) ||
+               enterSumpCampaignInstance(who, d) || enterKeepersCampaignInstance(who, d);
     };
     world_.realClock = [] { return Game::now(); };                                  // (Practice's day: doc 49.)
     // A room scene starts Private in a rented place (doc 51, §5). (Residents' homes too, in the plan; but the world
@@ -3227,6 +3228,11 @@ bool Game::enterCharacter(Connection* c, const std::string& actor, const std::st
                 grantFindPipQuest(c, actor, true);
                 sendSnapshot(c);
             }
+            else if (player.origin == "gifted_keepers_clerk")
+            {
+                grantKeepersBridgeQuest(c, actor, true);
+                sendSnapshot(c);
+            }
         }
         else
         {
@@ -3781,7 +3787,8 @@ bool Game::makeWolf(Connection* c, const NewWolf& w)
             player.factionStanding[spec->faction] = spec->startingStanding;
         // Every fresh wolf starts with basic non-weapon travel gear — except Street Thief playing the opening tutorial,
         // who physically loots their starting kit out of Pip's Syndicate Stash Crate in Space 1 (and receives it on Skip).
-        const bool deferredTutorialKit = (w.origin == "normal_street_thief" && !w.skipTutorial);
+        const bool deferredTutorialKit =
+            ((w.origin == "normal_street_thief" || w.origin == "gifted_keepers_clerk") && !w.skipTutorial);
         if (!deferredTutorialKit)
         {
             if (world_.society().canCreate(newId, "satchel", 1))
@@ -3792,10 +3799,19 @@ bool Game::makeWolf(Connection* c, const NewWolf& w)
             if (world_.society().canCreate(newId, "leg_guards", 1))
             {
                 world_.society().create(newId, "leg_guards", 1, "starting travel kit");
-                player.worn["paws"] = "leg_guards";
+                // Earth wolves must keep bare paws on stone/soil to channel Earth combat Gifts!
+                if (w.family != "earth")
+                    player.worn["paws"] = "leg_guards";
             }
             if (world_.society().canCreate(newId, "meal", 2))
                 world_.society().create(newId, "meal", 2, "starting travel kit");
+            if (w.tier != "normal" && w.family == "water")
+            {
+                if (world_.society().canCreate(newId, "waterskin", 1))
+                    world_.society().create(newId, "waterskin", 1, "starting travel kit");
+                if (world_.society().canCreate(newId, "water", 2))
+                    world_.society().create(newId, "water", 2, "starting travel kit");
+            }
         }
     }
     World::applyBuild(player, w.build);
@@ -5654,7 +5670,9 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
     };
     const auto tutIt = tutorials_.find(id);
     const bool awaitingStashSatchel =
-        tutIt != tutorials_.end() && tutIt->second.origin == "normal_street_thief" && !tutIt->second.kitTaken;
+        tutIt != tutorials_.end() &&
+        (tutIt->second.origin == "normal_street_thief" || tutIt->second.origin == "gifted_keepers_clerk") &&
+        !tutIt->second.kitTaken;
     const bool hasRealSatchel = purse && Society::stock(*purse, "satchel") > 0;
     if (!hasRealSatchel && !awaitingStashSatchel)
         item("starter_satchel", "Shoulder satchel", "bag", "A small travel bag made for a wolf's shoulders.", true, 1);
@@ -7090,6 +7108,7 @@ void Game::command(Connection* c, const std::string& raw)
         if (result.ok)
         {
             record(Economy | Character, id);
+            onTutorialAction(id, "giftwork");
             if (const auto* a = gifts::ability(j.string("ability")))   // (A Gift used outside a fight: doc 58's storylines.)
             {
                 world_.recordEvent({"gift used", id, {}, player->cellId, 0, 0, a->family, 0, 0, a->id});
@@ -7703,7 +7722,7 @@ void Game::command(Connection* c, const std::string& raw)
                 return;
             }
             discoverLandmark(c, *player, *lm);
-            if (onSumpCampaignPoi(c, id, action, lm->id))
+            if (onSumpCampaignPoi(c, id, action, lm->id) || onKeepersCampaignPoi(c, id, action, lm->id))
             {
                 saveSoon();
                 return;
@@ -7788,7 +7807,7 @@ void Game::command(Connection* c, const std::string& raw)
                 return;
             }
             onFactionMissionNpcTalk(id, target);
-            if (trySumpCampaignTalk(c, id, target))
+            if (trySumpCampaignTalk(c, id, target) || tryKeepersCampaignTalk(c, id, target))
                 return;
             // Talk opens the dialogue window on the `talk` entry (doc 84 §13.1.3, Phase 12): everything a resident says
             // to a player is said there. (Before it, Docs/Design/29's talk target: what the player wrote next in chat went
@@ -8020,7 +8039,8 @@ void Game::command(Connection* c, const std::string& raw)
             {
                 if (!parties_.together(id, target))
                     parties_.addCompanion(id, {target, id, "story", 0, world_.calendarDays(), 0, false});
-                result = {true, "Pip joins your party.", {}};
+                const std::string mateName = world_.entity(target) ? world_.entity(target)->name : std::string("Your companion");
+                result = {true, mateName + " joins your party.", {}};
                 onTutorialAction(id, "party_joined");
                 sendSnapshot(c);
             }

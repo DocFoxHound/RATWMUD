@@ -113,6 +113,7 @@ function stableSelfKey(self: Json | null, includeVitals: boolean): unknown {
         strength: self.strength, dexterity: self.dexterity, constitution: self.constitution,
         intelligence: self.intelligence, wisdom: self.wisdom, charisma: self.charisma,
         grades: self.grades, traits: self.traits,
+        tutHighlight: str(obj(self, 'tutorial'), 'highlight'),
     };
     if (includeVitals) {
         out.health = Math.round(num(self, 'health', 100));
@@ -1239,13 +1240,23 @@ export class Dialogs {
                 : 'A Gift for work and for helping your side. Drawn on with mana.');
             el('div', 'small', box, `MANA · ${Math.floor(num(self, 'mana'))} / ${Math.floor(num(self, 'manaMax'))}`);
             // Its ways of working (doc 43): lent to a workshop near by, or used on oneself (Mend, Shortcut, Lighten Load...).
+            const tutHighlight = str(obj(self, 'tutorial'), 'highlight');
             for (const w of arr(self, 'giftWork').filter(isObject)) {
                 const row = el('div', 'gift-work', box);
                 el('span', 'gold', row, str(w, 'name'));
                 el('span', 'muted small', row, str(w, 'summary'));
-                if (bool(w, 'passive')) el('span', 'small sage', row, 'always');
-                else button(`USE · ${Math.round(num(w, 'mana'))}`, 'small', row, () => this.s.send({type: 'giftwork', ability: str(w, 'id')})).title =
-                    'Workshop Gifts are lent to the nearest workshop they help (within a few paces); the rest are for you.';
+                if (bool(w, 'passive') && tutHighlight !== 'giftwork_btn') {
+                    el('span', 'small sage', row, 'always');
+                } else {
+                    const b = button(bool(w, 'passive') ? 'ATTUNE · 0' : `USE · ${Math.round(num(w, 'mana'))}`, 'small', row, () => {
+                        this.s.send({type: 'giftwork', ability: str(w, 'id')});
+                        if (tutHighlight === 'giftwork_btn') this.s.modal = '';
+                    });
+                    b.dataset.tut = 'giftwork_btn';
+                    b.title = bool(w, 'passive')
+                        ? 'Focus your passive Gift insight on the Cathedral reliquary chest.'
+                        : 'Workshop Gifts are lent to the nearest workshop they help (within a few paces); the rest are for you.';
+                }
             }
             if (num(self, 'wardenAttention') > 0)
                 el('p', 'muted small', box, 'Others have seen your Quickened magic. Somewhere, it is being written down.');

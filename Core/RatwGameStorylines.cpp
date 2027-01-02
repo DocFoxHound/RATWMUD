@@ -229,6 +229,8 @@ Value Game::journalView(const std::string& viewer)
             continue;
         if (s->kind == "world" && s->source == "storykeeper" && s->templateId == "camp-sump-syndicate" && storylines_.find("sump-campaign-" + viewer))
             continue;
+        if (s->kind == "world" && s->source == "storykeeper" && s->templateId == "camp-old-stones" && storylines_.find("keepers-campaign-" + viewer))
+            continue;
         if (!open && ++ended > 10)
             continue;
         auto o = Value::object();
@@ -1317,6 +1319,8 @@ std::vector<Game::StoryChoice> Game::storyChoicesFor(const std::string& wolf, co
         if (s.source != "storykeeper" || !s.live())
             continue;
         if (s.kind == "world" && s.templateId == "camp-sump-syndicate" && storylines_.find("sump-campaign-" + wolf))
+            continue;
+        if (s.kind == "world" && s.templateId == "camp-old-stones" && storylines_.find("keepers-campaign-" + wolf))
             continue;
         for (const auto& o : s.offers.items())
             if (!npc.empty() && o.string("npc") == npc && storyOfferOpen(s, o, wolf))

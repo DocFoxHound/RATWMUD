@@ -51,7 +51,7 @@
     {
       "id": "heretic_hunters",
       "type": "switch",
-      "scope": "story",
+      "scope": "player",
       "note": "Warden Hunt interceptors dispatched against the Heretic."
     },
     {
@@ -69,7 +69,7 @@
     {
       "id": "barrow_foes",
       "type": "switch",
-      "scope": "story",
+      "scope": "player",
       "note": "Barrow scavengers confronted."
     },
     {
@@ -687,7 +687,7 @@
           "effect": {
             "kind": "title.give",
             "player": "$actor",
-            "title": "Keeper of the Sealed Canon",
+            "title": "Prelate of the Sealed Canon",
             "known": "realm",
             "days": 0
           }
@@ -782,7 +782,7 @@
           "effect": {
             "kind": "title.give",
             "player": "$actor",
-            "title": "Heretic of the Unredacted Word",
+            "title": "Voice of the Unredacted Truth",
             "known": "realm",
             "days": 0
           }

@@ -2348,7 +2348,8 @@ Result World::useWorkGift(const std::string& id, const std::string& ability, con
         return {false, "No such character.", {}};
     if (!a || a->family != e->gift || a->quickened != e->quickened || !a->work)
         return {false, "That isn't one of your Gift's ways of working.", {}};
-    if (a->kind == "passive")
+    const bool keepersTut = e->cellId.rfind("inst_keepers_", 0) == 0;
+    if (a->kind == "passive" && !keepersTut)
         return {false, a->name + " is always with you.", {}};
     if (inBattle(id))
         return {false, "Not in a fight.", {}};
@@ -2359,12 +2360,28 @@ Result World::useWorkGift(const std::string& id, const std::string& ability, con
     const std::string key = id + "|" + ability;
     const bool lend = std::any_of(lends().begin(), lends().end(), [&](const Lend& l) { return ability == l.ability; });
     const double rest = lend ? 600 : 60;            // (A workshop once in ten minutes; the rest once a minute.)
-    if (const auto at = workGiftAt_.find(key); at != workGiftAt_.end() && time_ - at->second < rest)
-        return {false, a->name + " needs a moment more (" + whole(rest - (time_ - at->second)) + " s).", {}};
+    if (!keepersTut)
+        if (const auto at = workGiftAt_.find(key); at != workGiftAt_.end() && time_ - at->second < rest)
+            return {false, a->name + " needs a moment more (" + whole(rest - (time_ - at->second)) + " s).", {}};
     const auto spend = [&] {
-        e->mana -= a->mana;
+        e->mana = std::max(0.0, e->mana - a->mana);
         workGiftAt_[key] = time_;
     };
+    if (keepersTut)
+    {
+        spend();
+        const std::string fam = e->gift;
+        std::string prose = "You channel " + a->name + " against the swollen Cathedral reliquary chest—the rusted iron clasp gives a sharp click and pops free.";
+        if (fam == "fire") prose = "Holding your breath, you press gentle " + a->name + " heat into the swollen wax and rusted clasp—steam hisses off the iron and the latch springs open.";
+        else if (fam == "earth") prose = "Bracing bare paws against the Cathedral flagstones, you send " + a->name + " through the stone—sensing the warped iron pin inside the reliquary lock until it clicks free.";
+        else if (fam == "water") prose = "Drawing moisture from the damp oak lid with " + a->name + ", you coax the swollen timber back to true until the rusted reliquary latch slips open.";
+        else if (fam == "wind") prose = "Drawing a long, steady breath, you focus " + a->name + " across the damp scroll-chest—dry air scours the moisture out of the seams until the clasp clicks loose.";
+        else if (fam == "sound") prose = "An open-throated hum rolls across the nave—your " + a->name + " vibrates the rusted reliquary pin at its exact pitch until the iron latch hops free.";
+        else if (fam == "blinker") prose = "With a crisp hop, your " + a->name + " flickers past the jammed outer hasp—popping the inner bolt straight open without cracking the red wax.";
+        else if (fam == "gravity") prose = "Tapping your paws rhythmically on the flagstones, you lift the iron weight off the warped hinges with " + a->name + "—the reliquary lid eases open smoothly.";
+        else if (fam == "seer") prose = "Your eyes go glassy as " + a->name + " settles over the chest—you trace the exact hairline catch beneath the swollen wax and unlatch it on the first try.";
+        return {true, prose, e->cellId};
+    }
     if (jointTakesGift(id, ability))
     {
         // At work with others: an angle of its own (doc 53, 4); at a maker's bench, a Gift that helps its trade lifts

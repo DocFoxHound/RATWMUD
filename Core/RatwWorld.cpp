@@ -2890,7 +2890,9 @@ bool World::playerDoorLocked(const Door& d) const
     if (endsIn("_inn") || endsIn("_alehouse") || endsIn("_tavern") ||
         d.targetCell == "r2_the_knucklebones" || d.targetCell == "r2_the_administrative_wing" ||
         d.targetCell == "r2_the_keep" || d.targetCell == "rm_the_watch_house" ||
-        d.targetCell == "rm_the_harbourmaster_s_office" || d.targetCell == "r2_the_records_office")
+        d.targetCell == "rm_the_harbourmaster_s_office" || d.targetCell == "r2_the_records_office" ||
+        d.targetCell == "r2_the_cathedral_of_ridgemere" || d.targetCell == "r2_the_cathedral_of_ridgemere_crypt" ||
+        d.targetCell == "warden_outpost_hall")
         return false;
     // Abbey infirmaries, Houses of Mending, healers, and apothecaries keep their doors open day and night
     // so injured wolves arriving after dark can always get tended!

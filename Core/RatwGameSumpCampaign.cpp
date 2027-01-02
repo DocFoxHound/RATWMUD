@@ -482,8 +482,15 @@ bool Game::trySumpCampaignTalk(Connection* c, const std::string& playerId, const
     const auto* findPip = storylines_.find("find-pip-" + playerId);
     const bool findPipActive = findPip && findPip->state == "running";
 
-    // 0. Starting Act I by speaking directly to Verrick Coalwhisker (only when Find Pip isn't still active!):
-    if (npcId == "rm_sump_broker_verrick" && !q && !findPipActive)
+    // Do not let Sump's direct Act I offer shadow an active Keepers campaign beat on Verrick!
+    const auto* kq = storylines_.find("keepers-campaign-" + playerId);
+    const bool keepersNeedsVerrick = kq && kq->state == "running" && !kq->steps.empty() &&
+        ((kq->steps[0].title.find("Act II") != std::string::npos && obDone(kq, 2) && !obDone(kq, 3)) ||
+         (kq->steps[0].title.find("Act IV") != std::string::npos && !obDone(kq, 0) &&
+          choiceOf(kq, "act4_branch") == "corrupt_verrick"));
+
+    // 0. Starting Act I by speaking directly to Verrick Coalwhisker (only when Find Pip / Keepers beat isn't active!):
+    if (npcId == "rm_sump_broker_verrick" && !q && !findPipActive && !keepersNeedsVerrick)
     {
         startSumpScene(
             c, playerId, "sump_start_act1", "The Sump Syndicate",
@@ -713,9 +720,11 @@ bool Game::trySumpCampaignTalk(Connection* c, const std::string& playerId, const
                 false, npcId);
             return true;
         }
-        // Gate Debt Collection offer until AFTER Act 1.1b (Orla Street Tax) so the two Orla scenes never collide!
+        // Gate Debt Collection offer until AFTER Act 1.1b (Orla Street Tax) AND never shadow Keepers Act 3.2 Shadow Path!
+        const bool keepersNeedsKestrel = kq && kq->state == "running" && !kq->steps.empty() &&
+            kq->steps[0].title.find("Act III") != std::string::npos && !obDone(kq, 0);
         const bool pastAct1Orla = q && (q->state == "completed" || sumpActOf(q) >= 2 || (sumpActOf(q) == 1 && obDone(q, 1)));
-        if (!dq && pastAct1Orla)
+        if (!dq && pastAct1Orla && !keepersNeedsKestrel)
         {
             startSumpScene(
                 c, playerId, "sump_side_debt_offer", "Underworld Job: Debt Collection",

@@ -1,0 +1,384 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "origin-keepers-novice",
+  "title": "By Candle and Ribbon (Keepers Novice Gifted Starting Quest)",
+  "prefix": "okn",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "space1_nave",
+  "quietAfterHours": 0,
+  "regions": [],
+  "tests": [
+    {
+      "name": "keepers-novice-full-arc",
+      "cohort": [
+        "wolf_gifted_test"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "day": 1,
+          "kind": "origin started",
+          "actor": "wolf_gifted_test",
+          "cell": "w_ridgemere_0_0",
+          "detail": "gifted_keepers_clerk"
+        },
+        {
+          "id": "e2",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_gifted_test",
+          "target": "keep_1_elara_motive",
+          "detail": "1"
+        },
+        {
+          "id": "e3",
+          "day": 1,
+          "kind": "gift used",
+          "actor": "wolf_gifted_test",
+          "cell": "r2_the_cathedral_of_ridgemere",
+          "detail": "kindle"
+        },
+        {
+          "id": "e4",
+          "day": 1,
+          "kind": "container looted",
+          "actor": "wolf_gifted_test",
+          "target": "vestry_chest",
+          "item": "satchel",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "e5",
+          "day": 1,
+          "kind": "party joined",
+          "actor": "wolf_gifted_test",
+          "target": "rm_agnes_wetley"
+        },
+        {
+          "id": "e6",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_gifted_test",
+          "target": "keep_2_broken_seal",
+          "detail": "0"
+        },
+        {
+          "id": "e7",
+          "day": 1,
+          "kind": "fight ends",
+          "actor": "wolf_gifted_test"
+        },
+        {
+          "id": "e8",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_gifted_test",
+          "target": "keep_3_thorne_grill",
+          "detail": "0"
+        },
+        {
+          "id": "e9",
+          "day": 1,
+          "kind": "conversation",
+          "actor": "wolf_gifted_test",
+          "target": "rm_archivist_elara",
+          "cell": "r2_the_records_office"
+        },
+        {
+          "id": "e10",
+          "day": 1,
+          "kind": "conversation",
+          "actor": "wolf_gifted_test",
+          "target": "rm_lionel_ropestack",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        }
+      ],
+      "expect": [
+        "space1_nave",
+        "space2_crypt",
+        "space3_inquisitor",
+        "bridge_lantern"
+      ],
+      "expectQuests": {
+        "lantern_inside_glass": {
+          "wolf_gifted_test": "done"
+        }
+      }
+    }
+  ],
+  "variables": [
+    {
+      "id": "gift_channeled",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player channeled their Gifted work ability onto the Cathedral reliquary chest."
+    },
+    {
+      "id": "agnes_in_party",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player invited Sister Agnes Wetley into their party."
+    },
+    {
+      "id": "crypt_scavengers_beaten",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player and Sister Agnes defeated the Relic Scavengers in the Cathedral Crypt."
+    }
+  ],
+  "quests": [
+    {
+      "id": "lantern_inside_glass",
+      "title": "A Lantern Inside the Glass",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "After surviving relic scavengers in the Cathedral crypt and drawing Inquisitor Thorne Ashveil's cold scrutiny, report privately to Archivist Elara Chalkwell at The Records Office and receive your formal Canonization commission from Abbot Lionel Ropestack.",
+      "objectives": [
+        {
+          "id": "elara_debrief",
+          "label": "Speak privately with Archivist Elara Chalkwell at The Records Office about the Cathedral crypt.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_archivist_elara"
+          }
+        },
+        {
+          "id": "lionel_commission",
+          "label": "Speak with Abbot Lionel Ropestack inside The Cathedral of Ridgemere to receive your Canonization commission.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_lionel_ropestack"
+          },
+          "after": [
+            "elara_debrief"
+          ]
+        }
+      ],
+      "rewards": []
+    }
+  ],
+  "phases": [
+    {
+      "id": "space1_nave",
+      "triggers": [
+        {
+          "id": "start_keepers",
+          "audience": "participant",
+          "on": "origin started",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "instance.enter",
+                "player": "$actor",
+                "template": "r2_the_cathedral_of_ridgemere",
+                "weather": "rain"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "screen.fade",
+                "player": "$actor",
+                "mode": "in",
+                "title": "BY CANDLE AND RIBBON",
+                "durationMs": 1800
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Archivist Elara Chalkwell",
+                "text": "/amused Still bent over the vellum after vespers? Tell me honestly, clerk: why did a Gifted wolf take the gray robes of the Keepers?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "motive_answered",
+          "audience": "participant",
+          "on": "cutscene reply",
+          "match": {
+            "target": "keep_1_elara_motive"
+          },
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "giftwork_btn",
+                "label": "Open Character and click USE / ATTUNE to channel your Gift on the damp reliquary chest"
+              }
+            }
+          ]
+        },
+        {
+          "id": "gift_used_nave",
+          "audience": "participant",
+          "on": "gift used",
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "gift_channeled"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "crate",
+                "label": "Collect your clerk's kit from the Vestry Supply Chest"
+              }
+            }
+          ]
+        },
+        {
+          "id": "vestry_looted",
+          "audience": "participant",
+          "on": "container looted",
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "wheel:party:agnes",
+                "label": "Right-click Sister Agnes Wetley -> Party -> Invite"
+              }
+            }
+          ]
+        },
+        {
+          "id": "agnes_joined",
+          "audience": "participant",
+          "on": "party joined",
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "agnes_in_party"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "sound.play",
+                "player": "$actor",
+                "cue": "doorRattle"
+              }
+            },
+            {
+              "do": "enter",
+              "phase": "space2_crypt"
+            }
+          ]
+        }
+      ],
+      "journal": "Space 1 (Cathedral Nave): Archivist Elara Chalkwell and Sister Agnes Wetley welcome the Gifted novice, observe their Gift Tell, guide them through channeling their Gifted work ability onto the swollen reliquary chest, gather their clerk kit from the Vestry Chest, and invite Agnes into their party.",
+      "effects": [],
+      "exits": []
+    },
+    {
+      "id": "space2_crypt",
+      "triggers": [
+        {
+          "id": "seal_found",
+          "audience": "participant",
+          "on": "cutscene reply",
+          "match": {
+            "target": "keep_2_broken_seal"
+          },
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "sound.play",
+                "player": "$actor",
+                "cue": "doorKnock"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "battle_gift_btn",
+                "label": "Channel one of your Gifted combat abilities on the fight bar!"
+              }
+            }
+          ]
+        },
+        {
+          "id": "crypt_fight_won",
+          "audience": "participant",
+          "on": "fight ends",
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "crypt_scavengers_beaten"
+            },
+            {
+              "do": "enter",
+              "phase": "space3_inquisitor"
+            }
+          ]
+        }
+      ],
+      "journal": "Space 2 (Cathedral Crypt): The player and Sister Agnes use Smell/Listen to uncover a broken silver-eyed pre-Concord seal, decide how to handle it, and defeat two hooded Relic Scavengers in a guided 2v2 Gifted tactical combat.",
+      "effects": [],
+      "exits": []
+    },
+    {
+      "id": "space3_inquisitor",
+      "triggers": [
+        {
+          "id": "thorne_answered",
+          "audience": "participant",
+          "on": "cutscene reply",
+          "match": {
+            "target": "keep_3_thorne_grill"
+          },
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "screen.fade",
+                "player": "$actor",
+                "mode": "title",
+                "title": "RUN AGAINST THE WORLD",
+                "durationMs": 2200
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "quest.start",
+                "player": "$actor",
+                "quest": "lantern_inside_glass"
+              }
+            },
+            {
+              "do": "enter",
+              "phase": "bridge_lantern"
+            }
+          ]
+        }
+      ],
+      "journal": "Space 3 (The Inquisitor's Shadow): Abbot Lionel Ropestack and Concord Inquisitor Thorne Ashveil confront the player in the Cathedral Nave over active Giftwork in the crypt, ending with a title card transition into live Ridgemere and granting the Bridge Quest A Lantern Inside the Glass.",
+      "effects": [],
+      "exits": []
+    },
+    {
+      "id": "bridge_lantern",
+      "triggers": [],
+      "journal": "Bridge Quest (A Lantern Inside the Glass): Debrief privately with Archivist Elara Chalkwell at The Records Office and receive your Canonization commission from Abbot Lionel Ropestack to launch Act I: Dust and Ribbons.",
+      "effects": [],
+      "exits": []
+    }
+  ]
+}

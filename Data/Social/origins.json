@@ -41,6 +41,47 @@
         "Parties & Sneaking: Invite Pip to your party and toggle SNEAK [X] below the map (sneaking wolves show [W]).",
         "Injuries: Severe wounds limit your max speed to half until healed or tended — inspect them in Character."
       ]
+    },
+    {
+      "id": "gifted_keepers_clerk",
+      "tier": "gifted",
+      "warden": false,
+      "name": "Keepers Novice",
+      "region": "Ridgemere — The Cathedral",
+      "summary": "Begin as an ink-stained Gifted clergy clerk inside Ridgemere Cathedral after vespers alongside Sister Agnes Wetley. Master your Gift's Tell, mana, work channeling, and tactical Gift combat before stepping into the Canonization Project.",
+      "background": "Sworn as a Gifted novice clerk of the Keepers of the Old Stones, tending ancient red-ribboned scrolls beneath Ridgemere Cathedral.",
+      "teaches": [
+        "Gifted Work Channeling, Mana & Tells (Character → Equipment & Loadout → Gift)",
+        "Combining Senses & Gift in Cathedral Crypt investigation",
+        "Tactical Gifted Combat alongside a party ally"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_0_0",
+          "x": 231.0,
+          "y": 175.0,
+          "label": "Ridgemere — Outside The Cathedral of Ridgemere"
+        }
+      ],
+      "welcome": "Tallow candlelight flickers along the high limestone nave of Ridgemere Cathedral as evening rain taps the leaded glass.",
+      "faction": "old_stones_circle",
+      "factionName": "Keepers of the Old Stones",
+      "startingStanding": 12,
+      "hq": "The Cathedral of Ridgemere & The Records Office",
+      "questTitle": "By Candle and Ribbon",
+      "firstObjective": "Attend Archivist Elara Chalkwell and Sister Agnes Wetley in the Cathedral Nave.",
+      "firstAction": "",
+      "firstActionLabel": "",
+      "starterKit": [
+        "Satchel (from Vestry Chest)",
+        "Leg guards & paw boots (from Vestry Chest)",
+        "2× Prepared meal (Inventory)"
+      ],
+      "lessons": [
+        "Giftwork & Tells: Open Character → Equipment & Loadout to inspect your Gift's Tell, mana pool, and work abilities.",
+        "Tactical Gift Combat: Use your family's combat Gift buttons on the fight bar to swing battles alongside allies.",
+        "Choices Matter: Your motive, how you handle the broken silver-eyed seal, and how you answer Inquisitor Thorne echo across Acts I–IV."
+      ]
     }
   ]
 }

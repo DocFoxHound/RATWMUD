@@ -2159,7 +2159,8 @@ class Game
         double phaseAt = 0.0, spottedGraceUntil = 0.0, alertUntil = 0.0;
         double hiddenSeconds = 0.0, sensesSeconds = 0.0, lastSnapshotPush = 0.0;
         bool playerLocked = false, usedListen = false, usedSmell = false, pipFleeing = false, kitTaken = false;
-        bool modalCheckedInjuries = false, partyInvited = false, unwinnableFight = false, journalRead = false;
+        bool modalCheckedInjuries = false, partyInvited = false, unwinnableFight = false, journalRead = false, usedGift = false;
+        std::map<std::string, std::string> extraChoices;
         int spottedCount = 0, lastReply = -1;
         std::string partnerId, crumId, verrickId, containerId, alertGuardId;
         std::vector<std::string> guardIds;
@@ -2214,6 +2215,31 @@ class Game
     bool enterSumpCampaignInstance(const std::string& playerId, const Door& door);
     void sumpCampaignTick(double real);
     bool onSumpCampaignReply(Connection* c, const std::string& playerId, int index);
+    // Keepers of the Old Stones: Gifted Opening ("By Candle and Ribbon"), Bridge ("A Lantern Inside the Glass"),
+    // Main Campaign ("The Gospel of Fire or Silence", Acts I-IV), and 3 Clerical Sidequests.
+    storylines::Marker keepersNpcMarker(const std::string& npcId, const std::string& label, double radius = 0.0) const;
+    storylines::Marker keepersLandmarkMarker(const std::string& lmId, const std::string& label, double radius = 0.0) const;
+    void awardKeepersReward(Connection* c, const std::string& playerId, int standingDelta, const std::string& reason,
+                            int copperBonus = 0, const std::string& itemId = {}, const std::string& itemTag = {},
+                            const std::string& itemName = {}, const std::string& titleText = {},
+                            const std::string& factionKey = {});
+    bool startKeepersTutorial(Connection* c, const std::string& playerId);
+    void grantKeepersBridgeQuest(Connection* c, const std::string& playerId, bool announce = true);
+    void finishKeepersTutorial(Connection* c, const std::string& playerId, bool skipped);
+    bool onKeepersTutorialAction(const std::string& playerId, const std::string& action);
+    bool onKeepersTutorialReply(Connection* c, const std::string& playerId, int index);
+    void keepersTutorialTick(double real);
+    void refreshKeepersCampaignMarker(storylines::Storyline& q);
+    void startKeepersCampaignAct(Connection* c, const std::string& playerId, int act, bool announce = true);
+    void startKeepersScene(Connection* c, const std::string& playerId, const std::string& sceneId,
+                           const std::string& title, const std::string& speaker, const std::string& speakerId,
+                           const std::string& text, std::vector<std::string> choices = {}, bool noPortrait = false,
+                           const std::string& partnerId = {});
+    bool tryKeepersCampaignTalk(Connection* c, const std::string& playerId, const std::string& npcId);
+    bool onKeepersCampaignPoi(Connection* c, const std::string& playerId, const std::string& action, const std::string& lmId);
+    bool enterKeepersCampaignInstance(const std::string& playerId, const Door& door);
+    void keepersCampaignTick(double real);
+    bool onKeepersCampaignReply(Connection* c, const std::string& playerId, int index);
     void tutorialSpeak(const std::string& npcId, const std::string& line);
     void tutorialClearCutscene(TutorialInstance& inst);
     void tutorialShowCutscene(TutorialInstance& inst, const std::string& id, const std::string& speaker,

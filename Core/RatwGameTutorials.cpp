@@ -212,7 +212,7 @@ Vec2 healerDutySpotFor(const std::string& cellId)
 
 bool Game::hasPlayableTutorial(const std::string& originId)
 {
-    return originId == "normal_street_thief";
+    return originId == "normal_street_thief" || originId == "gifted_keepers_clerk";
 }
 
 bool Game::tutorialLocked(const std::string& playerId) const
@@ -280,6 +280,8 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
 {
     if (!hasPlayableTutorial(originId))
         return false;
+    if (originId == "gifted_keepers_clerk")
+        return startKeepersTutorial(c, playerId);
     auto* player = world_.entity(playerId);
     if (!player)
         return false;
@@ -600,6 +602,8 @@ void Game::onTutorialUiEvent(const std::string& playerId, const std::string& eve
 
 void Game::onTutorialAction(const std::string& playerId, const std::string& action)
 {
+    if (onKeepersTutorialAction(playerId, action))
+        return;
     auto it = tutorials_.find(playerId);
     if (it == tutorials_.end())
         return;
@@ -729,6 +733,10 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
     if (it == tutorials_.end())
         return;
     if (it->second.step == 20 && onSumpCampaignReply(c, playerId, index))
+        return;
+    if (it->second.step >= 21 && it->second.step <= 23 && onKeepersTutorialReply(c, playerId, index))
+        return;
+    if (it->second.step == 24 && onKeepersCampaignReply(c, playerId, index))
         return;
     auto& inst = it->second;
     if (!inst.cutActive)
@@ -1622,19 +1630,24 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
     auto it = tutorials_.find(playerId);
     if (it == tutorials_.end())
         return;
+    if (it->second.origin == "gifted_keepers_clerk")
+    {
+        finishKeepersTutorial(c, playerId, skipped);
+        return;
+    }
     const TutorialInstance inst = it->second;
     tutorials_.erase(it);
     world_.endTutorialBattle(playerId);
     if (!inst.partnerId.empty())
     {
         parties_.releaseCompanion(inst.partnerId);
-        if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0)
+        if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0 || inst.partnerId.rfind("inst_keepers_", 0) == 0)
             world_.removeInstanceNpc(inst.partnerId);
     }
-    if (inst.crumId.rfind("inst_sump_", 0) == 0)
+    if (inst.crumId.rfind("inst_sump_", 0) == 0 || inst.crumId.rfind("inst_keepers_", 0) == 0)
         world_.removeInstanceNpc(inst.crumId);
     for (const auto& g : inst.guardIds)
-        if (g.rfind("inst_sump_", 0) == 0)
+        if (g.rfind("inst_sump_", 0) == 0 || g.rfind("inst_keepers_", 0) == 0)
             world_.removeInstanceNpc(g);
 
     // Ensure the player never misses their starting kit if they skipped early.
@@ -1741,19 +1754,25 @@ void Game::abandonPlayableTutorial(const std::string& playerId)
     auto it = tutorials_.find(playerId);
     if (it == tutorials_.end())
         return;
+    // Disconnecting during the Keepers Gifted opening grants starter kit + Bridge Quest safely!
+    if (it->second.origin == "gifted_keepers_clerk" && it->second.step >= 21 && it->second.step <= 23)
+    {
+        finishKeepersTutorial(clientOf(playerId), playerId, true);
+        return;
+    }
     const TutorialInstance inst = it->second;
     tutorials_.erase(it);
     world_.endTutorialBattle(playerId);
     if (!inst.partnerId.empty())
     {
         parties_.releaseCompanion(inst.partnerId);
-        if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0)
+        if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0 || inst.partnerId.rfind("inst_keepers_", 0) == 0)
             world_.removeInstanceNpc(inst.partnerId);
     }
-    if (inst.crumId.rfind("inst_sump_", 0) == 0)
+    if (inst.crumId.rfind("inst_sump_", 0) == 0 || inst.crumId.rfind("inst_keepers_", 0) == 0)
         world_.removeInstanceNpc(inst.crumId);
     for (const auto& g : inst.guardIds)
-        if (g.rfind("inst_sump_", 0) == 0)
+        if (g.rfind("inst_sump_", 0) == 0 || g.rfind("inst_keepers_", 0) == 0)
             world_.removeInstanceNpc(g);
     if (const auto* p = world_.entity(playerId); p && p->cellId.rfind("inst_", 0) == 0)
     {
@@ -1762,7 +1781,11 @@ void Game::abandonPlayableTutorial(const std::string& playerId)
         if (!inst.returnCell.empty() && world_.findWalkableNear(inst.returnCell, inst.returnPos, destPos) &&
             world_.teleport(playerId, inst.returnCell, destPos.x, destPos.y).ok)
         {
-            world_.removeInstanceCell(oldInst);
+            bool anyLeft = false;
+            for (const Entity* e : world_.entitiesIn(oldInst))
+                if (e && !e->npc) { anyLeft = true; break; }
+            if (!anyLeft)
+                world_.removeInstanceCell(oldInst);
         }
     }
 }
@@ -2100,6 +2123,8 @@ void Game::tutorialTick(double real)
     healerArrivalTick(real);
     findPipQuestTick(real);
     sumpCampaignTick(real);
+    keepersTutorialTick(real);
+    keepersCampaignTick(real);
     if (tutorials_.empty())
         return;
 
@@ -3168,20 +3193,31 @@ json::Value Game::tutorialView(const std::string& playerId) const
         loc = "Ridgemere — Wharf Warehouse Alley";
     else if (inst.origin == "find_pip_knucklebones")
         loc = "The Knucklebones";
-    else if (inst.step == 20)
+    else if (inst.step == 20 || inst.step == 24)
     {
         if (const auto* sc = world_.cell(inst.cellId); sc && !sc->name.empty())
             loc = sc->name;
         else
             loc = "Ridgemere";
     }
+    else if (inst.step == 21 || inst.step == 23)
+        loc = "The Cathedral of Ridgemere";
+    else if (inst.step == 22)
+        loc = "The Cathedral of Ridgemere, the crypt";
     o.add("location", loc);
     o.add("subtitle", inst.step == 20
                           ? "The Velvet Noose"
-                          : ((inst.origin == "find_pip_healer" || inst.origin == "find_pip_body" || inst.origin == "find_pip_knucklebones")
-                                 ? "Find Pip"
-                                 : "Sump Thief Opening"));
-    o.add("step", inst.step + 1);
+                          : inst.step == 24
+                                ? "The Gospel of Fire or Silence"
+                                : (inst.step >= 21 && inst.step <= 23)
+                                      ? "By Candle and Ribbon"
+                                      : ((inst.origin == "find_pip_healer" || inst.origin == "find_pip_body" || inst.origin == "find_pip_knucklebones")
+                                             ? "Find Pip"
+                                             : "Sump Thief Opening"));
+    const int shownStep = (inst.step >= 21 && inst.step <= 23) ? (inst.step - 20)
+                        : (inst.step == 20 || inst.step == 24) ? 1
+                        : (inst.step + 1);
+    o.add("step", shownStep);
     o.add("totalSteps", inst.totalSteps);
     o.add("locked", inst.playerLocked);
     if (!inst.prompt.empty())
@@ -3240,13 +3276,21 @@ json::Value Game::tutorialView(const std::string& playerId) const
         }
         o.add("cutscene", std::move(cut));
     }
-    // Show glowing exit beacon on The Knucklebones door during Act 2's chase!
+    // Show glowing exit beacon on The Knucklebones door during Act 2's chase, or Crypt Stairs during Keepers Opening!
     if (inst.step == 1 && inst.subPhase == 10)
     {
         auto exit = json::Value::object();
         exit.add("x", 28.0);
         exit.add("y", 30.5);
         exit.add("label", "THE KNUCKLEBONES DOOR");
+        o.add("exit", std::move(exit));
+    }
+    else if (inst.step == 21 && inst.subPhase == 10)
+    {
+        auto exit = json::Value::object();
+        exit.add("x", 3.5);
+        exit.add("y", 16.0);
+        exit.add("label", "CRYPT STAIRS");
         o.add("exit", std::move(exit));
     }
     return o;
