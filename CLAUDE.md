@@ -22,3 +22,8 @@ Docs/Design/20-world-database.md, "Scratch servers".
 
 Don't start the real server (`tools/live.sh server ...`, `tools/server.sh --database ...`) unless the user asks: only
 one may run per world, and a second is refused.
+
+## Authoring opening quests & faction questlines
+
+Before building or overhauling any starting origin, bridge quest, or faction campaign (`Data/Storylines/ridgemere3/origins/`, `factions/camp-*.json`, or `Core/RatwGame*Campaign.cpp`), **read and follow [`Docs/Questline-authoring-handbook.md`](Docs/Questline-authoring-handbook.md)**. It defines the gold-standard quality bar (based on *Out of the Sump → Find Pip → The Velvet Noose*), canon & lore rules, dual-runtime + Story Maker parity invariants, lessons learned, and the mandatory 3-gate verification checklist (DB audit, independent adversarial audit, and live E2E playthrough).
+
