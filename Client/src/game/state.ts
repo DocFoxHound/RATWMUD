@@ -611,7 +611,7 @@ export class GameState {
         const reg = this.cellRegion.toLowerCase();
         if (reg.includes('ridgemere')) return true;
         const cid = this.cellId.toLowerCase();
-        if (cid.includes('ridgemere') || cid.startsWith('inst_sump_') || cid.startsWith('inst_knucklebones_')) return true;
+        if (cid.includes('ridgemere') || cid.startsWith('inst_sump_') || cid.startsWith('inst_knucklebones_') || cid.startsWith('inst_healer_')) return true;
         const cname = this.cellName.toLowerCase();
         return cname.includes('ridgemere') || cname.includes('the sump') || cname.includes('knucklebones');
     }

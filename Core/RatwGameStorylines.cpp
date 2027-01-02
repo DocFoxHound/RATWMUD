@@ -364,16 +364,55 @@ Value Game::trackedView(const std::string& viewer) const
             const auto at = s->current();
             if (at >= s->steps.size() || !s->steps[at].marker.set())
                 return {};
-            const auto& m = s->steps[at].marker;
+            const auto& st = s->steps[at];
+            const auto& m = st.marker;
             auto o = Value::object();
             o.add("storyline", s->id);
-            o.add("title", storyWords(viewer, s->steps[at].title));
+            o.add("title", storyWords(viewer, st.title));
             o.add("label", storyWords(viewer, m.label));
             o.add("cell", m.cell);
             o.add("x", m.x);
             o.add("y", m.y);
+            // Resolve absolute world coordinates even if the cell is indoor or not yet visited by this wolf!
             if (const auto* c = world_.cell(m.cell))
-                o.add("wx", c->worldX + m.x), o.add("wy", c->worldY + m.y);
+            {
+                if (c->outdoors)
+                {
+                    o.add("wx", c->worldX + m.x);
+                    o.add("wy", c->worldY + m.y);
+                }
+                else
+                {
+                    std::string outside;
+                    Vec2 doorAt;
+                    if (world_.streetDoor(m.cell, outside, doorAt))
+                        if (const auto* sc = world_.cell(outside))
+                        {
+                            o.add("wx", sc->worldX + doorAt.x);
+                            o.add("wy", sc->worldY + doorAt.y);
+                        }
+                }
+            }
+            // Show a general search-area zone (radius > 0) for search/check/investigate missions rather than spoiling a pinpoint!
+            double radius = m.radius;
+            if (radius <= 0.0)
+            {
+                std::string probe = m.label + " " + st.text;
+                for (const auto& ob : st.objectives)
+                    if (!ob.done())
+                        probe += " " + ob.line;
+                std::transform(probe.begin(), probe.end(), probe.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
+                const bool isAreaSearch =
+                    probe.find("search") != std::string::npos || probe.find("look around") != std::string::npos ||
+                    probe.find("ask around") != std::string::npos || probe.find("check around") != std::string::npos ||
+                    probe.find("check the ") != std::string::npos || probe.find("investigate") != std::string::npos ||
+                    probe.find("patrol") != std::string::npos || probe.find("track ") != std::string::npos ||
+                    probe.find("any sign of") != std::string::npos || probe.find("rumor") != std::string::npos;
+                if (isAreaSearch)
+                    radius = 55.0;
+            }
+            if (radius > 0.0)
+                o.add("radius", radius);
             return o;
         }
     return {};

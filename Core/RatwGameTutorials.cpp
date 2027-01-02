@@ -1165,7 +1165,7 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
         {
         case 1: // Player answered "What on earth happened to you?!" -> FREE HEAL + tailored response!
         {
-            inst.lastReply = index; // 0 = honest about Watch/Knucklebones, 1 = evasive, 2 = asked straight about Pip
+            inst.lastReply = index; // 0 = "wrong crowd", 1 = "don't want to talk about it"
             if (player)
             {
                 player->injuries.clear();
@@ -1182,29 +1182,23 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
 
             inst.subPhase = 2;
             inst.phaseAt = nowT;
+            const std::vector<std::string> nextChoices = {
+                "Thank you... I'm... I'm looking for my friend.",
+                "I appreciate the quiet. Has... anyone else come by tonight?",
+            };
             if (index == 0)
             {
                 tutorialShowCutscene(
-                    inst, "healer_react_honest", healerName, inst.partnerId,
-                    "/sad The Watch... at The Knucklebones? Old Crum's taproom? /concern Sit still—let me get these gashes washed and bound. You won't owe me a copper tonight. Our doors stay open for folk pulled out of the bay.",
-                    {"Thank you. My partner Pip was with me—did anyone bring him in, or mention seeing him?",
-                     "I owe you one. Do you know where folk pulled from the bay usually turn up?"});
-            }
-            else if (index == 1)
-            {
-                tutorialShowCutscene(
-                    inst, "healer_react_evade", healerName, inst.partnerId,
-                    "/doubt 'Wrong crowd,' with Watch-iron cuts across your ribs? /stern Keep your secrets if you must, pup—I'm a healer, not a magistrate. Hold still while I stitch you up. No charge tonight.",
-                    {"Thank you. I'm looking for my partner Pip—grey-brown coat, wiry runner. Have you heard anything?",
-                     "I appreciate the quiet. Have any other soaked, beat-up wolves come in off the water tonight?"});
+                    inst, "healer_react_crowd", healerName, inst.partnerId,
+                    "/sad Troubles down by the water have a way of leaving heavy marks... /concern Hold still while I wash and bind these gashes. Not a copper owed tonight—our doors stay open for folk dragged out of the bay.",
+                    nextChoices);
             }
             else
             {
                 tutorialShowCutscene(
-                    inst, "healer_react_pip", healerName, inst.partnerId,
-                    "/stern Hold still first or you'll bleed all over my clean floor! /concern There—warm salve, fresh linen, and not a copper owed. Now catch your breath... because you're not the first wolf bringing up a runner pulled from the water tonight.",
-                    {"Wait—who else mentioned him? Where is Pip?!",
-                     "Tell me everything you heard. Is he alive?"});
+                    inst, "healer_react_quiet", healerName, inst.partnerId,
+                    "/stern Fair enough—I'm a healer, not a magistrate. Keep your secrets, pup. /concern Just hold still while I get these cuts stitched and salved. No charge tonight.",
+                    nextChoices);
             }
             break;
         }
@@ -1212,23 +1206,17 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
         {
             inst.subPhase = 3;
             inst.phaseAt = nowT;
-            if (inst.lastReply == 0)
+            if (index == 0)
             {
                 tutorialShowCutscene(
-                    inst, "healer_clue_honest", healerName, inst.partnerId,
-                    "/concern Keep your voice down. Not an hour ago, a couple of dockhands from the Wharf hauled a soaked, limping runner off the pilings south of the fish-stalls—grey-brown coat, talking a mile a minute even with a split lip. /stern Said he was heading back toward the Rag Market and the Sump alleys to look for someone he left behind. Watch your back near The Knucklebones, though—if Crum gave you up once, the Watch'll be watching his door.");
-            }
-            else if (inst.lastReply == 1)
-            {
-                tutorialShowCutscene(
-                    inst, "healer_clue_evade", healerName, inst.partnerId,
-                    "/doubt Your partner, eh? /normal Well, I didn't patch him up myself, but a Wharf boatman stopped by earlier for cough-syrup and mentioned pulling a half-drowned grey-brown wolf off the south pilings not an hour ago. /concern Said the lad was bruised up bad, muttering about getting back to the Rag Market to find someone. Start down by the Wharf pilings or the Rag Market stalls if you want to catch his trail.");
+                    inst, "healer_clue_friend", healerName, inst.partnerId,
+                    "/concern Your friend? Wait—a wiry grey-brown wolf, bruised up and soaked to the bone? /normal I didn't tend him myself, but a Wharf boatman stopped in for salve not an hour ago and swore dockhands hauled a limping young runner matching that description off the south pilings by the fish-stalls. /stern Said he wouldn't stay put—limped straight off north toward the Rag Market and the Sump alleys looking for someone. Try the Wharf pilings or ask around the Rag Market.");
             }
             else
             {
                 tutorialShowCutscene(
-                    inst, "healer_clue_pip", healerName, inst.partnerId,
-                    "/concern Easy—from what I heard, he's breathing. /normal A Wharf boatman stopped in for salve an hour back and swore he fished a wiry grey-brown runner off the south pilings—bruised up, soaked to the bone, refusing to stay put. /stern Said he limped off north toward the Rag Market and the Sump looking for a friend. Check the Wharf pilings or ask around the Rag Market stalls.");
+                    inst, "healer_clue_quiet", healerName, inst.partnerId,
+                    "/doubt Looking for someone else pulled from the bay? /normal Nobody else came through my door, no—but a Wharf boatman stopped in for cough-syrup an hour back and mentioned hauling a soaked, bruised-up grey-brown runner off the south pilings near the fish-stalls. /concern Said the lad was muttering about heading back toward the Rag Market and the Sump alleys to find someone. If that's who you're after, check around the Wharf pilings and the Rag Market.");
             }
             break;
         }
@@ -1238,10 +1226,10 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             inst.phaseAt = nowT;
             tutorialShowCutscene(
                 inst, "healer_sendoff", healerName, inst.partnerId,
-                "/satisfied You're mended and steady on your paws again—take a breath before you go charging back into the rain. Bright One keep you, and bring your friend back in one piece.");
+                "/satisfied You're mended and steady on your paws again—take a breath before you head back into the rain. Bright One keep you, and I hope you find who you're looking for.");
             break;
         }
-        case 4: // Complete healer scene, unlock movement, and update the Find Pip Journal entry with the first clue!
+        case 4: // Complete healer scene, unlock movement, and update Find Pip Journal + World Map search area!
         {
             tutorialClearCutscene(inst);
             inst.playerLocked = false;
@@ -1259,18 +1247,20 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
                 st.text = savedHealerName + " tended your wounds free of charge and gave you your first lead: "
                           "not an hour ago, Wharf folk hauled a soaked, limping grey-brown runner matching Pip off the pilings south of the fish-stalls. "
                           "He was heading north toward the Rag Market and the Sump alleys looking for you.";
+                st.marker = {"w_ridgemere_0_1", "Search around the Wharf pilings & Rag Market for Pip", 212.0, 55.0, 65.0};
                 if (st.objectives.size() >= 2)
                 {
                     st.objectives[1].line = "Follow " + savedHealerName + "'s lead: check the south Wharf pilings and ask around the Rag Market and Sump for Pip.";
                 }
                 q->lastActivity = now();
+                storylines_.touch();
                 journalViews_.erase(playerId);
                 record(StoryBook);
             }
             updateMovementModes();
             if (c)
             {
-                system(c, "Journal updated: Find Pip — " + savedHealerName + " mended your wounds and pointed you toward the Wharf pilings and Rag Market to pick up Pip's trail.");
+                system(c, "Journal updated: Find Pip — " + savedHealerName + " mended your wounds and marked the Wharf pilings & Rag Market area on your World Map.");
                 sendSnapshot(c);
             }
             return;
@@ -1306,6 +1296,7 @@ void Game::grantFindPipQuest(Connection* c, const std::string& playerId, bool an
     storylines::Step st;
     st.title = "Find Pip";
     st.text = "You washed up cut and limping along the shoreline south of Ridgemere Bay. Your injuries cut your speed in half until tended or rested. Follow the shore north back into Ridgemere, tend your wounds at a healer or infirmary, and ask around the Sump and Rag Market for any word of Pip.";
+    st.marker = {"w_ridgemere_0_0", "Ridgemere Healers & Infirmaries", 250.0, 248.0, 75.0};
     storylines::Objective ob1;
     ob1.kind = "told";
     ob1.line = "Open the World Map (M), zoom in on Ridgemere, and head to a healer or infirmary to mend your injuries.";
@@ -1455,10 +1446,116 @@ void Game::abandonPlayableTutorial(const std::string& playerId)
     }
 }
 
+bool Game::enterHealerInstance(const std::string& playerId, const Door& door)
+{
+    const auto* srcCell = world_.cell(door.cellId);
+    const auto* targetCell = world_.cell(door.targetCell);
+    if (!srcCell || !srcCell->outdoors || !targetCell || targetCell->outdoors)
+        return false;
+    if (!isHealerCell(targetCell->id, targetCell->name))
+        return false;
+
+    // Shared instance key: players in the same party share one healer clinic instance; solo players get their own!
+    const auto* party = parties_.of(playerId);
+    const std::string groupKey = party ? party->id : playerId;
+    const std::string instId = "inst_healer_" + targetCell->id + "_" + groupKey;
+
+    const auto hasOpenFindPipHealer = [&](const std::string& who) {
+        const auto* q = storylines_.find("find-pip-" + who);
+        return q && !q->steps.empty() && !q->steps[0].objectives.empty() && !q->steps[0].objectives[0].done();
+    };
+    bool needNightHealer = hasOpenFindPipHealer(playerId);
+    if (!needNightHealer && party)
+        for (const auto& m : party->members)
+            if (hasOpenFindPipHealer(m))
+                needNightHealer = true;
+
+    const double hour = std::fmod(world_.calendarDays() * 24.0, 24.0);
+    const bool daytime = hour >= 6.0 && hour < 19.0;
+
+    if (!world_.cell(instId))
+    {
+        if (!world_.cloneIndoorInstance(targetCell->id, instId))
+            return false;
+
+        // Spawn a dedicated schedule-free instance healer NPC during daytime hours OR when the player/party still
+        // needs the Find Pip healer arrival scene (never respawning at night after that interaction is already done!).
+        if (daytime || needNightHealer)
+        {
+            const Entity* tmpl = nullptr;
+            for (const auto& cid : healerCandidatesFor(targetCell->id))
+            {
+                if (const auto* cand = world_.entity(cid))
+                {
+                    tmpl = cand;
+                    break;
+                }
+            }
+            const std::string npcId = "inst_healer_npc_" + instId;
+            const std::string npcName = tmpl ? tmpl->name : "Abbey Healer";
+            const Appearance npcLook = tmpl ? tmpl->appearance : sumpWolfLook(npcId, false, true);
+            const auto* ic = world_.cell(instId);
+            Vec2 spot = ic ? Vec2{ic->width * 0.5, ic->height * 0.5} : healerDutySpotFor(targetCell->id);
+            Vec2 walkable{};
+            if (world_.findWalkableNear(instId, spot, walkable))
+                spot = walkable;
+            if (std::hypot(spot.x - door.arrival.x, spot.y - door.arrival.y) < 2.2 && ic)
+            {
+                Vec2 alt{ic->width * 0.5, door.arrival.y < ic->height * 0.5 ? ic->height * 0.65 : ic->height * 0.35};
+                if (world_.findWalkableNear(instId, alt, walkable))
+                    spot = walkable;
+            }
+            auto& h = world_.addInstanceNpc(npcId, npcName, instId, spot,
+                                            std::atan2(door.arrival.y - spot.y, door.arrival.x - spot.x), npcLook);
+            h.description = tmpl ? tmpl->description : "A calm, lantern-lit healer tending the infirmary cots.";
+            h.age = tmpl ? tmpl->age : 48;
+            h.activity = daytime ? "tending the infirmary" : "tending the night watch";
+            h.pace = 2;
+        }
+    }
+
+    world_.cancelTravel(playerId);
+    const auto moved = world_.teleport(playerId, instId, door.arrival.x, door.arrival.y);
+    if (!moved.ok)
+        return false;
+    if (auto* p = world_.entity(playerId))
+    {
+        p->velocity = {};
+        p->path.clear();
+        if (const auto* ic = world_.cell(instId))
+            p->facing = std::atan2(ic->height * 0.5 - p->position.y, ic->width * 0.5 - p->position.x);
+    }
+    updateMovementModes();
+    if (auto* c = clientOf(playerId))
+        sendSnapshot(c);
+    return true;
+}
+
 void Game::healerArrivalTick(double real)
 {
     (void)real;
     const double nowT = world_.time();
+
+    // 1. Clean up any party-shared healer clinic instances that now have zero players inside.
+    std::vector<std::string> emptyClinics;
+    for (const auto& [cid, cell] : world_.cells())
+    {
+        if (cid.rfind("inst_healer_", 0) != 0)
+            continue;
+        bool occupied = false;
+        for (const Entity* e : world_.entitiesIn(cid))
+            if (e && !e->npc)
+            {
+                occupied = true;
+                break;
+            }
+        if (!occupied)
+            emptyClinics.push_back(cid);
+    }
+    for (const auto& cid : emptyClinics)
+        world_.removeInstanceCell(cid);
+
+    // 2. Launch the startled healer arrival & first-clue scene inside an instanced clinic for players on Find Pip!
     for (auto* conn : clients_)
     {
         if (!conn || conn->entityId.empty())
@@ -1467,48 +1564,9 @@ void Game::healerArrivalTick(double real)
         auto* player = world_.entity(playerId);
         if (!player || player->dead || world_.inBattle(playerId))
             continue;
-        const auto* cell = world_.cell(player->cellId);
-        if (!cell || cell->outdoors || !isHealerCell(cell->id, cell->name))
+        if (player->cellId.rfind("inst_healer_", 0) != 0)
             continue;
 
-        // 1. Guarantee an awake healer on duty inside any Ridgemere infirmary/healer even late at night!
-        Entity* healer = nullptr;
-        for (const Entity* e : world_.entitiesIn(cell->id))
-        {
-            if (e && e->npc && !e->dead && e->id != playerId)
-            {
-                healer = world_.entity(e->id);
-                break;
-            }
-        }
-        if (!healer)
-        {
-            for (const auto& cid : healerCandidatesFor(cell->id))
-            {
-                if (auto* cand = world_.entity(cid); cand && !cand->dead && !world_.inBattle(cid))
-                {
-                    Vec2 spot = healerDutySpotFor(cell->id);
-                    Vec2 walkable{};
-                    if (world_.findWalkableNear(cell->id, spot, walkable))
-                        spot = walkable;
-                    world_.teleport(cid, cell->id, spot.x, spot.y);
-                    cand->offstage = false;
-                    standUp(cand);
-                    cand->velocity = {};
-                    cand->path.clear();
-                    cand->activity = "tending the night watch";
-                    healer = cand;
-                    break;
-                }
-            }
-        }
-        else if (healer->posture == "lying" || healer->posture == "sitting")
-        {
-            standUp(healer);
-        }
-
-        // 2. If the player is on "Find Pip" with Objective 0 ("head to a healer or infirmary") still open,
-        //    launch the startled healer arrival & first-clue scripted scene!
         auto* q = storylines_.find("find-pip-" + playerId);
         if (!q || q->steps.empty() || q->steps[0].objectives.empty() || q->steps[0].objectives[0].done())
             continue;
@@ -1517,20 +1575,20 @@ void Game::healerArrivalTick(double real)
         {
             if (tit->second.origin == "find_pip_healer")
                 continue; // Already running!
-            // If they still had Act 4's World Map spotlight open when stepping into the healer, replace cleanly!
             if (tit->second.step == 3 && tit->second.subPhase >= 11)
                 tutorials_.erase(tit);
             else
                 continue;
         }
 
+        Entity* healer = world_.entity("inst_healer_npc_" + player->cellId);
         if (!healer)
             continue;
 
         TutorialInstance inst;
         inst.origin = "find_pip_healer";
         inst.title = "Find Pip";
-        inst.cellId = cell->id;
+        inst.cellId = player->cellId;
         inst.step = 10;
         inst.subPhase = 0;
         inst.totalSteps = 1;
@@ -1542,7 +1600,8 @@ void Game::healerArrivalTick(double real)
         player->velocity = {};
         player->path.clear();
         standUp(player);
-        world_.stop(healer->id);
+        healer->velocity = {};
+        healer->path.clear();
         standUp(healer);
         healer->facing = std::atan2(player->position.y - healer->position.y, player->position.x - healer->position.x);
 
@@ -2359,9 +2418,8 @@ void Game::tutorialTick(double real)
                     tutorialShowCutscene(
                         inst, "healer_startled", healer->name, healer->id,
                         "/surprise Bright One's mercy—come in, come in! Don't stand in the doorway dripping blood and bay-water! /concern What on earth happened to you?!",
-                        {"The Watch jumped us at The Knucklebones. They beat us down and dumped me in the bay.",
-                         "Bad night by the docks. I fell in with the wrong crowd—that's all you need to know.",
-                         "Never mind me—have you seen a wiry Sump runner named Pip? Grey-brown coat, crooked grin?"});
+                        {"I fell into some trouble with the wrong crowd...",
+                         "I don't want to talk about it."});
                     if (conn)
                         sendSnapshot(conn);
                 }

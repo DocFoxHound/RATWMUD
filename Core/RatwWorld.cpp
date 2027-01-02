@@ -2776,6 +2776,8 @@ void World::transition(Entity& a, const Door& d)
         stop(a.id);
         return;
     }
+    if (!a.npc && beforeDoorTransition && beforeDoorTransition(a.id, d))
+        return;
     if (!ensureLoaded(d.targetCell).ok)
         return;
     const auto* destination = cell(d.targetCell);
@@ -6974,6 +6976,44 @@ bool World::cloneInstanceRegion(const std::string& sourceCellId, const std::stri
     return true;
 }
 
+bool World::cloneIndoorInstance(const std::string& sourceCellId, const std::string& cellId)
+{
+    if (cellId.empty() || !ensureLoaded(sourceCellId).ok)
+        return false;
+    const auto* src = cell(sourceCellId);
+    if (!src || src->outdoors)
+        return false;
+    Cell c = *src;
+    c.id = cellId;
+    c.loaded = true;
+    cells_[cellId] = std::move(c);
+    cellsById_ = {};
+
+    // Copy outward doors from the source indoor cell so players leave cleanly back onto the real street.
+    std::vector<Door> newDoors;
+    for (const Door* orig : doorsIn(sourceCellId))
+    {
+        if (!orig || !orig->portal)
+            continue;
+        Door d = *orig;
+        d.id = "inst_door_" + cellId + "_" + orig->id;
+        d.cellId = cellId;
+        d.linkedDoor.clear();
+        d.locked = false;
+        d.open = true;
+        newDoors.push_back(std::move(d));
+    }
+    for (auto& d : newDoors)
+    {
+        const std::string did = d.id;
+        doors_[did] = std::move(d);
+    }
+    rebuildFixtureIndex();
+    views_.clear();
+    entitiesChanged();
+    return true;
+}
+
 bool World::setInstanceTile(const std::string& cellId, int x, int y, char glyph)
 {
     auto it = cells_.find(cellId);
@@ -7006,8 +7046,16 @@ void World::removeInstanceCell(const std::string& cellId)
     containers_.erase(std::remove_if(containers_.begin(), containers_.end(),
                                      [&](const WorldContainer& ct) { return ct.cellId == cellId; }),
                       containers_.end());
+    for (auto it = doors_.begin(); it != doors_.end();)
+    {
+        if (it->second.cellId == cellId)
+            it = doors_.erase(it);
+        else
+            ++it;
+    }
     cells_.erase(cellId);
     cellsById_ = {};
+    rebuildFixtureIndex();
     views_.clear();
     entitiesChanged();
 }

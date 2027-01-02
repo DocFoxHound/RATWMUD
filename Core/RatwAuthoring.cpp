@@ -403,6 +403,96 @@ struct EconomyRecords
         return true;
     }
 };
+// Rigid 90° clockwise rotation helpers for aligning indoor building layouts to match their exterior street door wall.
+void rotatePointCW(Vec2& p, int w, int h, int steps)
+{
+    steps = ((steps % 4) + 4) % 4;
+    if (steps == 1)
+        p = {double(h) - p.y, p.x};
+    else if (steps == 2)
+        p = {double(w) - p.x, double(h) - p.y};
+    else if (steps == 3)
+        p = {p.y, double(w) - p.x};
+}
+
+void rotateSpotCW(Spot& s, int w, int h, int steps)
+{
+    Vec2 p{s.x, s.y};
+    rotatePointCW(p, w, h, steps);
+    s.x = p.x;
+    s.y = p.y;
+}
+
+void rotateCellTilesCW(Cell& c, int steps)
+{
+    steps = ((steps % 4) + 4) % 4;
+    if (steps == 0)
+        return;
+    const int w = c.width, h = c.height;
+    const int nw = (steps % 2 == 1) ? h : w;
+    const int nh = (steps % 2 == 1) ? w : h;
+    if (c.tiles.size() == std::size_t(w) * std::size_t(h) && w > 0 && h > 0)
+    {
+        std::vector<Tile> out(std::size_t(nw) * std::size_t(nh));
+        for (int y = 0; y < h; ++y)
+        {
+            for (int x = 0; x < w; ++x)
+            {
+                int nx = x, ny = y;
+                if (steps == 1)
+                {
+                    nx = h - 1 - y;
+                    ny = x;
+                }
+                else if (steps == 2)
+                {
+                    nx = w - 1 - x;
+                    ny = h - 1 - y;
+                }
+                else if (steps == 3)
+                {
+                    nx = y;
+                    ny = w - 1 - x;
+                }
+                out[std::size_t(ny) * std::size_t(nw) + std::size_t(nx)] = c.tiles[std::size_t(y) * std::size_t(w) + std::size_t(x)];
+            }
+        }
+        c.tiles = std::move(out);
+    }
+    c.width = nw;
+    c.height = nh;
+}
+
+// Wall index: 0=N, 1=E, 2=S, 3=W (clockwise order so rotating 90° CW is simply (w + steps) % 4).
+int nearestWallIndex(int w, int h, double x, double y)
+{
+    const int ix = int(std::floor(x)), iy = int(std::floor(y));
+    const int dN = std::max(0, iy);
+    const int dS = std::max(0, h - 1 - iy);
+    const int dW = std::max(0, ix);
+    const int dE = std::max(0, w - 1 - ix);
+    int best = 0, bestD = dN;
+    if (dE < bestD) { best = 1; bestD = dE; }
+    if (dS < bestD) { best = 2; bestD = dS; }
+    if (dW < bestD) { best = 3; bestD = dW; }
+    return best;
+}
+
+// Expected interior wall when entering an outdoor door whose outward linked arrival sits on the street beside it.
+int expectedInteriorWall(const Door& extDoor, const Door& linkedIntDoor)
+{
+    const double dx = extDoor.position.x - linkedIntDoor.arrival.x;
+    const double dy = extDoor.position.y - linkedIntDoor.arrival.y;
+    if (std::abs(dx) < 0.2 && std::abs(dy) < 0.2)
+        return -1;
+    // Walking NORTH into a building (dy < 0) enters through its SOUTH wall (2).
+    // Walking SOUTH into a building (dy > 0) enters through its NORTH wall (0).
+    // Walking EAST into a building (dx > 0) enters through its WEST wall (3).
+    // Walking WEST into a building (dx < 0) enters through its EAST wall (1).
+    if (std::abs(dx) >= std::abs(dy))
+        return dx > 0 ? 3 : 1;
+    return dy > 0 ? 0 : 2;
+}
 } // namespace
 
 Result World::ensureLoaded(const std::string& cellId)
@@ -436,6 +526,8 @@ Result World::ensureLoaded(const std::string& cellId)
         const auto read = parseCell(input, cellId, full, false);
         if (!read.ok)
             return read;
+        if (const auto rotIt = cellRotations_.find(cellId); rotIt != cellRotations_.end() && rotIt->second != 0)
+            rotateCellTilesCW(full, rotIt->second);
         std::size_t tiles = full.tiles.size();
         for (const auto& k : kept)
             tiles += k.cell.tiles.size();
@@ -1264,6 +1356,130 @@ Result World::loadWorld(std::istream& input, const CellReader& readCell, const s
         if (!found)
             return reject("Merchant " + r.id + " has no open tile beside the counter for customers.");
     }
+    // Align every indoor building component (including multi-floor stairs) so its street door sits on the exact
+    // same compass wall inside the building as on the exterior street facade!
+    {
+        std::unordered_map<std::string, std::set<std::string>> indoorAdj;
+        std::unordered_map<std::string, std::vector<const Door*>> extDoorsInto;
+        for (const auto& [did, d] : candidate.doors_)
+        {
+            if (!d.portal || d.boundary)
+                continue;
+            const auto ci = candidate.cells_.find(d.cellId);
+            const auto ti = candidate.cells_.find(d.targetCell);
+            if (ci == candidate.cells_.end() || ti == candidate.cells_.end())
+                continue;
+            if (!ci->second.outdoors && !ti->second.outdoors)
+            {
+                indoorAdj[d.cellId].insert(d.targetCell);
+                indoorAdj[d.targetCell].insert(d.cellId);
+            }
+            else if (ci->second.outdoors && !ti->second.outdoors)
+            {
+                extDoorsInto[d.targetCell].push_back(&d);
+            }
+        }
+        std::set<std::string> visited;
+        for (const auto& [cid, cellVal] : candidate.cells_)
+        {
+            if (cellVal.outdoors || visited.count(cid))
+                continue;
+            std::vector<std::string> comp;
+            std::vector<std::string> stack{cid};
+            while (!stack.empty())
+            {
+                const std::string u = std::move(stack.back());
+                stack.pop_back();
+                if (!visited.insert(u).second)
+                    continue;
+                comp.push_back(u);
+                if (const auto adj = indoorAdj.find(u); adj != indoorAdj.end())
+                    for (const auto& v : adj->second)
+                        if (!visited.count(v))
+                            stack.push_back(v);
+            }
+            // Collect (expectedWall, actualWall) across all outdoor doors entering this building component.
+            std::vector<std::pair<int, int>> pairs;
+            for (const auto& u : comp)
+            {
+                const auto extIt = extDoorsInto.find(u);
+                if (extIt == extDoorsInto.end())
+                    continue;
+                const auto& tc = candidate.cells_.at(u);
+                for (const Door* extD : extIt->second)
+                {
+                    const auto ldIt = !extD->linkedDoor.empty() ? candidate.doors_.find(extD->linkedDoor) : candidate.doors_.end();
+                    if (ldIt == candidate.doors_.end())
+                        continue;
+                    const int exp = expectedInteriorWall(*extD, ldIt->second);
+                    if (exp < 0)
+                        continue;
+                    const int act = nearestWallIndex(tc.width, tc.height, ldIt->second.position.x, ldIt->second.position.y);
+                    pairs.emplace_back(exp, act);
+                }
+            }
+            if (pairs.empty())
+                continue;
+            int bestRot = 0;
+            int bestScore = 0;
+            for (const auto& [exp, act] : pairs)
+                bestScore += (act == exp);
+            for (int r = 1; r <= 3; ++r)
+            {
+                int score = 0;
+                for (const auto& [exp, act] : pairs)
+                    score += (((act + r) % 4) == exp);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestRot = r;
+                }
+            }
+            if (bestRot == 0)
+                continue;
+            // Apply rigid rotation bestRot to every cell, door, arrival, and roster spot in this component!
+            std::unordered_map<std::string, std::pair<int, int>> origSize;
+            for (const auto& u : comp)
+            {
+                auto& c = candidate.cells_.at(u);
+                origSize[u] = {c.width, c.height};
+                candidate.cellRotations_[u] = bestRot;
+                rotateCellTilesCW(c, bestRot);
+            }
+            for (auto& [did, d] : candidate.doors_)
+            {
+                if (const auto s = origSize.find(d.cellId); s != origSize.end())
+                    rotatePointCW(d.position, s->second.first, s->second.second, bestRot);
+                if (const auto s = origSize.find(d.targetCell); s != origSize.end())
+                    rotatePointCW(d.arrival, s->second.first, s->second.second, bestRot);
+            }
+            const auto rotSpot = [&](Spot& sp) {
+                if (const auto s = origSize.find(sp.cell); s != origSize.end())
+                    rotateSpotCW(sp, s->second.first, s->second.second, bestRot);
+            };
+            for (auto& r : roster.residents)
+            {
+                rotSpot(r.home);
+                rotSpot(r.work);
+                rotSpot(r.evening);
+                rotSpot(r.serve);
+                for (auto& w : r.wander)
+                    rotSpot(w);
+            }
+            for (auto& r : roster.unplaced)
+            {
+                rotSpot(r.home);
+                rotSpot(r.work);
+                rotSpot(r.evening);
+                rotSpot(r.serve);
+                for (auto& w : r.wander)
+                    rotSpot(w);
+            }
+            for (auto& [rid, route] : roster.routes)
+                for (auto& p : route.posts)
+                    rotSpot(p);
+        }
+    }
     for (const auto& r : roster.residents)
     {
         Entity e;
@@ -1288,6 +1504,13 @@ Result World::loadWorld(std::istream& input, const CellReader& readCell, const s
         candidate.society_.configure(roster);
     candidate.rebuildFixtureIndex();
     candidate.talkDialectOf_ = talkDialectOf_;      // (The talk library's, set before the world loads: doc 83.)
+    candidate.mayEnter = mayEnter;
+    candidate.beforeDoorTransition = beforeDoorTransition;
+    candidate.realClock = realClock;
+    candidate.accountOf = accountOf;
+    candidate.playerActive = playerActive;
+    candidate.partyTogether_ = partyTogether_;
+    candidate.partnered_ = partnered_;
     *this = std::move(candidate);
     indexRoads();
     furnishHomes();                                 // Every home's stores, from the start (doc 36).

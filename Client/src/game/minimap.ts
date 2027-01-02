@@ -381,25 +381,84 @@ export class MapRenderer {
             c.stroke();
             this.sceneMarks.push({x, y, text: `where your tie was${str(tieMark, 'place') ? `, at ${str(tieMark, 'place')}` : ''}`});
         }
-        // The tracked storyline's next place (doc 58, 1): a small diamond (at the map's edge when it lies beyond), and its
-        // words along the bottom.
+        // The tracked storyline's next place (doc 58, 1): a soft shaded search-area zone when `radius > 0`
+        // (for search / check / ask-around missions), or a crisp gold pinpoint diamond when a specific spot is given.
         const tracked = obj(obj(s.snapshot, 'self'), 'tracked');
-        const trackedPlace = tracked ? places.find(p => p.id === str(tracked, 'cell')) : undefined;
-        if (tracked && trackedPlace) {
-            const raw = [toX(trackedPlace.x + num(tracked, 'x')), toY(trackedPlace.y + num(tracked, 'y'))];
-            const x = Math.max(box.x + 6, Math.min(box.x + box.w - 6, raw[0])), y = Math.max(box.y + 6, Math.min(box.y + box.h - 18, raw[1]));
-            c.fillStyle = 'rgba(217,182,123,0.95)';
-            c.beginPath();
-            c.moveTo(x, y - 5);
-            c.lineTo(x + 4, y);
-            c.lineTo(x, y + 5);
-            c.lineTo(x - 4, y);
-            c.closePath();
-            c.fill();
-            const words = `◆ ${str(tracked, 'title')} · ${str(tracked, 'label')}`;
-            c.font = '10px sans-serif';
-            c.fillText(words.length > 46 ? words.slice(0, 45) + '…' : words, box.x + 4, box.y + box.h - 4);
-            this.sceneMarks.push({x, y, text: words});
+        if (tracked) {
+            const trackedPlace = places.find(p => p.id === str(tracked, 'cell'));
+            const twx = Number.isFinite(num(tracked, 'wx', NaN)) ? num(tracked, 'wx') : trackedPlace ? trackedPlace.x + num(tracked, 'x') : NaN;
+            const twy = Number.isFinite(num(tracked, 'wy', NaN)) ? num(tracked, 'wy') : trackedPlace ? trackedPlace.y + num(tracked, 'y') : NaN;
+            if (Number.isFinite(twx) && Number.isFinite(twy)) {
+                const rawX = toX(twx), rawY = toY(twy);
+                const radiusTiles = num(tracked, 'radius', 0);
+                const words = `◆ ${str(tracked, 'title')} · ${str(tracked, 'label')}`;
+                if (radiusTiles > 0) {
+                    const pr = Math.max(labels ? 18 : 10, radiusTiles * scale);
+                    const pulse = s.reducedMotion ? 1 : 0.78 + 0.22 * Math.sin(s.clock * 2.0);
+                    const inBox = rawX + pr >= box.x && rawX - pr <= box.x + box.w && rawY + pr >= box.y && rawY - pr <= box.y + box.h;
+                    c.save();
+                    if (inBox) {
+                        c.fillStyle = `rgba(217, 182, 123, ${(0.14 * pulse).toFixed(3)})`;
+                        c.beginPath();
+                        c.arc(rawX, rawY, pr, 0, Math.PI * 2);
+                        c.fill();
+                        c.strokeStyle = `rgba(246, 214, 134, ${(0.88 * pulse).toFixed(3)})`;
+                        c.lineWidth = labels ? 2 : 1.5;
+                        c.setLineDash([6, 4]);
+                        c.beginPath();
+                        c.arc(rawX, rawY, pr, 0, Math.PI * 2);
+                        c.stroke();
+                        c.setLineDash([]);
+                        if (labels) {
+                            const tag = str(tracked, 'label') || str(tracked, 'title');
+                            c.font = "600 11px 'RATW Sans', sans-serif";
+                            c.textAlign = 'center';
+                            c.textBaseline = 'middle';
+                            c.lineJoin = 'round';
+                            c.strokeStyle = 'rgba(8, 12, 13, 0.92)';
+                            c.lineWidth = 3.5;
+                            const ly = Math.max(box.y + 18, Math.min(box.y + box.h - 24, rawY - Math.min(pr * 0.45, 22)));
+                            const lx = Math.max(box.x + 80, Math.min(box.x + box.w - 80, rawX));
+                            c.strokeText(tag, lx, ly);
+                            c.fillStyle = '#ffe1a1';
+                            c.fillText(tag, lx, ly);
+                            c.textAlign = 'start';
+                        }
+                        this.sceneMarks.push({x: rawX, y: rawY, text: words});
+                    } else {
+                        // Off-screen search zone: gentle golden edge arrow pointing toward the search area.
+                        const ex = Math.max(box.x + 12, Math.min(box.x + box.w - 12, rawX));
+                        const ey = Math.max(box.y + 12, Math.min(box.y + box.h - 24, rawY));
+                        const ang = Math.atan2(rawY - ey, rawX - ex);
+                        const dx = Math.cos(ang), dy = Math.sin(ang);
+                        c.fillStyle = 'rgba(246, 214, 134, 0.92)';
+                        c.beginPath();
+                        c.moveTo(ex + dx * 8, ey + dy * 8);
+                        c.lineTo(ex - dy * 5, ey + dx * 5);
+                        c.lineTo(ex + dy * 5, ey - dx * 5);
+                        c.closePath();
+                        c.fill();
+                        this.sceneMarks.push({x: ex, y: ey, text: words});
+                    }
+                    c.restore();
+                } else {
+                    const x = Math.max(box.x + 6, Math.min(box.x + box.w - 6, rawX)), y = Math.max(box.y + 6, Math.min(box.y + box.h - 18, rawY));
+                    c.fillStyle = 'rgba(217,182,123,0.95)';
+                    c.beginPath();
+                    c.moveTo(x, y - 5);
+                    c.lineTo(x + 4, y);
+                    c.lineTo(x, y + 5);
+                    c.lineTo(x - 4, y);
+                    c.closePath();
+                    c.fill();
+                    this.sceneMarks.push({x, y, text: words});
+                }
+                if (!labels) {
+                    c.fillStyle = 'rgba(217,182,123,0.95)';
+                    c.font = '10px sans-serif';
+                    c.fillText(words.length > 46 ? words.slice(0, 45) + '…' : words, box.x + 4, box.y + box.h - 4);
+                }
+            }
         }
         // Discovered world landmarks: permanent gold diamond pins on the minimap & World Map.
         for (const pin of s.discoveredLandmarks) {

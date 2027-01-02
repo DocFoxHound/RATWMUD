@@ -1420,6 +1420,8 @@ class World
     std::map<std::string, std::set<std::pair<int, int>>> obstacles, shelters;
     // Who may go through a door into a place (Docs/Design/32, 5.2: a Chapter's rented rooms); unset, anyone may.
     std::function<bool(const std::string& who, const std::string& cell)> mayEnter;
+    // Optional intercept right before a player crosses a door (e.g., routing healer clinics into party-shared instances).
+    std::function<bool(const std::string& actorId, const Door& door)> beforeDoorTransition;
     // A fighter's turn: move to a tile (crawl one, when Downed), and act: "bite", "tend", "struggle", "flee", "wait".
     Result battleMove(const std::string& id, int x, int y);
     Result battleAct(const std::string& id, const std::string& action, const std::string& target = {});
@@ -2006,6 +2008,7 @@ class World
     bool cloneInstanceRegion(const std::string& sourceCellId, const std::string& cellId, const std::string& name,
                              const std::string& description, int x0, int y0, int width, int height,
                              Weather weather = Weather::Rain, double windDir = 0.25, double windStrength = 0.65);
+    bool cloneIndoorInstance(const std::string& sourceCellId, const std::string& cellId);
     void removeInstanceCell(const std::string& cellId);
     bool setInstanceTile(const std::string& cellId, int x, int y, char glyph);
     Entity& addInstanceNpc(const std::string& id, const std::string& name, const std::string& cellId, Vec2 pos, double facing,
@@ -2022,6 +2025,8 @@ class World
 
   private:
     std::function<bool(const std::string&, const std::string&)> partyTogether_;
+    // Rigid 90° clockwise rotation steps (0..3) applied to indoor cells whose street door disagreed with the exterior wall.
+    std::unordered_map<std::string, int> cellRotations_;
     // Reads one cell file named by the manifest into `text`; returns a problem, or "" on success.
     using CellReader = std::function<std::string(const std::string& relative, std::string& text)>;
     Result loadWorld(std::istream& input, const CellReader& readCell, const std::string& path);

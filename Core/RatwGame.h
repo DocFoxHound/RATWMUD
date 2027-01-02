@@ -2194,6 +2194,7 @@ class Game
     void abandonPlayableTutorial(const std::string& playerId);
     void tutorialTick(double real);
     void healerArrivalTick(double real);
+    bool enterHealerInstance(const std::string& playerId, const Door& door);
     void tutorialSpeak(const std::string& npcId, const std::string& line);
     void tutorialClearCutscene(TutorialInstance& inst);
     void tutorialShowCutscene(TutorialInstance& inst, const std::string& id, const std::string& speaker,

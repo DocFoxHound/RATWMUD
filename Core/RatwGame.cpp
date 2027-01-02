@@ -386,6 +386,8 @@ Game::Game(Options options)
 {
     // A Chapter's rented places are locked to all but its members and guests (doc 32, 5.2).
     world_.mayEnter = [this](const std::string& who, const std::string& cell) { return mayEnterPlace(who, cell); };
+    // Healer clinics are instanced per player / party so players share clinic scenes cleanly with zero NPC schedule loops.
+    world_.beforeDoorTransition = [this](const std::string& who, const Door& d) { return enterHealerInstance(who, d); };
     world_.realClock = [] { return Game::now(); };                                  // (Practice's day: doc 49.)
     // A room scene starts Private in a rented place (doc 51, §5). (Residents' homes too, in the plan; but the world
     // doesn't tell a home from an inn or a shop its keeper lives in, so a home's scene starts Open for now.)
