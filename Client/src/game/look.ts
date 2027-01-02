@@ -95,13 +95,14 @@ export function lookAt(s: GameState, point: [number, number]): Look | null {
     if (x < ground.x0 || y < ground.y0 || x > ground.x1 || y > ground.y1) return null;
     const code = s.glyphAt(x, y);
     const seen = s.seenAt(x, y);
-    if (seen === '0' || code === ' ') return {key: `tile:${x},${y}`, what: 'Unexplored', why: 'You have not seen this ground'};
+    if (seen === '0' || code === ' ') return {key: 'tile:unexplored', what: 'Unexplored', why: 'You have not seen this ground'};
     const info = terrainInfo(code);
     const name = info?.name ?? 'Something unfamiliar';
     const rise = s.heightAt(x, y) - s.selfHeight();
     const height = info?.kind === 'cliff' ? 'a sheer drop' : rise >= 2 ? 'well above you' : rise >= 0.5 ? 'above you'
         : rise <= -2 ? 'well below you' : rise <= -0.5 ? 'below you' : '';
     const why = [info?.effect ?? '', height].filter(Boolean).join(' · ');
-    return seen === '1' ? {key: `tile:${x},${y}`, what: `${name} (remembered)`, why: why || 'As you last saw it'}
-        : {key: `tile:${x},${y}`, what: name, why};
+    const key = `tile:${seen}:${code}:${height}`;
+    return seen === '1' ? {key, what: `${name} (remembered)`, why: why || 'As you last saw it'}
+        : {key, what: name, why};
 }

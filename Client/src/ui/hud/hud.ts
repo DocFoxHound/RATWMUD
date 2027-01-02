@@ -167,8 +167,8 @@ export class Hud {
     private tipWhy: HTMLElement;
     private lookWhat: HTMLElement;
     private lookWhy: HTMLElement;
-    private lookKey = '';
-    private lookSince = 0;
+    private lookSince = -1;
+    private tipVisible = false;
     private resizer: HTMLElement;
     private fight: FightPanel;
     private tie: TiePanel;
@@ -683,26 +683,36 @@ export class Hud {
         const s = this.s;
         const pointed = s.highlight ? s.entities.get(s.highlight) : undefined;
         const look: Look | null = pointed ? describeWolf(pointed) : lookAt(s, s.hover);
-        if ((look?.key ?? '') !== this.lookKey) {
-            this.lookKey = look?.key ?? '';
-            this.lookSince = s.clock;
-        }
         setText(this.lookWhat, look ? look.what : '');
         setText(this.lookWhy, look ? (look.why ? `  —  ${look.why}` : '') : 'Point at anything on the map to see what it is.');
-        // Beside the pointer too, after a moment's rest, unless moving with keyboard, a menu/sheet is open, or turned off.
-        const tip = !!look && !pointed && !s.hoverHidden && !s.battle && !this.cutscene.open() && s.hoverTooltips && !s.modal && !s.contextTarget && s.clock - this.lookSince >= 0.15;
-        show(this.tooltip, tip);
-        if (!tip || !look) return;
+        // Beside the pointer: after a brief initial hover onto the map, stay continuously visible while moving across
+        // tiles and objects (updating text in place) rather than hiding/blinking on every tile boundary or passing object.
+        const canTip = !!look && !pointed && !s.hoverHidden && !s.battle && !this.cutscene.open() && s.hoverTooltips && !s.modal && !s.contextTarget;
+        if (!canTip) {
+            this.tipVisible = false;
+            this.lookSince = -1;
+            show(this.tooltip, false);
+            return;
+        }
+        if (!this.tipVisible) {
+            if (this.lookSince < 0) this.lookSince = s.clock;
+            if (s.clock - this.lookSince < 0.12) {
+                show(this.tooltip, false);
+                return;
+            }
+            this.tipVisible = true;
+        }
         setText(this.tipWhat, look.what);
         setText(this.tipWhy, look.why);
+        show(this.tooltip, true);
         const r = this.canvas.getBoundingClientRect();
         const tipW = Math.max(180, this.tooltip.offsetWidth || 240);
         const rawX = r.left + s.hover[0] + 16;
         // Flip tooltip left of the pointer when near the east border so it never bleeds over the right sidebar!
-        const x = rawX + tipW > r.right - 8
+        const x = Math.round(rawX + tipW > r.right - 8
             ? Math.max(r.left + 8, r.left + s.hover[0] - tipW - 14)
-            : rawX;
-        const y = Math.min(r.bottom - 62, r.top + s.hover[1] + 18);
+            : rawX);
+        const y = Math.round(Math.min(r.bottom - 62, r.top + s.hover[1] + 18));
         setStyle(this.tooltip, 'left', `${x}px`);
         setStyle(this.tooltip, 'top', `${y}px`);
     }

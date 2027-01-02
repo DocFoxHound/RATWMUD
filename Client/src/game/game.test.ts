@@ -1117,6 +1117,7 @@ test('looking: the pointer names what is under it, from what the client already 
     const at = (x: number, y: number) => lookAt(s, [s.mapOrigin[0] + x * s.tileSize, s.mapOrigin[1] + y * s.tileSize]);
     assert.equal(at(2.5, 0.5)!.what, 'Shallow water');
     assert.match(at(2.5, 0.5)!.why, /slower/i, 'with what it does to a wolf');
+    assert.equal(at(2.5, 0.5)!.key, at(3.5, 0.5)!.key, 'identical adjacent ground tiles share one key so tooltips never flicker');
     assert.equal(at(1.5, 1.5)!.what, 'Pine');
     assert.equal(at(2.5, 1.5)!.what, 'Pine (remembered)', 'remembered ground says so');
     assert.equal(at(0.5, 2.5)!.what, 'The gate', 'a door before the ground under it');
