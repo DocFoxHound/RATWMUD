@@ -5,6 +5,8 @@
 // without ever blocking clicks (pointer-events: none).
 
 import {arr, isObject, num, obj, str} from '../../game/json.ts';
+import {wolfInWorld} from '../../game/minimap.ts';
+import {IconScale, type RealmBuilding} from '../../game/realm.ts';
 import type {GameState} from '../../game/state.ts';
 import {el, setText, show} from './dom.ts';
 
@@ -37,7 +39,7 @@ export class TutorialSpotlight {
         const tut = obj(obj(s.snapshot, 'self'), 'tutorial');
         const target = str(tut, 'highlight');
         const text = str(tut, 'highlightLabel');
-        if (!target || s.worldMap || s.battle) {
+        if (!target || s.battle || (s.worldMap && !target.startsWith('world_map_'))) {
             this.lastScrolledKey = '';
             show(this.root, false);
             return;
@@ -193,6 +195,73 @@ export class TutorialSpotlight {
             if (s.modal && s.modal !== 'character' && s.modal !== 'status') return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
             return wrap(this.queryDom('[data-tut="character_btn"]'));
         }
+        if (target === 'journal_btn') {
+            if (s.modal && s.modal !== 'journal') return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
+            return wrap(this.queryDom('[data-tut="journal_btn"]'));
+        }
+        if (target === 'journal_find_pip') {
+            const entry = this.queryDom('[data-tut="journal_find_pip"]');
+            if (entry.length) return wrap(entry, defaultLabel, true);
+            if (s.modal && s.modal !== 'journal') return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
+            return wrap(this.queryDom('[data-tut="journal_btn"]'), 'Open your Journal (Jour) to view Find Pip');
+        }
+        if (target === 'world_map_btn') {
+            if (s.modal) return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
+            return wrap(this.queryDom('[data-tut="world_map_btn"]'), defaultLabel, true);
+        }
+        if (target === 'world_map_zoom' || target === 'world_map_healer') {
+            if (s.modal) return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
+            if (!s.worldMap) return wrap(this.queryDom('[data-tut="world_map_btn"]'), 'Click WORLD MAP (or press M)', true);
+            const cr = this.canvas.getBoundingClientRect();
+            if (s.travelAtlas) {
+                return wrap([{left: cr.left + cr.width - 290, top: cr.top + 12, width: 130, height: 30}], 'Switch to NEARBY to view Ridgemere', true);
+            }
+            const zoomPlusBox: SpotBox = {left: cr.left + cr.width - 46, top: cr.top + 56, width: 32, height: 30};
+            if (target === 'world_map_zoom' || s.worldScaleShown < IconScale) {
+                return wrap([zoomPlusBox], target === 'world_map_zoom'
+                    ? (defaultLabel || 'Scroll your mouse wheel or click + to zoom in on Ridgemere')
+                    : 'Zoom in a little closer (+ or scroll wheel) until Ridgemere building icons appear', true);
+            }
+            const healer = this.findRidgemereHealer();
+            if (!healer) return wrap([zoomPlusBox], 'Scroll or click + to zoom in on Ridgemere', true);
+            const scale = s.worldScaleShown || 1;
+            const at = wolfInWorld(s);
+            const cx = at[0] + s.worldPan[0], cy = at[1] + s.worldPan[1];
+            const sx = cr.left + cr.width / 2 + (healer.x - cx) * scale;
+            const sy = cr.top + cr.height / 2 + (healer.y - cy) * scale;
+            const pad = 26;
+            const inView = sx >= cr.left + pad && sx <= cr.right - pad && sy >= cr.top + pad && sy <= cr.bottom - pad;
+            if (inView) {
+                const r = 20;
+                return wrap([{left: sx - r, top: sy - r, width: r * 2, height: r * 2, round: true}],
+                    `Click ${healer.name} (Healer) — your wolf will find their own path there!`);
+            }
+            const clampedX = Math.max(cr.left + 32, Math.min(cr.right - 32, sx));
+            const clampedY = Math.max(cr.top + 54, Math.min(cr.bottom - 52, sy));
+            const r = 18;
+            return wrap([{left: clampedX - r, top: clampedY - r, width: r * 2, height: r * 2, round: true}],
+                `Drag the map toward ${healer.name} (Ridgemere Healer), then click it to auto-walk there`);
+        }
         return wrap(this.queryDom(`[data-tut="${target}"]`));
+    }
+
+    /** Finds the nearest healer/infirmary/apothecary building in Ridgemere on the World Map. */
+    private findRidgemereHealer(): RealmBuilding | null {
+        const realm = this.s.realm;
+        if (!realm || !realm.buildings.length) return null;
+        const apothecaries = realm.buildings.filter(b => b.kind === 'apothecary');
+        if (!apothecaries.length) return null;
+        const at = wolfInWorld(this.s);
+        // Prefer Ridgemere's healers (closest to Ridgemere label / player's shore position, favoring Infirmary / House of Mending).
+        const ridge = realm.labels.find(l => l.name.toLowerCase() === 'ridgemere');
+        const refX = ridge ? ridge.x : at[0];
+        const refY = ridge ? ridge.y : at[1];
+        const score = (b: RealmBuilding) => {
+            const d = Math.hypot(b.x - refX, b.y - refY);
+            const low = b.name.toLowerCase();
+            const bonus = (low.includes('infirmary') || low.includes('mending') || low.includes('healer')) ? -40 : 0;
+            return d + bonus;
+        };
+        return apothecaries.reduce((best, b) => (score(b) < score(best) ? b : best));
     }
 }

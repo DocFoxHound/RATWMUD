@@ -116,6 +116,8 @@ export class Hud {
     private seenIntroKey = '';
     private lastFadeKey = '';
     private lastTutSoundKey = '';
+    private lastWorldMapOpen = false;
+    private lastWorldZoomSent = false;
     private liftedCurtain = false;
     private trackingHint: HTMLElement;
     private trackingWords: HTMLElement;
@@ -226,6 +228,7 @@ export class Hud {
         button('+', 'tab zoom', views, () => act('zoom', 'in')).title = 'Zoom in (=)';
         this.localTab = button('LOCAL MAP', 'tab', views, () => act('local'));
         this.worldTab = button('WORLD MAP', 'tab', views, () => act('world'));
+        this.worldTab.dataset.tut = 'world_map_btn';
         // Quiet subtle skip link tucked in the map header (only visible while an opening intro is running).
         this.tutorialSkipBtn = button('Skip intro', 'tab tutorial-skip-link', views, () => state.send({type: 'tutorial_skip'}));
         this.tutorialSkipBtn.title = 'Skip the opening sequence and step straight into Ridgemere with your starting kit';
@@ -302,6 +305,7 @@ export class Hud {
         page('chapter', 'CHAPTER', 'Chap', 'Chapter', () => act('chapter_window'));
         page('inventory', 'INVENTORY', 'Pack', 'Inventory (I)', () => act('inventory'));
         this.journalButton = page('journal', 'JOURNAL', 'Jour', 'Journal & Quests', () => state.send({type: 'journal'}));
+        this.journalButton.dataset.tut = 'journal_btn';
         this.journalCount = el('span', 'nav-count', this.journalButton);
         // Friends (doc 50): the count of requests waiting, when there are any.
         this.friendsButton = page('friends', 'FRIENDS', 'Folk', 'Friends', () => act('people'));
@@ -489,11 +493,34 @@ export class Hud {
                         soundCue === 'doorRattle' ? 2 : 3);
                 }
             }
+            const tutHighlight = str(tut, 'highlight');
+            if (s.worldMap !== this.lastWorldMapOpen) {
+                this.lastWorldMapOpen = s.worldMap;
+                this.lastWorldZoomSent = false;
+                if (s.worldMap) {
+                    if (tutHighlight === 'world_map_btn' || tutHighlight === 'world_map_zoom') {
+                        // Frame the Ridgemere shoreline & city cleanly so zooming in lands straight on Ridgemere's healer!
+                        s.worldPan = [0, -140];
+                        s.worldScale = Math.max(s.worldFit * 1.35, 0.55);
+                    }
+                    s.send({type: 'ui_event', event: 'world_map_opened', modal: 'world_map'});
+                } else {
+                    s.send({type: 'ui_event', event: 'world_map_closed', modal: 'world_map'});
+                }
+            }
+            if (s.worldMap && !s.travelAtlas && tutHighlight === 'world_map_zoom' && s.worldScaleShown >= 2 && !this.lastWorldZoomSent) {
+                this.lastWorldZoomSent = true;
+                s.send({type: 'ui_event', event: 'world_map_zoomed', modal: 'world_map'});
+            }
+        } else {
+            this.lastWorldMapOpen = s.worldMap;
+            this.lastWorldZoomSent = false;
         }
         this.cutscene.update(performance.now());
         this.spotlight.update();
-        const showTut = !!tut && !s.worldMap;
-        show(this.tutorialSkipBtn, showTut);
+        const tutHighlightNow = str(tut, 'highlight');
+        const showTut = !!tut && (!s.worldMap || tutHighlightNow.startsWith('world_map_'));
+        show(this.tutorialSkipBtn, !!tut);
         if (showTut && !s.battle && !this.cutscene.open()) {
             const prompt = str(tut, 'prompt');
             const hint = str(tut, 'hint');

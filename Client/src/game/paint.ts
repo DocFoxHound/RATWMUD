@@ -2048,6 +2048,9 @@ export class GamePainter {
             if (view.self) {
                 p.frame(x - 17, y - 17, 34, 34, withAlpha(Amber, 0.22 * fadeIn));
                 p.box(x - 9, y - 10, 18, 21, Ink);
+            } else if (view.rel === 'party') {
+                // Keep party mates (including sneaking [W] mates) crisp and unmistakable against rain/cobblestones.
+                p.box(x - 11, y - 10, 22, 20, withAlpha(Ink, 0.78 * fadeIn));
             }
             const wolfFont = clamp(Math.round(tile * 0.55), 10, 13);
             const reach = Math.min(13, tile * 0.55);
@@ -2105,18 +2108,27 @@ export class GamePainter {
         if (!s.battle && s.outdoors && !s.plainGlyphs) {
             const covered = paintUpperTiles(p.ctx, terrainView, ox, oy, tile,
                 (x, y) => s.seenAt(x, y) === '0' ? undefined : s.glyphAt(x, y), nightLevel(1 - groundIllumination(s)));
-            const self = s.entities.get(s.selfId);
-            if (self) {
-                const x = ox + self.x * tile, y = oy + self.y * tile;
-                const radius = Math.min(12, tile * .38);
-                if (covered.some(r => x + radius >= r.left && x - radius <= r.right && y + radius >= r.top && y - radius <= r.bottom)) {
-                    const c = p.ctx;
-                    c.save();
-                    c.font = font(clamp(Math.round(tile * .56), 11, 15), true);
-                    c.textAlign = 'center'; c.textBaseline = 'middle';
-                    c.lineWidth = 3; c.strokeStyle = css(Ink); c.strokeText('[W]', x, y);
-                    c.fillStyle = css(withAlpha(Amber, .88)); c.fillText('[W]', x, y);
-                    c.restore();
+            const radius = Math.min(12, tile * .38);
+            const wolfFont = clamp(Math.round(tile * .56), 11, 15);
+            const reach = Math.min(13, tile * 0.55);
+            for (const ent of s.entities.values()) {
+                if (!ent.self && ent.rel !== 'party') continue;
+                if (s.cinematic.suppressedActors.has(ent.id)) continue;
+                const x = ox + ent.x * tile, y = oy + ent.y * tile;
+                if (!covered.some(r => x + radius >= r.left && x - radius <= r.right && y + radius >= r.top && y - radius <= r.bottom)) continue;
+                const sneaking = ent.state === 'crouching';
+                const glyph = ent.self || sneaking ? '[W]' : 'W';
+                const c = p.ctx;
+                c.save();
+                c.font = font(wolfFont, true);
+                c.textAlign = 'center'; c.textBaseline = 'middle';
+                c.lineWidth = 3; c.strokeStyle = css(Ink); c.strokeText(glyph, x, y);
+                c.fillStyle = css(withAlpha(Amber, .92)); c.fillText(glyph, x, y);
+                c.restore();
+                if (ent.rel === 'party') {
+                    const arrowReach = sneaking ? Math.max(reach, wolfFont * 0.9 + 4) : reach;
+                    this.turnedText(x + Math.cos(ent.facing) * arrowReach, y + Math.sin(ent.facing) * arrowReach, '>', 10, withAlpha(Amber, .92), ent.facing);
+                    p.box(x - 2, y + 11, 4, 3, withAlpha(Amber, .92));
                 }
             }
         }

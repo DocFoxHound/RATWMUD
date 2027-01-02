@@ -402,6 +402,82 @@ void Game::onTutorialUiEvent(const std::string& playerId, const std::string& eve
             if (conn)
                 sendSnapshot(conn);
         }
+        // Act 4 guided next steps: player opened Journal -> spotlight the new Find Pip entry!
+        else if (inst.step == 3 && inst.subPhase == 11 && modal == "journal")
+        {
+            inst.subPhase = 12;
+            inst.phaseAt = nowT;
+            inst.highlight = "journal_find_pip";
+            inst.highlightLabel = "Read your new Find Pip entry, then close the Journal (×)";
+            inst.hint = "Click or read your Find Pip entry, then close the Journal";
+            if (conn)
+                sendSnapshot(conn);
+        }
+    }
+    else if (event == "journal_entry_read")
+    {
+        if (inst.step == 3 && (inst.subPhase == 11 || inst.subPhase == 12))
+        {
+            inst.journalRead = true;
+            inst.subPhase = 12;
+            inst.phaseAt = nowT;
+            inst.highlight = "close_modal";
+            inst.highlightLabel = "Click × to close the Journal";
+            inst.hint = "Close the Journal, then open the World Map to find a healer in Ridgemere";
+            if (conn)
+                sendSnapshot(conn);
+        }
+        return;
+    }
+    else if (event == "world_map_opened")
+    {
+        if (inst.step == 3 && (inst.subPhase == 11 || inst.subPhase == 12 || inst.subPhase == 13))
+        {
+            inst.subPhase = 14;
+            inst.phaseAt = nowT;
+            inst.highlight = "world_map_zoom";
+            inst.highlightLabel = "Scroll your mouse wheel or click + to zoom in on Ridgemere";
+            inst.hint = "Zoom in on Ridgemere with the mouse wheel or + button until building icons appear";
+            if (conn)
+                sendSnapshot(conn);
+        }
+        return;
+    }
+    else if (event == "world_map_zoomed")
+    {
+        if (inst.step == 3 && (inst.subPhase == 13 || inst.subPhase == 14))
+        {
+            inst.subPhase = 15;
+            inst.phaseAt = nowT;
+            inst.highlight = "world_map_healer";
+            inst.highlightLabel = "Click the Healer in Ridgemere — your wolf will find their own path there!";
+            inst.hint = "Click the green Healer / Apothecary icon in Ridgemere — your wolf will automatically walk there";
+            if (conn)
+                sendSnapshot(conn);
+        }
+        return;
+    }
+    else if (event == "world_map_closed")
+    {
+        if (inst.step == 3 && (inst.subPhase == 14 || inst.subPhase == 15))
+        {
+            inst.subPhase = 13;
+            inst.phaseAt = nowT;
+            inst.highlight = "world_map_btn";
+            inst.highlightLabel = "Open the World Map (M) to find a healer in Ridgemere";
+            inst.hint = "Click WORLD MAP (or press M) to locate a healer in Ridgemere";
+            if (conn)
+                sendSnapshot(conn);
+        }
+        return;
+    }
+    else if (event == "world_map_healer_clicked")
+    {
+        if (inst.step == 3 && inst.subPhase >= 14)
+        {
+            finishPlayableTutorial(conn, playerId, false);
+        }
+        return;
     }
     else if (event == "modal_closed")
     {
@@ -433,6 +509,19 @@ void Game::onTutorialUiEvent(const std::string& playerId, const std::string& eve
             inst.phaseAt = nowT;
             tutorialShowCutscene(inst, "shore_dumped_1", player ? player->name : "You", playerId,
                                  "/anxious ...They must have dumped me in the bay...");
+            if (conn)
+                sendSnapshot(conn);
+            return;
+        }
+
+        // Act 4 guided next steps: after reading Find Pip in Journal and closing it -> highlight World Map!
+        if (inst.step == 3 && inst.subPhase == 12 && (closed == "journal" || modal == "journal"))
+        {
+            inst.subPhase = 13;
+            inst.phaseAt = nowT;
+            inst.highlight = "world_map_btn";
+            inst.highlightLabel = "Open the World Map (M) to find a healer in Ridgemere";
+            inst.hint = "Click WORLD MAP (or press M) to get your bearings and locate a healer";
             if (conn)
                 sendSnapshot(conn);
             return;
@@ -555,6 +644,11 @@ void Game::onTutorialAction(const std::string& playerId, const std::string& acti
     {
         inst.usedSmell = true;
     }
+    else if (action == "travel_to")
+    {
+        if (inst.step == 3 && inst.subPhase >= 14)
+            finishPlayableTutorial(conn, playerId, false);
+    }
 }
 
 void Game::onTutorialReply(Connection* c, const std::string& playerId, int index)
@@ -662,9 +756,10 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             inst.subPhase = 3;
             inst.phaseAt = nowT;
             inst.hint = "Lead Pip west down the lane while sneaking";
-            // Spawn the lone stationary Watch Guard cleanly in the middle of the wide open Sump street (41.5, 34.0)!
+            // Spawn the lone stationary Watch Guard cleanly in the middle of the wide open Sump street (41.5, 34.0),
+            // initially facing WEST (away from the player and Pip sneaking up behind him) until he spins around on notice!
             auto& g1 = world_.addInstanceNpc(inst.guardIds[0], "Watch Guard", inst.cellId,
-                                             {41.5, 34.0}, 0.0, sumpWolfLook(inst.guardIds[0], true));
+                                             {41.5, 34.0}, 3.14159, sumpWolfLook(inst.guardIds[0], true));
             g1.description = "A lone Ridgemere Watch guard standing post in the rain-slick Sump lane.";
             g1.pace = 3;
             g1.hurt = 44.0;
@@ -954,8 +1049,25 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             break;
         case 10:
             tutorialClearCutscene(inst);
-            finishPlayableTutorial(c, playerId, false);
-            return;
+            inst.playerLocked = false;
+            if (player)
+            {
+                player->downedLeft = 0.0;
+                player->downsSinceRest = 0;
+                player->state.clear();
+                player->stamina = 100.0;
+                standUp(player);
+                player->hurt = std::max(player->hurt, 35.0);
+                player->speedCap = 0.5;
+            }
+            grantFindPipQuest(c, playerId, true);
+            inst.subPhase = 11;
+            inst.phaseAt = nowT;
+            inst.journalRead = false;
+            inst.highlight = "journal_btn";
+            inst.highlightLabel = "Open your Journal (Jour) to view your new Find Pip quest";
+            inst.hint = "Open your Journal (Jour) to read your new Find Pip entry";
+            break;
         default:
             break;
         }
@@ -964,6 +1076,44 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             sendSnapshot(c);
         return;
     }
+}
+
+void Game::grantFindPipQuest(Connection* c, const std::string& playerId, bool announce)
+{
+    const std::string qId = "find-pip-" + playerId;
+    if (storylines_.find(qId))
+        return;
+
+    storylines::Storyline q;
+    q.id = qId;
+    q.kind = "personal";
+    q.source = "storykeeper";
+    q.owner = playerId;
+    q.title = "Find Pip";
+    q.premise = "The Watch beat you both down inside The Knucklebones and dumped you in Ridgemere Bay. Recover from your wounds and find out what happened to Pip.";
+    q.state = "running";
+    q.began = now();
+    q.lastActivity = now();
+    q.participants[playerId] = {now(), -1};
+    q.tracking.insert(playerId);
+    storylines::Step st;
+    st.title = "Find Pip";
+    st.text = "You washed up cut and limping along the shoreline south of Ridgemere Bay. Your injuries cut your speed in half until tended or rested. Follow the shore north back into Ridgemere, tend your wounds at a healer or infirmary, and ask around the Sump and Rag Market for any word of Pip.";
+    storylines::Objective ob1;
+    ob1.kind = "told";
+    ob1.line = "Open the World Map (M), zoom in on Ridgemere, and head to a healer or infirmary to mend your injuries.";
+    st.objectives.push_back(std::move(ob1));
+    storylines::Objective ob2;
+    ob2.kind = "told";
+    ob2.line = "Search the Sump and Rag Market for any sign of Pip.";
+    st.objectives.push_back(std::move(ob2));
+    q.steps.push_back(std::move(st));
+    storylines_.add(std::move(q));
+    journalViews_.erase(playerId);
+    record(StoryBook);
+
+    if (announce && c)
+        system(c, "NEW QUEST: Find Pip — Open your Journal (Jour) to review your new quest, then use the World Map (M) to find a healer in Ridgemere.");
 }
 
 void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bool skipped)
@@ -999,6 +1149,7 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
     }
 
     // If still inside an instance cell (e.g., player skipped), safely move to a guaranteed walkable live tile FIRST!
+    bool teleportedOut = false;
     if (const auto* p = world_.entity(playerId); p && p->cellId.rfind("inst_", 0) == 0)
     {
         const std::string oldInst = p->cellId;
@@ -1028,6 +1179,7 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
         if (found && world_.teleport(playerId, destCell, destPos.x, destPos.y).ok)
         {
             world_.removeInstanceCell(oldInst);
+            teleportedOut = true;
         }
     }
     else if (!inst.cellId.empty() && inst.cellId.rfind("inst_", 0) == 0)
@@ -1042,8 +1194,11 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
         p->state.clear();
         p->stamina = 100.0;
         standUp(p);
-        p->velocity = {};
-        p->path.clear();
+        if (skipped || teleportedOut)
+        {
+            p->velocity = {};
+            p->path.clear();
+        }
         if (skipped)
         {
             p->hurt = 0.0;
@@ -1057,46 +1212,16 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
         }
     }
 
-    // Grant the "Find Pip" follow-up quest cleanly in the player's Journal & Active Quest Tracker!
-    const std::string qId = "find-pip-" + playerId;
-    if (!storylines_.find(qId))
-    {
-        storylines::Storyline q;
-        q.id = qId;
-        q.kind = "personal";
-        q.source = "storykeeper";
-        q.owner = playerId;
-        q.title = "Find Pip";
-        q.premise = "The Watch beat you both down inside The Knucklebones and dumped you in Ridgemere Bay. Recover from your wounds and find out what happened to Pip.";
-        q.state = "running";
-        q.began = now();
-        q.lastActivity = now();
-        q.participants[playerId] = {now(), -1};
-        q.tracking.insert(playerId);
-        storylines::Step st;
-        st.title = "Find Pip";
-        st.text = "You washed up cut and limping along the shoreline south of Ridgemere Bay. Your injuries cut your speed in half until tended or rested. Follow the shore north back into Ridgemere, tend your wounds, and ask around the Sump and Rag Market for any word of Pip.";
-        storylines::Objective ob1;
-        ob1.kind = "told";
-        ob1.line = "Follow the shoreline north into Ridgemere and find a healer or warm bed to recover from your injuries.";
-        st.objectives.push_back(std::move(ob1));
-        storylines::Objective ob2;
-        ob2.kind = "told";
-        ob2.line = "Search the Sump and Rag Market for any sign of Pip.";
-        st.objectives.push_back(std::move(ob2));
-        q.steps.push_back(std::move(st));
-        storylines_.add(std::move(q));
-        journalViews_.erase(playerId);
-        record(StoryBook);
-    }
+    const bool hadQuest = storylines_.find("find-pip-" + playerId) != nullptr;
+    grantFindPipQuest(c, playerId, false);
 
     updateMovementModes();
     if (c)
     {
         if (skipped)
-            system(c, "Skipped Out of the Sump. You step onto the shore south of Ridgemere with your starting kit. Quest added: Find Pip (press J for Journal).");
-        else
-            system(c, "NEW QUEST: Find Pip — You washed up on the south shore of Ridgemere Bay, badly injured (half speed until tended or rested). Head north along the shore back into Ridgemere to mend your wounds and search the Sump and Rag Market for any word of Pip. Press J anytime to check your Journal.");
+            system(c, "Skipped Out of the Sump. You step onto the shore south of Ridgemere with your starting kit. Quest added: Find Pip (open Journal to review).");
+        else if (!hadQuest)
+            system(c, "NEW QUEST: Find Pip — Head north into Ridgemere to mend your wounds at a healer and search the Sump and Rag Market for any word of Pip.");
         sendSnapshot(c);
     }
 }
@@ -1236,6 +1361,9 @@ void Game::tutorialTick(double real)
             auto* pip = world_.entity(inst.partnerId);
             auto* g1 = world_.entity(inst.guardIds[0]);
             const double elapsed = nowT - inst.phaseAt;
+            // Ensure Pip stays registered in the player's party throughout Act 2 so sneaking visibility always holds.
+            if (pip && !parties_.together(playerId, inst.partnerId))
+                parties_.addCompanion(playerId, {inst.partnerId, playerId, "story", 0, world_.calendarDays(), 0, false});
 
             if (inst.subPhase == 1)
             {

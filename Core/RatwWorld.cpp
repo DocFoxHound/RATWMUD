@@ -1491,13 +1491,14 @@ std::vector<World::ShownBeside> World::shownBeside(const Entity& o, const screen
             const Vec2 at{s->position.x + b.dx, s->position.y + b.dy};
             if (!screen.holds(at.x, at.y) || (at.x >= 0 && at.y >= 0 && at.x < c->width && at.y < c->height))
                 continue;                           // (Off the screen; or, where cells overlap, over its own ground.)
-            if (sneaking(*s) || (s->transient && !animals_.empty() && animals_.count(s->id)))
+            const bool mate = partyTogether_ && partyTogether_(o.id, s->id);
+            if ((!mate && sneaking(*s)) || (s->transient && !animals_.empty() && animals_.count(s->id)))
                 continue;
             const Vec2 seamEdge{
                 std::clamp(at.x, 0.2, std::max(0.2, double(c->width) - 0.2)),
                 std::clamp(at.y, 0.2, std::max(0.2, double(c->height) - 0.2)),
             };
-            if (distance(o.position, seamEdge) > 1.5 && !lineOfSight(o.cellId, o.position, seamEdge))
+            if (!mate && distance(o.position, seamEdge) > 1.5 && !lineOfSight(o.cellId, o.position, seamEdge))
                 continue;
             out.push_back({s, at});
         }
@@ -6284,18 +6285,20 @@ double World::visionClarity(const Entity& o, const Entity& s, double range) cons
         return 0;                                   // Game lives only in its hunt, seen there (doc 41), never in the world.
     if (o.cellId != s.cellId || distance(o.position, s.position) > range)
         return 0;
+    // Party mates can always see each other clearly, even while crouching/sneaking or stepping behind cover.
+    const bool mate = partyTogether_ && partyTogether_(o.id, s.id);
     // A wolf behind a tree's trunk or in ferns is hidden, as it always was (RatwSight.h, bodySeen), though the ground
     // there shows on the map.
     const double seen = sight::bodySeen(sightClearance(o.cellId, o.position, s.position));
-    if (seen <= 0)
+    if (!mate && seen <= 0)
         return 0;
-    if (s.posture == "crouching")
+    if (!mate && s.posture == "crouching")
     {
         const double detectionRange = (7.0 - 4.0 * clamp01(s.sneakSkill / 100.0)) * (range / 27.0);
         if (distance(o.position, s.position) >= detectionRange)
             return 0;
     }
-    return clarity(distance(o.position, s.position), range * .5) * seen;
+    return clarity(distance(o.position, s.position), range * .5) * (mate ? std::max(0.5, seen) : seen);
 }
 double World::hearingSensitivity(const Entity& o) const
 {

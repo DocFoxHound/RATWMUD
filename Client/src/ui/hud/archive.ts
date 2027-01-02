@@ -54,6 +54,15 @@ export function renderArchive(panel: HTMLElement, s: GameState) {
 /** A storyline in the journal (doc 58, 2): its steps (✓ done, ● current with its objectives and marker, ○ later). */
 export function renderStoryline(box: HTMLElement, s: GameState, t: Json) {
     const send = (verb: string, extra: Record<string, unknown> = {}) => s.send({type: 'storyline', verb, storyline: str(t, 'id'), ...extra});
+    const isFindPip = str(t, 'id').startsWith('find-pip-') || str(t, 'title').toLowerCase() === 'find pip';
+    if (isFindPip) {
+        box.dataset.tut = 'journal_find_pip';
+        const tutHighlight = str(obj(obj(s.snapshot, 'self'), 'tutorial'), 'highlight');
+        if (tutHighlight === 'journal_find_pip') {
+            box.style.cursor = 'pointer';
+            box.addEventListener('click', () => s.send({type: 'ui_event', event: 'journal_entry_read', modal: 'find-pip'}), {once: true});
+        }
+    }
     const head = el('div', 'letter-head', box);
     el('span', 'label', head, str(t, 'title').toUpperCase());
     el('span', 'muted small', head, ` · ${str(t, 'source')}${str(t, 'state') !== 'running' ? ` · ${str(t, 'state')}` : ''}`);
@@ -149,8 +158,9 @@ export function renderJournal(panel: HTMLElement, s: GameState) {
     const stories = arr(obj(s.snapshot, 'self'), 'journal').filter(isObject);
     const going = stories.filter(t => ['running', 'paused', 'draft'].includes(str(t, 'state')));
     const tut = obj(obj(s.snapshot, 'self'), 'tutorial');
+    const hasFindPip = going.some(t => str(t, 'id').startsWith('find-pip-') || str(t, 'title').toLowerCase() === 'find pip');
     el('div', 'label gold', panel, 'UNDER WAY');
-    if (tut) {
+    if (tut && !hasFindPip) {
         const box = el('div', 'letter', panel);
         const head = el('div', 'letter-head', box);
         el('span', 'label', head, str(tut, 'title', 'Opening').toUpperCase());

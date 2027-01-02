@@ -6891,6 +6891,8 @@ void Game::command(Connection* c, const std::string& raw)
         world_.setClientWalks(id, false);
         c->movementMode = std::max<std::uint8_t>(c->movementMode, HeldMovement);
         result = world_.travelToPoint(id, num("x"), num("y"));
+        if (result.ok)
+            onTutorialAction(id, "travel_to");
         report = true;
     }
     else if (type == "cancel_travel")

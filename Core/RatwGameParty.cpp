@@ -34,6 +34,13 @@ void Game::tellParty(const std::string& partyId, const std::string& words, const
 
 Result Game::partyInvite(const std::string& from, const std::string& to)
 {
+    if (const auto tit = tutorials_.find(from); tit != tutorials_.end() && tit->second.partnerId == to)
+    {
+        if (!parties_.together(from, to))
+            parties_.addCompanion(from, {to, from, "story", 0, world_.calendarDays(), 0, false});
+        onTutorialAction(from, "party_joined");
+        return {true, nameOf(to) + " joins your party.", to};
+    }
     const auto* them = world_.entity(to);
     // Only a wolf you can see, and only a player: companions who are NPCs come with Phase 3 (doc 32).
     if (!them || them->npc || them->dead || (to != from && !world_.shown(from, to)))

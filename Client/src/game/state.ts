@@ -2723,6 +2723,9 @@ export class GameState {
         this.facingPreview = false;
         this.contextTarget = '';
         this.send({type: 'travel_to', x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10});
+        if (this.worldMap && obj(obj(this.snapshot, 'self'), 'tutorial')) {
+            this.send({type: 'ui_event', event: 'world_map_healer_clicked', modal: 'world_map'});
+        }
         this.showToast('Finding a way there, by the roads where they go…');
     }
 

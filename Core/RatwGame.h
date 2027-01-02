@@ -2159,7 +2159,7 @@ class Game
         double phaseAt = 0.0, spottedGraceUntil = 0.0, alertUntil = 0.0;
         double hiddenSeconds = 0.0, sensesSeconds = 0.0, lastSnapshotPush = 0.0;
         bool playerLocked = false, usedListen = false, usedSmell = false, pipFleeing = false, kitTaken = false;
-        bool modalCheckedInjuries = false, partyInvited = false, unwinnableFight = false;
+        bool modalCheckedInjuries = false, partyInvited = false, unwinnableFight = false, journalRead = false;
         int spottedCount = 0, lastReply = -1;
         std::string partnerId, crumId, containerId, alertGuardId;
         std::vector<std::string> guardIds;
@@ -2189,6 +2189,7 @@ class Game
     void onTutorialAction(const std::string& playerId, const std::string& action);
     void onTutorialUiEvent(const std::string& playerId, const std::string& event, const std::string& modal);
     void onTutorialReply(Connection* c, const std::string& playerId, int index);
+    void grantFindPipQuest(Connection* c, const std::string& playerId, bool announce = true);
     void finishPlayableTutorial(Connection* c, const std::string& playerId, bool skipped);
     void abandonPlayableTutorial(const std::string& playerId);
     void tutorialTick(double real);
