@@ -194,18 +194,19 @@ export class MapRenderer {
     sceneMarks: {x: number; y: number; text: string}[] = [];
 
     draw(c: CanvasRenderingContext2D, s: GameState, box: {x: number; y: number; w: number; h: number}, scale: number,
-        pan: [number, number] = [0, 0], labels = false) {
+        pan: [number, number] = [0, 0], labels = false, fixedCentre?: [number, number]) {
         const places = placesOf(s.snapshot);
         const here = places.find(p => p.current);
         const me = s.entities.get(s.selfId);
         const cell = isObject(s.snapshot?.cell) ? s.snapshot!.cell as Json : null;
         if (s.outdoors && here && me) s.lastOutdoors = [here.x + me.x, here.y + me.y];
-        // The World Map is the whole realm (labels: it is the World Map): centred where the wolf last stood outdoors,
-        // even from indoors. The minimap stays on the wolf's own place.
+        // The World Map uses a static player-controlled centre (`fixedCentre`) so walking never shifts the map;
+        // the minimap stays centred on the wolf's own place.
         const realm = labels ? s.realm : null;
-        const centre: [number, number] = realm ? wolfInWorld(s)
-            : [(here?.x ?? num(cell, 'x')) + (me?.x ?? s.cellWidth / 2), (here?.y ?? num(cell, 'y')) + (me?.y ?? s.cellHeight / 2)];
-        const cx = centre[0] + pan[0], cy = centre[1] + pan[1];
+        const centre: [number, number] = fixedCentre ?? (realm ? wolfInWorld(s)
+            : [(here?.x ?? num(cell, 'x')) + (me?.x ?? s.cellWidth / 2), (here?.y ?? num(cell, 'y')) + (me?.y ?? s.cellHeight / 2)]);
+        const cx = fixedCentre ? fixedCentre[0] : centre[0] + pan[0];
+        const cy = fixedCentre ? fixedCentre[1] : centre[1] + pan[1];
         this.view = {box: {...box}, cx, cy, scale};
         const toX = (wx: number) => box.x + box.w / 2 + (wx - cx) * scale;
         const toY = (wy: number) => box.y + box.h / 2 + (wy - cy) * scale;

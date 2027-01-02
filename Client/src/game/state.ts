@@ -553,6 +553,8 @@ export class GameState {
     // the wolf), and as last drawn: the scale fitted and in use, for the wheel and dragging (paint.ts sets them).
     worldScale = 0;
     worldPan: [number, number] = [0, 0];
+    /** Fixed anchor latched when the World Map opens so the map stays static while the wolf walks. */
+    worldAnchor: [number, number] | null = null;
     worldFit = 1;
     worldScaleShown = 1;
     private worldDrag: {from: [number, number]; pan: [number, number]; moved: number} | null = null;
@@ -2704,11 +2706,17 @@ export class GameState {
         this.send({type: 'face', x, y});
     }
 
+    /** Fixed world-tile centre of the World Map (only changes when the player pans, zooms, or fits the map). */
+    worldMapCentre(): [number, number] {
+        if (!this.worldAnchor) this.worldAnchor = wolfInWorld(this);
+        return [this.worldAnchor[0] + this.worldPan[0], this.worldAnchor[1] + this.worldPan[1]];
+    }
+
     /** A point on the World Map (screen pixels) in world tiles, as drawCountry last drew it. */
     worldPointAt(point: [number, number]): [number, number] {
-        const m = this.mapRect, k = this.worldScaleShown || 1, at = wolfInWorld(this);
-        return [at[0] + this.worldPan[0] + (point[0] - (m.left + m.right) / 2) / k,
-            at[1] + this.worldPan[1] + (point[1] - (m.top + m.bottom) / 2) / k];
+        const m = this.mapRect, k = this.worldScaleShown || 1, [cx, cy] = this.worldMapCentre();
+        return [cx + (point[0] - (m.left + m.right) / 2) / k,
+            cy + (point[1] - (m.top + m.bottom) / 2) / k];
     }
 
     /**

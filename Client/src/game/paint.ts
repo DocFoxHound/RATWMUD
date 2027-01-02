@@ -116,13 +116,15 @@ export class GamePainter {
         const s = this.s, p = this.p;
         s.worldFit = realmFit(s.realm, width, height) || fitScale(s.snapshot, width, height);
         const scale = s.worldScale > 0 ? s.worldScale : s.worldFit;
-        // Fitted, the realm's middle is the map's middle (as a pan from the wolf, so zooming in goes on from there).
+        // Latch the map's anchor once so the World Map stays completely static even while the wolf walks.
+        if (!s.worldAnchor) s.worldAnchor = wolfInWorld(s);
+        // Fitted, the realm's middle is the map's middle (relative to the static anchor, never chasing the wolf).
         if (s.worldScale <= 0 && s.realm) {
-            const at = wolfInWorld(s), r = s.realm;
-            s.worldPan = [r.x0 + r.cols * r.step / 2 - at[0], r.y0 + r.rows * r.step / 2 - at[1]];
+            const r = s.realm;
+            s.worldPan = [r.x0 + r.cols * r.step / 2 - s.worldAnchor[0], r.y0 + r.rows * r.step / 2 - s.worldAnchor[1]];
         }
         s.worldScaleShown = scale;
-        this.map.draw(p.ctx, s, {x: 0, y: 0, w: width, h: height}, scale, s.worldPan, true);
+        this.map.draw(p.ctx, s, {x: 0, y: 0, w: width, h: height}, scale, s.worldPan, true, s.worldMapCentre());
         // Zoom: in, out, and the whole realm again.
         const button = (y: number, label: string, target: string) => {
             p.box(width - 46, y, 32, 30, Panel);
@@ -142,8 +144,22 @@ export class GamePainter {
         };
         tab(width - 290, 'NEARBY', 'nearby', true);
         tab(width - 150, 'KNOWN ROUTES', 'atlas', false);
-        p.text(14, height - 26, s.realm ? 'CLICK to travel there, by the roads · WHEEL or + − zoom · DRAG to pan · names show as you zoom in'
+        const travel = obj(s.snapshot, 'travel');
+        const travelling = bool(travel, 'active') || bool(travel, 'paused');
+        const hintY = travelling ? height - 62 : height - 26;
+        p.text(14, hintY, s.realm ? 'CLICK to travel there, by the roads · WHEEL or + − zoom · DRAG to pan · names show as you zoom in'
             : 'WHEEL zoom · DRAG pan · BRIGHT seen · DIM remembered · DARK unexplored (the whole realm is on its way)', 9, Muted, true);
+        if (travelling) {
+            const L = 14, w = width - 28;
+            p.box(L, height - 44, w, 34, Panel);
+            p.frame(L, height - 44, w, 34, Line);
+            p.text(L + 10, height - 32, `TRAVEL · ${str(travel, 'status', 'Following your route')}`.slice(0, Math.max(20, Math.floor((w - 130) / 6.5))), 10,
+                bool(travel, 'paused') ? Amber : Sage);
+            const sx = L + w - 100;
+            p.box(sx, height - 40, 92, 26, Raised);
+            p.text(sx + 9, height - 32, 'STOP · ESC', 9, Paper, true);
+            s.hits.push({rect: rect(sx, height - 40, sx + 92, height - 14), action: 'cancel_travel', target: ''});
+        }
     }
 
     /**
@@ -2247,18 +2263,21 @@ export class GamePainter {
             }
         }
         const travel = obj(s.snapshot, 'travel');
-        if (bool(travel, 'active') || bool(travel, 'paused')) {
+        const travelling = bool(travel, 'active') || bool(travel, 'paused');
+        if (travelling) {
             const w = mapW - 28;
-            p.box(L, B - 84, w, 37, Panel);
-            p.text(L + 10, B - 72, `TRAVEL · ${str(travel, 'status', 'Following your route')}`.slice(0, Math.max(20, Math.floor((w - 130) / 6.5))), 10,
+            p.box(L, B - 44, w, 34, Panel);
+            p.frame(L, B - 44, w, 34, Line);
+            p.text(L + 10, B - 32, `TRAVEL · ${str(travel, 'status', 'Following your route')}`.slice(0, Math.max(20, Math.floor((w - 130) / 6.5))), 10,
                 bool(travel, 'paused') ? Amber : Sage);
             const sx = L + w - 100;
-            p.box(sx, B - 80, 92, 28, Raised);
-            p.text(sx + 9, B - 72, 'STOP · ESC', 9, Paper, true);
-            s.hits.push({rect: rect(sx, B - 80, sx + 92, B - 52), action: 'cancel_travel', target: ''});
+            p.box(sx, B - 40, 92, 26, Raised);
+            p.text(sx + 9, B - 32, 'STOP · ESC', 9, Paper, true);
+            s.hits.push({rect: rect(sx, B - 40, sx + 92, B - 14), action: 'cancel_travel', target: ''});
         }
-        if (s.facingPreview && s.canFaceAt(s.hover)) p.text(L, B - 30, 'ALT · CLICK TO TURN', 9, Amber, true);
-        p.text(map.right - 110, B - 30, `LOCAL  /  Z ${Math.trunc(num(cell, 'z'))}`, 9, Muted, true);
+        if (s.facingPreview && s.canFaceAt(s.hover)) p.text(L, travelling ? B - 62 : B - 28, 'ALT · CLICK TO TURN', 9, Amber, true);
+        const zLevel = Math.trunc(num(cell, 'z'));
+        if (!travelling && zLevel !== 0) p.text(map.right - 92, B - 28, `FLOOR ${zLevel}`, 9, Muted, true);
     }
 
     // ------------------------------------------------------------------ The world map and the travel atlas

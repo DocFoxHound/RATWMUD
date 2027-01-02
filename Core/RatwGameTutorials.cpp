@@ -282,13 +282,13 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
     if (world_.cell("w_ridgemere_0_1"))
     {
         built = world_.cloneInstanceRegion("w_ridgemere_0_1", inst.cellId, "Ridgemere — The Sump", sumpDesc,
-                                           SumpOriginX, SumpOriginY, SumpW, SumpH, Weather::Rain, 0.35, 0.72);
+                                           SumpOriginX, SumpOriginY, SumpW, SumpH, Weather::Rain, 2.95, 0.72);
         inst.clonedFromRealSump = built;
     }
     if (!built)
     {
         built = world_.createInstanceCell(inst.cellId, "Ridgemere — The Sump", realSumpSlumsFallback(),
-                                          true, Weather::Rain, 0.35, 0.72, sumpDesc);
+                                          true, Weather::Rain, 2.95, 0.72, sumpDesc);
     }
     if (!built)
         return false;
@@ -305,8 +305,8 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
         world_.setInstanceTile(inst.cellId, 51, y, '.');
         world_.setInstanceTile(inst.cellId, 52, y, '.');
     }
-    // Wide 3-tile main Sump cobblestone street (y=33..35, keeping building walls at y=32 and x=35 intact!).
-    for (int x = 36; x <= 54; ++x)
+    // Wide 3-tile main Sump cobblestone street (y=33..35, extending east to x=55 so the lone guard can stride right-to-left past the alley mouth!).
+    for (int x = 36; x <= 55; ++x)
     {
         world_.setInstanceTile(inst.cellId, x, 33, '.');
         world_.setInstanceTile(inst.cellId, x, 34, '.');
@@ -639,10 +639,50 @@ void Game::onTutorialAction(const std::string& playerId, const std::string& acti
     else if (action == "listen")
     {
         inst.usedListen = true;
+        if (inst.step == 1 && inst.subPhase == 32)
+        {
+            if (inst.usedSmell && inst.usedListen)
+            {
+                inst.highlight.clear();
+                inst.highlightLabel.clear();
+                inst.subPhase = 33;
+                inst.phaseAt = nowT;
+                inst.lastSnapshotPush = 0.0;
+                inst.hint = "Hold still — watch the sound ripples and drifting scent trail as the guard walks past...";
+            }
+            else
+            {
+                inst.highlight = "smell_btn";
+                inst.highlightLabel = "Now click SMELL [N] too — stay still to catch what's on the air";
+                inst.hint = "Now click SMELL [N] while staying still at the alley mouth";
+            }
+            if (conn)
+                sendSnapshot(conn);
+        }
     }
     else if (action == "smell")
     {
         inst.usedSmell = true;
+        if (inst.step == 1 && inst.subPhase == 32)
+        {
+            if (inst.usedSmell && inst.usedListen)
+            {
+                inst.highlight.clear();
+                inst.highlightLabel.clear();
+                inst.subPhase = 33;
+                inst.phaseAt = nowT;
+                inst.lastSnapshotPush = 0.0;
+                inst.hint = "Hold still — watch the sound ripples and drifting scent trail as the guard walks past...";
+            }
+            else
+            {
+                inst.highlight = "listen_btn";
+                inst.highlightLabel = "Now click LISTEN [L] too — stay still to hear around the corner";
+                inst.hint = "Now click LISTEN [L] while staying still at the alley mouth";
+            }
+            if (conn)
+                sendSnapshot(conn);
+        }
     }
     else if (action == "travel_to")
     {
@@ -755,15 +795,20 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             tutorialClearCutscene(inst);
             inst.subPhase = 3;
             inst.phaseAt = nowT;
-            inst.hint = "Lead Pip west down the lane while sneaking";
-            // Spawn the lone stationary Watch Guard cleanly in the middle of the wide open Sump street (41.5, 34.0),
-            // initially facing WEST (away from the player and Pip sneaking up behind him) until he spins around on notice!
-            auto& g1 = world_.addInstanceNpc(inst.guardIds[0], "Watch Guard", inst.cellId,
-                                             {41.5, 34.0}, 3.14159, sumpWolfLook(inst.guardIds[0], true));
-            g1.description = "A lone Ridgemere Watch guard standing post in the rain-slick Sump lane.";
-            g1.pace = 3;
-            g1.hurt = 44.0;
-            g1.stamina = 75.0;
+            inst.hint = "Sneak south to the mouth of the alleyway";
+        }
+        else if (inst.subPhase == 31)
+        {
+            // After Pip says "Wait, listen first...", lock movement at the alley mouth and highlight SMELL + LISTEN!
+            tutorialClearCutscene(inst);
+            inst.subPhase = 32;
+            inst.phaseAt = nowT;
+            inst.playerLocked = true;
+            inst.usedSmell = false;
+            inst.usedListen = false;
+            inst.highlight = "smell_listen_btns";
+            inst.highlightLabel = "Click SMELL [N] and LISTEN [L] below the map (stay still)";
+            inst.hint = "Click SMELL [N] and LISTEN [L] while staying still at the mouth of the alley";
         }
         else if (inst.subPhase == 4)
         {
@@ -1382,9 +1427,91 @@ void Game::tutorialTick(double real)
                         sendSnapshot(conn);
                 }
             }
-            else if (inst.subPhase == 3 || inst.subPhase == 5)
+            else if (inst.subPhase == 3)
             {
-                // Pip sneaks smoothly right behind the player as the player leads west!
+                // Player sneaks down to the mouth (bottom) of the alleyway -> Pip stops them to smell & listen first!
+                if (pip)
+                {
+                    pip->posture = player->posture == "crouching" ? "crouching" : "standing";
+                    Vec2 followTarget = {51.5, std::max(27.6, player->position.y - 1.3)};
+                    if (std::hypot(followTarget.x - pip->position.x, followTarget.y - pip->position.y) > 0.65)
+                        stepToward(*pip, followTarget, 2.3, real);
+                    else
+                        pip->velocity = {};
+                }
+                if (player->position.y >= 30.8)
+                {
+                    // Lock player movement tucked cleanly at the mouth of the alley while crouched,
+                    // and spawn the ONE Watch Guard to the east (right) to stride right-to-left past them!
+                    inst.playerLocked = true;
+                    player->position.y = std::min(player->position.y, 31.4);
+                    player->posture = "crouching";
+                    player->velocity = {};
+                    player->path.clear();
+                    if (pip)
+                    {
+                        pip->posture = "crouching";
+                        pip->velocity = {};
+                    }
+                    if (!world_.entity(inst.guardIds[0]))
+                    {
+                        auto& g1New = world_.addInstanceNpc(inst.guardIds[0], "Watch Guard", inst.cellId,
+                                                            {54.8, 34.0}, 3.14159, sumpWolfLook(inst.guardIds[0], true));
+                        g1New.description = "A lone Ridgemere Watch guard patrolling the rain-slick Sump lane.";
+                        g1New.pace = 2;
+                        g1New.hurt = 44.0;
+                        g1New.stamina = 75.0;
+                    }
+                    inst.subPhase = 31;
+                    inst.phaseAt = nowT;
+                    inst.usedSmell = false;
+                    inst.usedListen = false;
+                    inst.hint.clear();
+                    tutorialShowCutscene(inst, "pip_wait_listen", "Pip", inst.partnerId,
+                                         "/anxious Wait, listen first... /alert Use SMELL and LISTEN — hold still and let your senses warn you before we step out.");
+                    updateMovementModes();
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else if (inst.subPhase == 33 && g1)
+            {
+                // Player has SMELL + LISTEN active and stays locked/still at the alley mouth while the ONE Watch Guard
+                // walks right-to-left (east -> west) across the Sump lane and stops at (41.5, 34.0), facing west (away)!
+                player->velocity = {};
+                player->path.clear();
+                player->posture = "crouching";
+                if (pip)
+                {
+                    pip->posture = "crouching";
+                    pip->velocity = {};
+                }
+                const bool reachedPost = stepToward(*g1, {41.5, 34.0}, 1.65, real);
+                g1->facing = 3.14159; // Keep facing west the entire walk and at his post
+                if (conn && nowT - inst.lastSnapshotPush >= 0.55)
+                {
+                    inst.lastSnapshotPush = nowT;
+                    sendSnapshot(conn);
+                }
+                if (reachedPost)
+                {
+                    g1->velocity = {};
+                    g1->facing = 3.14159;
+                    g1->pace = 3;
+                    inst.playerLocked = false;
+                    inst.subPhase = 4;
+                    inst.phaseAt = nowT;
+                    inst.hint.clear();
+                    tutorialShowCutscene(inst, "pip_spot_guard", "Pip", inst.partnerId,
+                                         "/concern That one's just standing there. Come on, let's take him!");
+                    updateMovementModes();
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else if (inst.subPhase == 5)
+            {
+                // Pip sneaks smoothly right behind the player as they creep west toward THAT same lone guard!
                 if (pip)
                 {
                     pip->posture = player->posture == "crouching" ? "crouching" : "standing";
@@ -1396,24 +1523,9 @@ void Game::tutorialTick(double real)
                     else
                         pip->velocity = {};
                 }
-
-                if (inst.subPhase == 3 && g1 && player->position.y >= 31.0 &&
-                    std::hypot(player->position.x - g1->position.x, player->position.y - g1->position.y) <= 6.2)
+                if (g1 && std::hypot(player->position.x - g1->position.x, player->position.y - g1->position.y) <= 3.3)
                 {
-                    // Spotted the lone stationary guard! Pip whispers to take him!
-                    inst.subPhase = 4;
-                    inst.phaseAt = nowT;
-                    player->velocity = {};
-                    player->path.clear();
-                    tutorialShowCutscene(inst, "pip_spot_guard", "Pip", inst.partnerId,
-                                         "/concern That one's just standing there. Come on, let's take him!");
-                    if (conn)
-                        sendSnapshot(conn);
-                }
-                else if (inst.subPhase == 5 && g1 &&
-                         std::hypot(player->position.x - g1->position.x, player->position.y - g1->position.y) <= 3.3)
-                {
-                    // Player walked up to the lone guard!
+                    // Player walked up behind the lone guard -> he spins around to notice them!
                     inst.subPhase = 6;
                     inst.phaseAt = nowT;
                     player->velocity = {};

@@ -83,6 +83,15 @@ test('the World Map asks for the realm once in the world, keeps it, zooms about 
         'dragging pans the map with the pointer');
     s.mouseMove([500, 500], false);
     assert.ok(Math.abs(s.worldPan[0] - (p0[0] - 40 / s.worldScale)) < 1e-9, 'and only while the button is down');
+    // Moving the wolf while the World Map is open must NOT move the map — it stays static unless the player moves it.
+    const centreBefore = [...s.worldMapCentre()];
+    const spotBefore = s.worldPointAt([400, 300]);
+    const me = s.entities.get('self')!;
+    me.x += 40;
+    me.y -= 25;
+    painter.paint(800, 600);
+    assert.deepEqual(s.worldMapCentre(), centreBefore, 'World Map centre stays static when the player moves');
+    assert.deepEqual(s.worldPointAt([400, 300]), spotBefore, 'World Map screen-to-world projection stays static too');
     s.activate({rect: {left: 0, top: 0, right: 0, bottom: 0} as typeof s.mapRect, action: 'world_zoom', target: 'fit'});
     assert.equal(s.worldScale, 0, 'the whole realm again');
     assert.ok(IconScale >= 1, '(icons come only once buildings are big enough to carry one)');

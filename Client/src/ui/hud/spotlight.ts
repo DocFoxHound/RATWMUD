@@ -195,6 +195,10 @@ export class TutorialSpotlight {
             if (s.modal && s.modal !== 'character' && s.modal !== 'status') return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
             return wrap(this.queryDom('[data-tut="character_btn"]'));
         }
+        if (target === 'smell_listen_btns') {
+            if (s.modal) return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
+            return wrap(this.queryDom('[data-tut="smell_btn"], [data-tut="listen_btn"]'), defaultLabel);
+        }
         if (target === 'journal_btn') {
             if (s.modal && s.modal !== 'journal') return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
             return wrap(this.queryDom('[data-tut="journal_btn"]'));
@@ -225,8 +229,7 @@ export class TutorialSpotlight {
             const healer = this.findRidgemereHealer();
             if (!healer) return wrap([zoomPlusBox], 'Scroll or click + to zoom in on Ridgemere', true);
             const scale = s.worldScaleShown || 1;
-            const at = wolfInWorld(s);
-            const cx = at[0] + s.worldPan[0], cy = at[1] + s.worldPan[1];
+            const [cx, cy] = s.worldMapCentre();
             const sx = cr.left + cr.width / 2 + (healer.x - cx) * scale;
             const sy = cr.top + cr.height / 2 + (healer.y - cy) * scale;
             const pad = 26;

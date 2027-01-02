@@ -22,7 +22,7 @@ import {CutsceneDialoguePanel} from './cutsceneDialogue.ts';
 import {DialogueWindow} from './dialogue.ts';
 import {TutorialSpotlight} from './spotlight.ts';
 import {SceneStage} from './stage.ts';
-import {MapRenderer, MapScales} from '../../game/minimap.ts';
+import {MapRenderer, MapScales, wolfInWorld} from '../../game/minimap.ts';
 import {artCache} from '../artwork.ts';
 import {drawGear, gearDoll} from './gear.ts';
 import {pageSurface} from '../../game/terrainLayer.ts';
@@ -282,10 +282,12 @@ export class Hud {
         const smell = makeWolfBtn('smell', 'SMELL', 'N',
             'Stand still and smell: catch wind-borne scents and lingering trails (N)', () => state.toggleScenting());
         this.smellBtn = smell.btn;
+        this.smellBtn.dataset.tut = 'smell_btn';
         this.smellWord = smell.word;
         const listen = makeWolfBtn('listen', 'LISTEN', 'L',
             'Stand still and listen: footsteps and voices bend around corners as sound ripples (L)', () => state.toggleListening());
         this.listenBtn = listen.btn;
+        this.listenBtn.dataset.tut = 'listen_btn';
         this.listenWord = listen.word;
         const side = el('aside', 'side', this.root);
         // The pages (what the top bar held): small buttons with their pictures, their names on the pointer.
@@ -499,7 +501,8 @@ export class Hud {
                 this.lastWorldZoomSent = false;
                 if (s.worldMap) {
                     if (tutHighlight === 'world_map_btn' || tutHighlight === 'world_map_zoom') {
-                        // Frame the Ridgemere shoreline & city cleanly so zooming in lands straight on Ridgemere's healer!
+                        // Frame the Ridgemere shoreline & city cleanly around a static anchor so zooming lands on Ridgemere's healer!
+                        s.worldAnchor = wolfInWorld(s);
                         s.worldPan = [0, -140];
                         s.worldScale = Math.max(s.worldFit * 1.35, 0.55);
                     }
