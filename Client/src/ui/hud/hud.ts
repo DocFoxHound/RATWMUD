@@ -528,7 +528,7 @@ export class Hud {
         const tutHighlightNow = str(tut, 'highlight');
         const tutOriginNow = str(tut, 'origin');
         const showTut = !!tut && (!s.worldMap || tutHighlightNow.startsWith('world_map_'));
-        show(this.tutorialSkipBtn, !!tut && (tutOriginNow === 'normal_street_thief' || tutOriginNow === 'gifted_keepers_clerk'));
+        show(this.tutorialSkipBtn, !!tut && (tutOriginNow === 'normal_street_thief' || tutOriginNow === 'gifted_keepers_clerk' || tutOriginNow === 'quickened_warden_outpost'));
         if (showTut && (!s.battle || tutHighlightNow === 'battle_gift_btn') && !this.cutscene.open()) {
             const prompt = str(tut, 'prompt');
             const hint = str(tut, 'hint');

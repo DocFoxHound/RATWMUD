@@ -150,6 +150,16 @@ export class TutorialSpotlight {
             }
             return wrap([]);
         }
+        if (target.startsWith('poi:')) {
+            if (s.modal) return wrap([]);
+            const want = target.slice(4).toLowerCase();
+            for (const lm of s.landmarks) {
+                if (lm.id.toLowerCase() === want || lm.name.toLowerCase().includes(want)) {
+                    return wrap(this.worldPoint(lm.x, lm.y, 28));
+                }
+            }
+            return wrap([]);
+        }
         if (target === 'wheel:party' || target.startsWith('wheel:party:')) {
             if (s.modal) return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
             const mate = target.startsWith('wheel:party:') ? target.slice(12) : 'pip';

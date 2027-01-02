@@ -389,7 +389,8 @@ Game::Game(Options options)
     // Healer clinics are instanced per player / party so players share clinic scenes cleanly with zero NPC schedule loops.
     world_.beforeDoorTransition = [this](const std::string& who, const Door& d) {
         return enterHealerInstance(who, d) || enterKnucklebonesReckoning(who, d) ||
-               enterSumpCampaignInstance(who, d) || enterKeepersCampaignInstance(who, d);
+               enterSumpCampaignInstance(who, d) || enterKeepersCampaignInstance(who, d) ||
+               enterWardenCampaignInstance(who, d);
     };
     world_.realClock = [] { return Game::now(); };                                  // (Practice's day: doc 49.)
     // A room scene starts Private in a rented place (doc 51, §5). (Residents' homes too, in the plan; but the world
@@ -3231,6 +3232,20 @@ bool Game::enterCharacter(Connection* c, const std::string& actor, const std::st
             else if (player.origin == "gifted_keepers_clerk")
             {
                 grantKeepersBridgeQuest(c, actor, true);
+                sendSnapshot(c);
+            }
+            else if (player.origin == "quickened_warden_outpost")
+            {
+                if (world_.cell("warden_outpost_hall"))
+                {
+                    Vec2 landSpot{6.5, 10.5}, wt{};
+                    if (const auto* lb = world_.landmark("poi_warden_dispatch_board"))
+                        landSpot = {std::max(2.0, lb->x - 2.5), lb->y};
+                    if (world_.findWalkableNear("warden_outpost_hall", landSpot, wt))
+                        landSpot = wt;
+                    world_.teleport(actor, "warden_outpost_hall", landSpot.x, landSpot.y);
+                }
+                grantWardenBridgeQuest(c, actor, true);
                 sendSnapshot(c);
             }
         }
@@ -7722,7 +7737,8 @@ void Game::command(Connection* c, const std::string& raw)
                 return;
             }
             discoverLandmark(c, *player, *lm);
-            if (onSumpCampaignPoi(c, id, action, lm->id) || onKeepersCampaignPoi(c, id, action, lm->id))
+            if (onSumpCampaignPoi(c, id, action, lm->id) || onKeepersCampaignPoi(c, id, action, lm->id) ||
+                onWardenCampaignPoi(c, id, action, lm->id))
             {
                 saveSoon();
                 return;
@@ -7795,6 +7811,10 @@ void Game::command(Connection* c, const std::string& raw)
             }
             if (npc->transient)
             {
+                if (world_.hearingClarity(target, id) >= 0.25 &&
+                    (trySumpCampaignTalk(c, id, target) || tryKeepersCampaignTalk(c, id, target) ||
+                     tryWardenCampaignTalk(c, id, target)))
+                    return;
                 system(c, world_.storyFoeOf(target)              ? "They want a fight, not your conversation."
                           : world_.hostile(target)              ? "They want your purse, not your conversation."
                           : world_.visitorLeaves(target) >= 0 ? npc->name + " has nothing to say to you just now."
@@ -7807,7 +7827,8 @@ void Game::command(Connection* c, const std::string& raw)
                 return;
             }
             onFactionMissionNpcTalk(id, target);
-            if (trySumpCampaignTalk(c, id, target) || tryKeepersCampaignTalk(c, id, target))
+            if (trySumpCampaignTalk(c, id, target) || tryKeepersCampaignTalk(c, id, target) ||
+                tryWardenCampaignTalk(c, id, target))
                 return;
             // Talk opens the dialogue window on the `talk` entry (doc 84 §13.1.3, Phase 12): everything a resident says
             // to a player is said there. (Before it, Docs/Design/29's talk target: what the player wrote next in chat went

@@ -2889,6 +2889,7 @@ bool World::playerDoorLocked(const Door& d) const
     };
     if (endsIn("_inn") || endsIn("_alehouse") || endsIn("_tavern") ||
         d.targetCell == "r2_the_knucklebones" || d.targetCell == "r2_the_administrative_wing" ||
+        d.targetCell == "r2_the_antechamber" ||
         d.targetCell == "r2_the_keep" || d.targetCell == "rm_the_watch_house" ||
         d.targetCell == "rm_the_harbourmaster_s_office" || d.targetCell == "r2_the_records_office" ||
         d.targetCell == "r2_the_cathedral_of_ridgemere" || d.targetCell == "r2_the_cathedral_of_ridgemere_crypt" ||
@@ -6931,6 +6932,7 @@ bool World::createInstanceCell(const std::string& cellId, const std::string& nam
     c.width = int(rows.front().size());
     c.height = int(rows.size());
     c.loaded = true;
+    c.runtimeInstance = true;
     c.tiles.reserve(std::size_t(c.width) * std::size_t(c.height));
     for (const auto& row : rows)
     {
@@ -6967,6 +6969,7 @@ bool World::cloneInstanceRegion(const std::string& sourceCellId, const std::stri
     c.width = width;
     c.height = height;
     c.loaded = true;
+    c.runtimeInstance = true;
     c.tiles.reserve(std::size_t(width) * std::size_t(height));
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x)
@@ -6991,6 +6994,7 @@ bool World::cloneIndoorInstance(const std::string& sourceCellId, const std::stri
     Cell c = *src;
     c.id = cellId;
     c.loaded = true;
+    c.runtimeInstance = true;
     cells_[cellId] = std::move(c);
     cellsById_ = {};
 
@@ -7048,6 +7052,9 @@ void World::removeInstanceCell(const std::string& cellId)
     landmarks_.erase(std::remove_if(landmarks_.begin(), landmarks_.end(),
                                     [&](const Landmark& l) { return l.cellId == cellId; }),
                      landmarks_.end());
+    landmarkIndex_.clear();
+    for (std::size_t i = 0; i < landmarks_.size(); ++i)
+        landmarkIndex_[landmarks_[i].id] = i;
     containers_.erase(std::remove_if(containers_.begin(), containers_.end(),
                                      [&](const WorldContainer& ct) { return ct.cellId == cellId; }),
                       containers_.end());
@@ -8639,7 +8646,8 @@ void World::stream(double idle)
     streamCheck_ = time_ + 10.0;
     std::vector<std::string> idle_;
     for (const auto& entry : cells_)
-        if (entry.second.loaded && !wanted.count(entry.first) && time_ - needed_[entry.first] >= idle)
+        if (entry.second.loaded && !entry.second.runtimeInstance && !wanted.count(entry.first) &&
+            time_ - needed_[entry.first] >= idle)
             idle_.push_back(entry.first);
     for (const auto& id : idle_)
         unload(id);
@@ -8661,7 +8669,7 @@ std::vector<std::string> World::cellsSoonNeeded() const
 void World::unload(const std::string& cellId)
 {
     auto* c = cell(cellId);
-    if (!c || !c->loaded || !streamed())
+    if (!c || !c->loaded || c->runtimeInstance || !streamed())
         return;
     // This cell's seams leave doors_ and its door list; nothing else refers to them (see indexSeams()).
     const auto exits = exits_.find(cellId);

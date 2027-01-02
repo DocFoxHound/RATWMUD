@@ -82,6 +82,47 @@
         "Tactical Gift Combat: Use your family's combat Gift buttons on the fight bar to swing battles alongside allies.",
         "Choices Matter: Your motive, how you handle the broken silver-eyed seal, and how you answer Inquisitor Thorne echo across Acts I–IV."
       ]
+    },
+    {
+      "id": "quickened_warden_outpost",
+      "tier": "quickened",
+      "warden": true,
+      "name": "Whitefang Warden",
+      "region": "The Whitefangs — Warden Outpost",
+      "summary": "Take up your first frontier post at the snowbound Whitefang Warden Outpost under Marshal Aldric Frosthem. Review the Black-Wax Dispatch Board, trace a young unsworn Quickened wolf through the mountain pass, and uncover why Ridgemere's census reports zero Quickened births.",
+      "background": "Born Quickened and trained from puphood under the black-and-silver cloak of the Warden Order before taking up station at the snowbound Whitefang Outpost.",
+      "teaches": [
+        "Quickened Tells, Overreach & Black-Wax Maverick Dossiers",
+        "Witness Rumor Gathering & Smell/Listen Tracking in Whitefang Pass",
+        "Tactical Quickened Combat alongside an ally & Concord Jurisdiction"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_7_0",
+          "x": 196.0,
+          "y": 118.0,
+          "label": "The Whitefangs — Outside Whitefang Warden Outpost"
+        }
+      ],
+      "welcome": "Cold mountain snow sleets past the iron braziers of Whitefang Warden Outpost as the north hearth crackles behind the black-wax dispatch table.",
+      "faction": "warden_order",
+      "factionName": "The Warden Order",
+      "startingStanding": 25,
+      "hq": "Whitefang Warden Outpost (The Whitefangs)",
+      "questTitle": "Under the Silver Hem",
+      "firstObjective": "Report to Marshal Aldric Frosthem inside Whitefang Warden Outpost.",
+      "firstAction": "",
+      "firstActionLabel": "",
+      "starterKit": [
+        "Black cloak with silver hemming (Worn)",
+        "Satchel & Leg guards (Earth wolves keep bare paws)",
+        "2× Prepared meal (plus Waterskin & Water for Water wolves)"
+      ],
+      "lessons": [
+        "Quickened Discipline: Quickened wolves are born with their Gift and manifest young; know your family's Tell and Overreach before pushing your mana pool.",
+        "Maverick Rumors: Examine the Black-Wax Dispatch Board and question local witnesses for coat, Gift family, and heading rather than expecting map markers.",
+        "Choices Matter: Your Warden Creed, how you handle the unsworn wolf in Whitefang Pass, and your stance toward Ridgemere's Palace echo across Acts I–IV."
+      ]
     }
   ]
 }

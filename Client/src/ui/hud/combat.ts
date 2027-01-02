@@ -771,7 +771,7 @@ export class CombatScreen {
         });
         b.disabled = !a.enabled;
         b.title = a.tip;
-        if (a.id.startsWith('gift:')) b.dataset.tut = 'battle_gift_btn';
+        if (a.id.startsWith('gift:') && a.enabled) b.dataset.tut = 'battle_gift_btn';
         if (a.key && a.key !== 'Q' && a.key !== 'E') el('span', 'abtn-key', b, a.key === 'Space' ? '␣' : a.key);
         b.append(icon(a.icon, 'abtn-icon'));
         if (a.label) el('span', 'abtn-label', b, a.label);

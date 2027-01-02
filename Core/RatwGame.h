@@ -2240,6 +2240,32 @@ class Game
     bool enterKeepersCampaignInstance(const std::string& playerId, const Door& door);
     void keepersCampaignTick(double real);
     bool onKeepersCampaignReply(Connection* c, const std::string& playerId, int index);
+    // The Warden Order: Quickened Opening ("Under the Silver Hem"), Bridge ("The First Mandate of the Silver Hem"),
+    // Main Campaign ("The Black-and-Silver Reckoning", Acts I-IV), and 3 Chapter Duties.
+    storylines::Marker wardenNpcMarker(const std::string& npcId, const std::string& label, double radius = 0.0) const;
+    storylines::Marker wardenCellMarker(const std::string& cellId, const std::string& label, double radius = 0.0) const;
+    storylines::Marker wardenLandmarkMarker(const std::string& lmId, const std::string& label, double radius = 0.0) const;
+    void awardWardenReward(Connection* c, const std::string& playerId, int standingDelta, const std::string& reason,
+                           int copperBonus = 0, const std::string& itemId = {}, const std::string& itemTag = {},
+                           const std::string& itemName = {}, const std::string& titleText = {},
+                           const std::string& factionKey = {});
+    bool startWardenTutorial(Connection* c, const std::string& playerId);
+    void grantWardenBridgeQuest(Connection* c, const std::string& playerId, bool announce = true);
+    void finishWardenTutorial(Connection* c, const std::string& playerId, bool skipped);
+    bool onWardenTutorialAction(const std::string& playerId, const std::string& action);
+    bool onWardenTutorialReply(Connection* c, const std::string& playerId, int index);
+    void wardenTutorialTick(double real);
+    void refreshWardenCampaignMarker(storylines::Storyline& q);
+    void startWardenCampaignAct(Connection* c, const std::string& playerId, int act, bool announce = true);
+    void startWardenScene(Connection* c, const std::string& playerId, const std::string& sceneId,
+                          const std::string& title, const std::string& speaker, const std::string& speakerId,
+                          const std::string& text, std::vector<std::string> choices = {}, bool noPortrait = false,
+                          const std::string& partnerId = {});
+    bool tryWardenCampaignTalk(Connection* c, const std::string& playerId, const std::string& npcId);
+    bool onWardenCampaignPoi(Connection* c, const std::string& playerId, const std::string& action, const std::string& lmId);
+    bool enterWardenCampaignInstance(const std::string& playerId, const Door& door);
+    void wardenCampaignTick(double real);
+    bool onWardenCampaignReply(Connection* c, const std::string& playerId, int index);
     void tutorialSpeak(const std::string& npcId, const std::string& line);
     void tutorialClearCutscene(TutorialInstance& inst);
     void tutorialShowCutscene(TutorialInstance& inst, const std::string& id, const std::string& speaker,

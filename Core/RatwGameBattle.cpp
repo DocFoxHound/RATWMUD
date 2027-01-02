@@ -732,6 +732,8 @@ bool Game::battleCommand(Connection* c, const Value& j, Result& result)
         result = std::isfinite(x) && std::isfinite(y)
                      ? world_.battleAct(id, "flame", std::to_string(int(std::floor(x))) + "," + std::to_string(int(std::floor(y))))
                      : Result{false, "Aim it: which way?", {}};
+        if (result.ok)
+            onTutorialAction(id, "gift_combat");
     }
     else if (verb == "gift")
     {
@@ -754,6 +756,8 @@ bool Game::battleCommand(Connection* c, const Value& j, Result& result)
         if (const auto text = j.string("text"); !text.empty())
             aim += "|" + json::utf8Prefix(text, 400);
         result = world_.useGift(id, ability, aim);
+        if (result.ok)
+            onTutorialAction(id, "gift_combat");
     }
     else if (verb == "react")
         result = world_.armReaction(id, j.string("ability"), !j.has("on") || j.boolean("on"));

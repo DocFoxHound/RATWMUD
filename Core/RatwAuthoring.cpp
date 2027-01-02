@@ -1634,6 +1634,10 @@ Result World::loadWorld(std::istream& input, const CellReader& readCell, const s
             // Sculpted coastal/lakeside POIs whose original coords landed inland away from water:
             {"poi_drowned_pier", "w_ridgemere_6_7", 222.5, 202.5, 8.0, 250.5, 248.5, "", "", "", "", ""},
             {"poi_alder_wren_wreck", "w_ridgemere_1_4", 222.5, 94.5, 8.0, 68.5, 248.5, "", "", "", "", ""},
+            // Avalanche Mail-Sled sat behind Slate Tarn lake + headwaters river; shift onto open west snowdrift beside the trail:
+            {"poi_nw_avalanche_sled", "w_ridgemere_5_0", 122.0, 90.0, 12.0, 34.5, 148.5, "", "", "", "", ""},
+            // Overturned Lime Cart sat inside a sealed 11-tile dense forest pocket; shift onto open Rainmere roadside clearing:
+            {"poi_lime_cart", "w_ridgemere_3_2", 105.0, 141.0, 12.0, 130.5, 101.5, "", "", "", "", ""},
         };
         const auto isWaterLike = [](char g) { return g == 'W' || g == '~'; };
         const auto isRoofOrWall = [](char g) {

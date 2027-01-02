@@ -212,7 +212,8 @@ Vec2 healerDutySpotFor(const std::string& cellId)
 
 bool Game::hasPlayableTutorial(const std::string& originId)
 {
-    return originId == "normal_street_thief" || originId == "gifted_keepers_clerk";
+    return originId == "normal_street_thief" || originId == "gifted_keepers_clerk" ||
+           originId == "quickened_warden_outpost";
 }
 
 bool Game::tutorialLocked(const std::string& playerId) const
@@ -282,6 +283,8 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
         return false;
     if (originId == "gifted_keepers_clerk")
         return startKeepersTutorial(c, playerId);
+    if (originId == "quickened_warden_outpost")
+        return startWardenTutorial(c, playerId);
     auto* player = world_.entity(playerId);
     if (!player)
         return false;
@@ -604,6 +607,8 @@ void Game::onTutorialAction(const std::string& playerId, const std::string& acti
 {
     if (onKeepersTutorialAction(playerId, action))
         return;
+    if (onWardenTutorialAction(playerId, action))
+        return;
     auto it = tutorials_.find(playerId);
     if (it == tutorials_.end())
         return;
@@ -737,6 +742,10 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
     if (it->second.step >= 21 && it->second.step <= 23 && onKeepersTutorialReply(c, playerId, index))
         return;
     if (it->second.step == 24 && onKeepersCampaignReply(c, playerId, index))
+        return;
+    if (it->second.step >= 25 && it->second.step <= 27 && onWardenTutorialReply(c, playerId, index))
+        return;
+    if (it->second.step == 28 && onWardenCampaignReply(c, playerId, index))
         return;
     auto& inst = it->second;
     if (!inst.cutActive)
@@ -1635,19 +1644,27 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
         finishKeepersTutorial(c, playerId, skipped);
         return;
     }
+    if (it->second.origin == "quickened_warden_outpost")
+    {
+        finishWardenTutorial(c, playerId, skipped);
+        return;
+    }
     const TutorialInstance inst = it->second;
     tutorials_.erase(it);
     world_.endTutorialBattle(playerId);
     if (!inst.partnerId.empty())
     {
         parties_.releaseCompanion(inst.partnerId);
-        if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0 || inst.partnerId.rfind("inst_keepers_", 0) == 0)
+        if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0 ||
+            inst.partnerId.rfind("inst_keepers_", 0) == 0 || inst.partnerId.rfind("inst_warden_", 0) == 0)
             world_.removeInstanceNpc(inst.partnerId);
     }
-    if (inst.crumId.rfind("inst_sump_", 0) == 0 || inst.crumId.rfind("inst_keepers_", 0) == 0)
+    if (inst.crumId.rfind("inst_sump_", 0) == 0 || inst.crumId.rfind("inst_keepers_", 0) == 0 ||
+        inst.crumId.rfind("inst_warden_", 0) == 0)
         world_.removeInstanceNpc(inst.crumId);
     for (const auto& g : inst.guardIds)
-        if (g.rfind("inst_sump_", 0) == 0 || g.rfind("inst_keepers_", 0) == 0)
+        if (g.rfind("inst_sump_", 0) == 0 || g.rfind("inst_keepers_", 0) == 0 ||
+            g.rfind("inst_warden_", 0) == 0)
             world_.removeInstanceNpc(g);
 
     // Ensure the player never misses their starting kit if they skipped early.
@@ -1760,19 +1777,36 @@ void Game::abandonPlayableTutorial(const std::string& playerId)
         finishKeepersTutorial(clientOf(playerId), playerId, true);
         return;
     }
+    if (it->second.origin == "quickened_warden_outpost" && it->second.step >= 25 && it->second.step <= 27)
+    {
+        finishWardenTutorial(clientOf(playerId), playerId, true);
+        return;
+    }
     const TutorialInstance inst = it->second;
     tutorials_.erase(it);
     world_.endTutorialBattle(playerId);
+    bool otherInCell = false;
+    if (inst.cellId.rfind("inst_warden_", 0) == 0)
+    {
+        for (const Entity* e : world_.entitiesIn(inst.cellId))
+            if (e && !e->npc && e->id != playerId) { otherInCell = true; break; }
+    }
     if (!inst.partnerId.empty())
     {
         parties_.releaseCompanion(inst.partnerId);
-        if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0 || inst.partnerId.rfind("inst_keepers_", 0) == 0)
+        if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0 ||
+            inst.partnerId.rfind("inst_keepers_", 0) == 0 ||
+            (!otherInCell && inst.partnerId.rfind("inst_warden_", 0) == 0))
             world_.removeInstanceNpc(inst.partnerId);
     }
-    if (inst.crumId.rfind("inst_sump_", 0) == 0 || inst.crumId.rfind("inst_keepers_", 0) == 0)
+    if (inst.crumId.rfind("inst_sump_", 0) == 0 || inst.crumId.rfind("inst_keepers_", 0) == 0 ||
+        (!otherInCell && inst.crumId.rfind("inst_warden_", 0) == 0))
         world_.removeInstanceNpc(inst.crumId);
+    if (!otherInCell && inst.verrickId.rfind("inst_warden_", 0) == 0)
+        world_.removeInstanceNpc(inst.verrickId);
     for (const auto& g : inst.guardIds)
-        if (g.rfind("inst_sump_", 0) == 0 || g.rfind("inst_keepers_", 0) == 0)
+        if (g.rfind("inst_sump_", 0) == 0 || g.rfind("inst_keepers_", 0) == 0 ||
+            (!otherInCell && g.rfind("inst_warden_", 0) == 0))
             world_.removeInstanceNpc(g);
     if (const auto* p = world_.entity(playerId); p && p->cellId.rfind("inst_", 0) == 0)
     {
@@ -1855,6 +1889,30 @@ bool Game::enterHealerInstance(const std::string& playerId, const Door& door)
             h.age = tmpl ? tmpl->age : 48;
             h.activity = daytime ? "tending the infirmary" : "tending the night watch";
             h.pace = 2;
+        }
+        // Inside The Sump Infirmary, also station Gorm Plankgate (the Warden Order's coastal Eye) 24/7
+        // so Wardens descending from Whitefang Outpost can always reach him day or night!
+        if (targetCell->id == "rm_the_sump_infirmary")
+        {
+            const std::string gormId = "inst_healer_gorm_" + instId;
+            if (!world_.entity(gormId))
+            {
+                const Entity* liveGorm = world_.entity("rm_gorm_plankgate");
+                const auto* ic = world_.cell(instId);
+                Vec2 gSpot = ic ? Vec2{ic->width * 0.72, ic->height * 0.32} : Vec2{12.5, 3.5};
+                Vec2 walkable{};
+                if (world_.findWalkableNear(instId, gSpot, walkable))
+                    gSpot = walkable;
+                const Appearance gLook = liveGorm ? Appearance(*liveGorm->appearance)
+                                                  : sumpWolfLook(gormId, false, true, "male");
+                auto& g = world_.addInstanceNpc(gormId, "Gorm Plankgate", instId, gSpot,
+                                                std::atan2(door.arrival.y - gSpot.y, door.arrival.x - gSpot.x), gLook);
+                g.description = liveGorm ? liveGorm->description
+                                         : "A weathered coastal wolf keeping quiet watch from the back desk of the Sump Infirmary—the Warden Order's coastal Eye.";
+                g.age = liveGorm ? liveGorm->age : 55;
+                g.activity = "keeping quiet ledger watch";
+                g.pace = 2;
+            }
         }
     }
 
@@ -2125,6 +2183,8 @@ void Game::tutorialTick(double real)
     sumpCampaignTick(real);
     keepersTutorialTick(real);
     keepersCampaignTick(real);
+    wardenTutorialTick(real);
+    wardenCampaignTick(real);
     if (tutorials_.empty())
         return;
 
@@ -3193,7 +3253,7 @@ json::Value Game::tutorialView(const std::string& playerId) const
         loc = "Ridgemere — Wharf Warehouse Alley";
     else if (inst.origin == "find_pip_knucklebones")
         loc = "The Knucklebones";
-    else if (inst.step == 20 || inst.step == 24)
+    else if (inst.step == 20 || inst.step == 24 || inst.step == 28)
     {
         if (const auto* sc = world_.cell(inst.cellId); sc && !sc->name.empty())
             loc = sc->name;
@@ -3204,18 +3264,27 @@ json::Value Game::tutorialView(const std::string& playerId) const
         loc = "The Cathedral of Ridgemere";
     else if (inst.step == 22)
         loc = "The Cathedral of Ridgemere, the crypt";
+    else if (inst.step == 25 || inst.step == 27)
+        loc = "Whitefang Warden Outpost";
+    else if (inst.step == 26)
+        loc = "Whitefang Mountain Pass";
     o.add("location", loc);
     o.add("subtitle", inst.step == 20
                           ? "The Velvet Noose"
                           : inst.step == 24
                                 ? "The Gospel of Fire or Silence"
-                                : (inst.step >= 21 && inst.step <= 23)
-                                      ? "By Candle and Ribbon"
-                                      : ((inst.origin == "find_pip_healer" || inst.origin == "find_pip_body" || inst.origin == "find_pip_knucklebones")
-                                             ? "Find Pip"
-                                             : "Sump Thief Opening"));
+                                : inst.step == 28
+                                      ? "The Black-and-Silver Reckoning"
+                                      : (inst.step >= 21 && inst.step <= 23)
+                                            ? "By Candle and Ribbon"
+                                            : (inst.step >= 25 && inst.step <= 27)
+                                                  ? "Under the Silver Hem"
+                                                  : ((inst.origin == "find_pip_healer" || inst.origin == "find_pip_body" || inst.origin == "find_pip_knucklebones")
+                                                         ? "Find Pip"
+                                                         : "Sump Thief Opening"));
     const int shownStep = (inst.step >= 21 && inst.step <= 23) ? (inst.step - 20)
-                        : (inst.step == 20 || inst.step == 24) ? 1
+                        : (inst.step >= 25 && inst.step <= 27) ? (inst.step - 24)
+                        : (inst.step == 20 || inst.step == 24 || inst.step == 28) ? 1
                         : (inst.step + 1);
     o.add("step", shownStep);
     o.add("totalSteps", inst.totalSteps);
@@ -3291,6 +3360,17 @@ json::Value Game::tutorialView(const std::string& playerId) const
         exit.add("x", 3.5);
         exit.add("y", 16.0);
         exit.add("label", "CRYPT STAIRS");
+        o.add("exit", std::move(exit));
+    }
+    else if (inst.step == 25 && inst.subPhase == 10)
+    {
+        Vec2 ex{0.5, 10.5};
+        for (const Door* d : world_.doorsIn(inst.cellId))
+            if (d && d->portal) { ex = d->position; break; }
+        auto exit = json::Value::object();
+        exit.add("x", ex.x);
+        exit.add("y", ex.y);
+        exit.add("label", "OUTPOST GATE — WHITEFANG PASS");
         o.add("exit", std::move(exit));
     }
     return o;

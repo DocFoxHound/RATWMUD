@@ -27,7 +27,7 @@
     {
       "id": "killbox_sprung",
       "type": "switch",
-      "scope": "story",
+      "scope": "player",
       "note": "Royal Paw's anti-Warden kill-box triggered at Highmere."
     },
     {
@@ -39,7 +39,7 @@
     {
       "id": "wharf_gang_sprung",
       "type": "switch",
-      "scope": "story",
+      "scope": "player",
       "note": "Rival wharf enforcers confronted for Syndicate deal."
     },
     {
@@ -57,7 +57,7 @@
     {
       "id": "palace_battle",
       "type": "switch",
-      "scope": "story",
+      "scope": "player",
       "note": "Royal Paw's anti-Warden guard ring mobilized."
     },
     {
@@ -402,7 +402,7 @@
       "title": "Chapter Duty: The Maverick's Wake",
       "scope": "player",
       "repeat": "once",
-      "summary": "A terrified newly Quickened wolf accidentally collapsed an Ochre mine shaft. Track them down and decide how to bring them in.",
+      "summary": "A terrified young unsworn Quickened wolf lost control of his Gift and collapsed an Ochre mine shaft. Track him down and decide how to bring him in.",
       "objectives": [
         {
           "id": "mw_adit",
@@ -414,7 +414,7 @@
         },
         {
           "id": "mw_report",
-          "label": "Bring them in peacefully via Marshal Aldric Frosthem OR file a harsh threat report with Gorm Plankgate.",
+          "label": "Bring him in peacefully via Marshal Aldric Frosthem OR file a harsh threat report with Gorm Plankgate.",
           "on": "conversation",
           "match": {
             "target": {
@@ -457,7 +457,7 @@
         },
         {
           "id": "ca_sunfield",
-          "label": "Speak calmly with Maren Sunfield to complete the bloodline census without sparking panic.",
+          "label": "Speak calmly with Maren Sunfield to complete the bloodline census without stirring panic.",
           "on": "conversation",
           "match": {
             "target": "rm_factor_maren_sunfield"
@@ -841,7 +841,7 @@
           "effect": {
             "kind": "story.tell",
             "to": "wolf",
-            "text": "Path A \u2014 Rescue the Pups First: You smash the holding locks and free every Fire Wolf, Telekinetic, and Seer pup! Above, the Royal Paw strikes the royal chamber\u2014cut through his guard ring at the gates!",
+            "text": "Path A \u2014 Rescue the Pups First: You smash the holding locks and free every Fire, Earth, Water, and Seer pup! Above, the Royal Paw strikes the royal chamber\u2014cut through his guard ring at the gates!",
             "player": "$actor"
           }
         }
@@ -987,7 +987,7 @@
           "effect": {
             "kind": "story.tell",
             "to": "wolf",
-            "text": "Gorm Plankgate whispers behind his sleeve. \"A terrified adult wolf just Quickened in the Ochre Copper Adit and brought down the timbering. Track their scent before locals lynch them.\"",
+            "text": "Gorm Plankgate whispers behind his sleeve. \"A terrified young unsworn Quickened wolf who hid his birth-Gift since puphood just lost control in the Ochre Copper Adit and brought down the timbering. Track his scent before locals corner him.\"",
             "player": "$actor"
           }
         }
@@ -1253,7 +1253,7 @@
           "day": 5,
           "actor": "player-wo1",
           "target": "rm_gorm_plankgate",
-          "cell": "r2_the_keep"
+          "cell": "rm_the_sump_infirmary"
         },
         {
           "id": "e22",
@@ -1293,7 +1293,7 @@
           "day": 5,
           "actor": "player-wo1",
           "target": "rm_factor_maren_sunfield",
-          "cell": "w_ridgemere_7_12"
+          "cell": "w_ridgemere_7_14"
         },
         {
           "id": "e27",

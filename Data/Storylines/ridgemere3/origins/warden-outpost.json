@@ -1,0 +1,368 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "origin-warden-outpost",
+  "title": "Under the Silver Hem (Whitefang Warden Quickened Starting Quest)",
+  "prefix": "owo",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "space1_outpost",
+  "quietAfterHours": 0,
+  "regions": [],
+  "tests": [
+    {
+      "name": "warden-outpost-full-arc",
+      "cohort": [
+        "wolf_warden_test"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "day": 1,
+          "kind": "origin started",
+          "actor": "wolf_warden_test",
+          "cell": "w_ridgemere_7_0",
+          "detail": "quickened_warden_outpost"
+        },
+        {
+          "id": "e2",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_warden_test",
+          "target": "w_1_creed",
+          "detail": "0"
+        },
+        {
+          "id": "e3",
+          "day": 1,
+          "kind": "poi examined",
+          "actor": "wolf_warden_test",
+          "target": "poi_warden_dispatch_board",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e4",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_warden_test",
+          "target": "w_2_witness",
+          "detail": "0"
+        },
+        {
+          "id": "e5",
+          "day": 1,
+          "kind": "fight ends",
+          "actor": "wolf_warden_test"
+        },
+        {
+          "id": "e6",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_warden_test",
+          "target": "w_2_maverick_choice",
+          "detail": "2"
+        },
+        {
+          "id": "e7",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_warden_test",
+          "target": "w_3_stance",
+          "detail": "1"
+        },
+        {
+          "id": "e8",
+          "day": 1,
+          "kind": "poi examined",
+          "actor": "wolf_warden_test",
+          "target": "poi_warden_dispatch_board",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "e9",
+          "day": 1,
+          "kind": "conversation",
+          "actor": "wolf_warden_test",
+          "target": "rm_gorm_plankgate",
+          "cell": "rm_the_sump_infirmary"
+        }
+      ],
+      "expect": [
+        "space1_outpost",
+        "space2_pass",
+        "space3_ledger",
+        "bridge_mandate"
+      ],
+      "expectQuests": {
+        "warden_first_mandate_bridge": {
+          "wolf_warden_test": "done"
+        }
+      }
+    }
+  ],
+  "variables": [
+    {
+      "id": "creed_chosen",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player declared their Warden Creed to Marshal Aldric Frosthem."
+    },
+    {
+      "id": "board_examined",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player studied the Black-Wax Dispatch Board in Whitefang Outpost."
+    },
+    {
+      "id": "witness_questioned",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player gathered coat, Gift, and heading clues from Tamsin Pinehook in Whitefang Pass."
+    },
+    {
+      "id": "catchers_beaten",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player and Kip Brackenpelt defeated the unbadged mercenary catchers in Whitefang Pass."
+    },
+    {
+      "id": "maverick_resolved",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player chose how to handle Kip Brackenpelt and the downed catchers."
+    },
+    {
+      "id": "stance_chosen",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player declared their stance toward Ridgemere's empty Quickened birth ledger."
+    }
+  ],
+  "quests": [
+    {
+      "id": "warden_first_mandate_bridge",
+      "title": "The First Mandate of the Silver Hem",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Review the live Black-Wax Dispatch Board inside Whitefang Warden Outpost, then descend from the peaks to Ridgemere's Sump Infirmary and meet Gorm Plankgate, the Order's coastal Eye.",
+      "objectives": [
+        {
+          "id": "bridge_board",
+          "label": "Examine the Black-Wax Dispatch Board inside Whitefang Warden Outpost to review open Maverick dossiers.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_warden_dispatch_board"
+          }
+        },
+        {
+          "id": "bridge_gorm",
+          "label": "Descend to Ridgemere's Sump Infirmary and report to Gorm Plankgate, the Order's coastal Eye, to receive your Ridgemere investigation orders.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_gorm_plankgate"
+          },
+          "after": [
+            "bridge_board"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "warden_order",
+          "points": 10,
+          "reason": "Completed Whitefang Outpost first mandate.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "sealing_wax",
+          "quantity": 1,
+          "tag": "warden_seal",
+          "name": "Black-Wax Outpost Seal",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Took up station at Whitefang Warden Outpost, rescued an unsworn Quickened youth from unbadged catchers, and answered the First Mandate of the Silver Hem."
+        }
+      ]
+    }
+  ],
+  "triggers": [],
+  "phases": [
+    {
+      "id": "space1_outpost",
+      "triggers": [
+        {
+          "id": "creed_declared",
+          "audience": "participant",
+          "on": "cutscene reply",
+          "match": {
+            "target": "w_1_creed"
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "creed_chosen"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "poi:poi_warden_dispatch_board",
+                "label": "Walk up and examine the Black-Wax Dispatch Board"
+              }
+            }
+          ]
+        },
+        {
+          "id": "board_read",
+          "audience": "participant",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_warden_dispatch_board"
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "board_examined"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "sound.play",
+                "player": "$actor",
+                "cue": "doorRattle"
+              }
+            },
+            {
+              "do": "enter",
+              "phase": "space2_pass"
+            }
+          ]
+        }
+      ],
+      "journal": "Space 1 (Whitefang Warden Outpost — The Black-Wax Seal): Report to Marshal Aldric Frosthem, review your Quickened Tell and Overreach, state your Warden Creed, examine the Black-Wax Dispatch Board, and step out the Outpost gate toward Whitefang Pass.",
+      "effects": [],
+      "exits": []
+    },
+    {
+      "id": "space2_pass",
+      "triggers": [
+        {
+          "id": "witness_talk",
+          "audience": "participant",
+          "on": "cutscene reply",
+          "match": {
+            "target": "w_2_witness"
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "witness_questioned"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "ui.highlight",
+                "player": "$actor",
+                "target": "smell_listen_btns",
+                "label": "Use SMELL or LISTEN to track the trail up the northwest basin"
+              }
+            }
+          ]
+        },
+        {
+          "id": "catchers_defeated",
+          "audience": "participant",
+          "on": "fight ends",
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "catchers_beaten"
+            }
+          ]
+        },
+        {
+          "id": "maverick_decided",
+          "audience": "participant",
+          "on": "cutscene reply",
+          "match": {
+            "target": "w_2_maverick_choice"
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "maverick_resolved"
+            },
+            {
+              "do": "enter",
+              "phase": "space3_ledger"
+            }
+          ]
+        }
+      ],
+      "journal": "Space 2 (Whitefang Mountain Pass — The Unsworn Quickened): Question trapper Tamsin Pinehook for coat, Gift, and heading clues, use Smell or Listen to track the northwest basin, defeat the two unbadged catchers alongside Kip Brackenpelt using your Quickened Gift, and decide how to handle Kip and the downed catchers.",
+      "effects": [],
+      "exits": []
+    },
+    {
+      "id": "space3_ledger",
+      "triggers": [
+        {
+          "id": "stance_declared",
+          "audience": "participant",
+          "on": "cutscene reply",
+          "match": {
+            "target": "w_3_stance"
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "stance_chosen"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "screen.fade",
+                "player": "$actor",
+                "mode": "title",
+                "title": "RUN AGAINST THE WORLD",
+                "durationMs": 2200
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "quest.start",
+                "player": "$actor",
+                "quest": "warden_first_mandate_bridge"
+              }
+            },
+            {
+              "do": "enter",
+              "phase": "bridge_mandate"
+            }
+          ]
+        }
+      ],
+      "journal": "Space 3 (Whitefang Warden Outpost — The Empty Ledger): Debrief with Marshal Aldric Frosthem as he sets Ridgemere's zero-birth Quickened census ledger beside the seized iron net and poppy-sedative phial, declare your stance toward the Palace, and enter live Ridgemere with The First Mandate of the Silver Hem.",
+      "effects": [],
+      "exits": []
+    },
+    {
+      "id": "bridge_mandate",
+      "triggers": [],
+      "journal": "Bridge Quest (The First Mandate of the Silver Hem): Examine the live Black-Wax Dispatch Board inside Whitefang Outpost, then descend to Ridgemere's Sump Infirmary to meet Gorm Plankgate and begin Act I: The Quiet Disappearances.",
+      "effects": [],
+      "exits": []
+    }
+  ]
+}

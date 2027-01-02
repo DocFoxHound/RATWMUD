@@ -196,6 +196,8 @@ struct Cell
     std::vector<Tile> tiles;
     // False while a streamed cell's tiles and seams are not in memory; its header (everything above) always is.
     bool loaded = true;
+    // True for runtime-created or cloned instance cells that have no backing file in CellSource and must never be evicted by stream()/unload().
+    bool runtimeInstance = false;
     // In the header so it inlines: sight and walking ask for tiles millions of times a second (doc 31, Phase 4).
     const Tile* tile(int x, int y) const
     {

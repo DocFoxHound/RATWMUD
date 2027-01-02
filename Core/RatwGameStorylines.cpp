@@ -231,6 +231,10 @@ Value Game::journalView(const std::string& viewer)
             continue;
         if (s->kind == "world" && s->source == "storykeeper" && s->templateId == "camp-old-stones" && storylines_.find("keepers-campaign-" + viewer))
             continue;
+        if (s->kind == "world" && s->source == "storykeeper" && s->templateId == "camp-warden-order" && storylines_.find("warden-campaign-" + viewer))
+            continue;
+        if (s->kind == "world" && s->source == "storykeeper" && s->templateId == "origin-warden-outpost" && storylines_.find("warden-bridge-" + viewer))
+            continue;
         if (!open && ++ended > 10)
             continue;
         auto o = Value::object();
