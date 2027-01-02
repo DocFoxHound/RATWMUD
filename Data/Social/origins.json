@@ -43,6 +43,47 @@
       ]
     },
     {
+      "id": "normal_wagon_guard",
+      "tier": "normal",
+      "warden": false,
+      "name": "Wagon Escort Guard",
+      "region": "Ridgemere — Rainward Road",
+      "summary": "Survive a brutal dusk road ambush alongside Captain Torin Clayfoot against disciplined brigands wearing Ridgemere Watch steel and blowing Watch signal horns. Carry his blood-stained waybill into Ridgemere Keep to uncover who is bleeding the Watch from within.",
+      "background": "Served as an ungifted caravan escort guard hauling grain and quicklime along Ridgemere's Rainward Road until Watch-armored raiders shattered your crew.",
+      "teaches": [
+        "Looting & equipping gear (Character → Equipment & Loadout)",
+        "Forming a party, sneaking ([W]), and reading Smell/Listen trails",
+        "Tactical combat, roadside injuries, healers & Ridgemere Watch investigation"
+      ],
+      "spawns": [
+        {
+          "cell": "w_ridgemere_1_0",
+          "x": 104.5,
+          "y": 158.0,
+          "label": "Ridgemere — Northgate Road"
+        }
+      ],
+      "welcome": "Dusk rain hisses across the splintered slats of an overturned merchant wagon on Ridgemere's Rainward Road.",
+      "faction": "ridgemere_watch",
+      "factionName": "Ridgemere Watch",
+      "startingStanding": 12,
+      "hq": "The Watch Office (Ridgemere Keep)",
+      "questTitle": "Ashes of the Escort Wagon",
+      "firstObjective": "Listen to Captain Torin Clayfoot beside the overturned wagon on the Rainward Road.",
+      "firstAction": "",
+      "firstActionLabel": "",
+      "starterKit": [
+        "Satchel (from Escort Gear Chest)",
+        "Leg guards & paw boots (from Escort Gear Chest)",
+        "2× Prepared meal & Blood-Stained Wagon Waybill"
+      ],
+      "lessons": [
+        "Guided Equipping & Parties: Loot the Escort Gear Chest, strap on your gear in Equipment & Loadout, and invite Captain Torin to your party.",
+        "Sneak & Senses: Toggle SNEAK [X] and sweep with SMELL and LISTEN to spot the patrolling outrider's Watch leather-oil and winter-mint scent before striking.",
+        "Choices Matter: Your opening vow to Torin, how you handle Orla's pay, Verrick's deal, Kestrel's truce, and Surgeon Hale echo all the way to the Siege of Ridgemere."
+      ]
+    },
+    {
       "id": "gifted_keepers_clerk",
       "tier": "gifted",
       "warden": false,

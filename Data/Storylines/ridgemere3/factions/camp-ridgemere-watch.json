@@ -27,7 +27,7 @@
     {
       "id": "pass_ambush",
       "type": "switch",
-      "scope": "story",
+      "scope": "player",
       "note": "Brigand vanguard ambushed the mountain pass."
     },
     {
@@ -45,7 +45,7 @@
     {
       "id": "siege_begun",
       "type": "switch",
-      "scope": "story",
+      "scope": "player",
       "note": "Defecting Watch Commander marched on Ridgemere Gates."
     },
     {
@@ -75,7 +75,7 @@
     {
       "id": "sand_foes",
       "type": "switch",
-      "scope": "story",
+      "scope": "player",
       "note": "Corrupt Sand-Strider toll guards challenged."
     },
     {
@@ -506,6 +506,13 @@
           "ifRefused": "skip"
         },
         {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Lantern of the Sallow Fens",
+          "known": "realm",
+          "days": 0
+        },
+        {
           "kind": "deed.award",
           "player": "$actor",
           "detail": "Exposed Morg Peatbarrel as the Mire Ripper of Fenshore, clearing an innocent Maverick."
@@ -540,7 +547,7 @@
         },
         {
           "id": "sand_report",
-          "label": "Hand the bribe roster to Caravan-Master Darek Ochre to clean out the corrupt post.",
+          "label": "Deliver the bribe roster to Caravan-Master Darek Ochre to clean out the corrupt post.",
           "on": "conversation",
           "match": {
             "target": "rm_caravan_darek_ochre"
@@ -558,6 +565,13 @@
           "points": 6,
           "reason": "Broke the Sand-Strider bribe ring in Ochre Canyon.",
           "ifRefused": "skip"
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Breaker of the Crooked Toll",
+          "known": "realm",
+          "days": 0
         },
         {
           "kind": "standing.adjust",
@@ -604,6 +618,13 @@
           "points": 5,
           "reason": "Ended the Sunfields harvest rustling without needless bloodshed.",
           "ifRefused": "skip"
+        },
+        {
+          "kind": "title.give",
+          "player": "$actor",
+          "title": "Shield of the Shires",
+          "known": "realm",
+          "days": 0
         },
         {
           "kind": "deed.award",
@@ -955,7 +976,7 @@
           "effect": {
             "kind": "title.give",
             "player": "$actor",
-            "title": "Iron Hand of the Watch",
+            "title": "Iron Paw of the Watch",
             "known": "realm",
             "days": 0
           }
@@ -987,7 +1008,7 @@
           "effect": {
             "kind": "story.tell",
             "to": "wolf",
-            "text": "You deliver Vane Ironfang's sword to Envoy Valen after executing the defector on the bridge. The Concord nods coldly, and hardline Watch veterans salute your iron resolve.",
+            "text": "You deliver Vane Ironfang's scarred officer helm to Envoy Valen after executing the defector on the bridge. The Concord nods coldly, and hardline Watch veterans salute your iron resolve.",
             "player": "$actor"
           }
         }

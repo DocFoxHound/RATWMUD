@@ -212,8 +212,8 @@ Vec2 healerDutySpotFor(const std::string& cellId)
 
 bool Game::hasPlayableTutorial(const std::string& originId)
 {
-    return originId == "normal_street_thief" || originId == "gifted_keepers_clerk" ||
-           originId == "quickened_warden_outpost";
+    return originId == "normal_street_thief" || originId == "normal_wagon_guard" ||
+           originId == "gifted_keepers_clerk" || originId == "quickened_warden_outpost";
 }
 
 bool Game::tutorialLocked(const std::string& playerId) const
@@ -285,6 +285,8 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
         return startKeepersTutorial(c, playerId);
     if (originId == "quickened_warden_outpost")
         return startWardenTutorial(c, playerId);
+    if (originId == "normal_wagon_guard")
+        return startWatchTutorial(c, playerId);
     auto* player = world_.entity(playerId);
     if (!player)
         return false;
@@ -422,6 +424,11 @@ void Game::onTutorialUiEvent(const std::string& playerId, const std::string& eve
     auto it = tutorials_.find(playerId);
     if (it == tutorials_.end())
         return;
+    if (it->second.step >= 29 && it->second.step <= 31)
+    {
+        onWatchTutorialUiEvent(playerId, event, modal);
+        return;
+    }
     auto& inst = it->second;
     auto* player = world_.entity(playerId);
     Connection* conn = clientOf(playerId);
@@ -609,6 +616,8 @@ void Game::onTutorialAction(const std::string& playerId, const std::string& acti
         return;
     if (onWardenTutorialAction(playerId, action))
         return;
+    if (onWatchTutorialAction(playerId, action))
+        return;
     auto it = tutorials_.find(playerId);
     if (it == tutorials_.end())
         return;
@@ -746,6 +755,10 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
     if (it->second.step >= 25 && it->second.step <= 27 && onWardenTutorialReply(c, playerId, index))
         return;
     if (it->second.step == 28 && onWardenCampaignReply(c, playerId, index))
+        return;
+    if (it->second.step >= 29 && it->second.step <= 31 && onWatchTutorialReply(c, playerId, index))
+        return;
+    if (it->second.step == 32 && onWatchCampaignReply(c, playerId, index))
         return;
     auto& inst = it->second;
     if (!inst.cutActive)
@@ -1649,6 +1662,11 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
         finishWardenTutorial(c, playerId, skipped);
         return;
     }
+    if (it->second.origin == "normal_wagon_guard")
+    {
+        finishWatchTutorial(c, playerId, skipped);
+        return;
+    }
     const TutorialInstance inst = it->second;
     tutorials_.erase(it);
     world_.endTutorialBattle(playerId);
@@ -1656,15 +1674,18 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
     {
         parties_.releaseCompanion(inst.partnerId);
         if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0 ||
-            inst.partnerId.rfind("inst_keepers_", 0) == 0 || inst.partnerId.rfind("inst_warden_", 0) == 0)
+            inst.partnerId.rfind("inst_keepers_", 0) == 0 || inst.partnerId.rfind("inst_warden_", 0) == 0 ||
+            inst.partnerId.rfind("inst_watch_", 0) == 0)
             world_.removeInstanceNpc(inst.partnerId);
     }
     if (inst.crumId.rfind("inst_sump_", 0) == 0 || inst.crumId.rfind("inst_keepers_", 0) == 0 ||
-        inst.crumId.rfind("inst_warden_", 0) == 0)
+        inst.crumId.rfind("inst_warden_", 0) == 0 || inst.crumId.rfind("inst_watch_", 0) == 0)
         world_.removeInstanceNpc(inst.crumId);
+    if (inst.verrickId.rfind("inst_warden_", 0) == 0 || inst.verrickId.rfind("inst_watch_", 0) == 0)
+        world_.removeInstanceNpc(inst.verrickId);
     for (const auto& g : inst.guardIds)
         if (g.rfind("inst_sump_", 0) == 0 || g.rfind("inst_keepers_", 0) == 0 ||
-            g.rfind("inst_warden_", 0) == 0)
+            g.rfind("inst_warden_", 0) == 0 || g.rfind("inst_watch_", 0) == 0)
             world_.removeInstanceNpc(g);
 
     // Ensure the player never misses their starting kit if they skipped early.
@@ -1782,11 +1803,16 @@ void Game::abandonPlayableTutorial(const std::string& playerId)
         finishWardenTutorial(clientOf(playerId), playerId, true);
         return;
     }
+    if (it->second.origin == "normal_wagon_guard" && it->second.step >= 29 && it->second.step <= 31)
+    {
+        finishWatchTutorial(clientOf(playerId), playerId, true);
+        return;
+    }
     const TutorialInstance inst = it->second;
     tutorials_.erase(it);
     world_.endTutorialBattle(playerId);
     bool otherInCell = false;
-    if (inst.cellId.rfind("inst_warden_", 0) == 0)
+    if (inst.cellId.rfind("inst_warden_", 0) == 0 || inst.cellId.rfind("inst_watch_", 0) == 0)
     {
         for (const Entity* e : world_.entitiesIn(inst.cellId))
             if (e && !e->npc && e->id != playerId) { otherInCell = true; break; }
@@ -1796,17 +1822,17 @@ void Game::abandonPlayableTutorial(const std::string& playerId)
         parties_.releaseCompanion(inst.partnerId);
         if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0 ||
             inst.partnerId.rfind("inst_keepers_", 0) == 0 ||
-            (!otherInCell && inst.partnerId.rfind("inst_warden_", 0) == 0))
+            (!otherInCell && (inst.partnerId.rfind("inst_warden_", 0) == 0 || inst.partnerId.rfind("inst_watch_", 0) == 0)))
             world_.removeInstanceNpc(inst.partnerId);
     }
     if (inst.crumId.rfind("inst_sump_", 0) == 0 || inst.crumId.rfind("inst_keepers_", 0) == 0 ||
-        (!otherInCell && inst.crumId.rfind("inst_warden_", 0) == 0))
+        (!otherInCell && (inst.crumId.rfind("inst_warden_", 0) == 0 || inst.crumId.rfind("inst_watch_", 0) == 0)))
         world_.removeInstanceNpc(inst.crumId);
-    if (!otherInCell && inst.verrickId.rfind("inst_warden_", 0) == 0)
+    if (!otherInCell && (inst.verrickId.rfind("inst_warden_", 0) == 0 || inst.verrickId.rfind("inst_watch_", 0) == 0))
         world_.removeInstanceNpc(inst.verrickId);
     for (const auto& g : inst.guardIds)
         if (g.rfind("inst_sump_", 0) == 0 || g.rfind("inst_keepers_", 0) == 0 ||
-            (!otherInCell && g.rfind("inst_warden_", 0) == 0))
+            (!otherInCell && (g.rfind("inst_warden_", 0) == 0 || g.rfind("inst_watch_", 0) == 0)))
             world_.removeInstanceNpc(g);
     if (const auto* p = world_.entity(playerId); p && p->cellId.rfind("inst_", 0) == 0)
     {
@@ -2185,6 +2211,8 @@ void Game::tutorialTick(double real)
     keepersCampaignTick(real);
     wardenTutorialTick(real);
     wardenCampaignTick(real);
+    watchTutorialTick(real);
+    watchCampaignTick(real);
     if (tutorials_.empty())
         return;
 
@@ -3253,7 +3281,7 @@ json::Value Game::tutorialView(const std::string& playerId) const
         loc = "Ridgemere — Wharf Warehouse Alley";
     else if (inst.origin == "find_pip_knucklebones")
         loc = "The Knucklebones";
-    else if (inst.step == 20 || inst.step == 24 || inst.step == 28)
+    else if (inst.step == 20 || inst.step == 24 || inst.step == 28 || inst.step == 32)
     {
         if (const auto* sc = world_.cell(inst.cellId); sc && !sc->name.empty())
             loc = sc->name;
@@ -3268,6 +3296,12 @@ json::Value Game::tutorialView(const std::string& playerId) const
         loc = "Whitefang Warden Outpost";
     else if (inst.step == 26)
         loc = "Whitefang Mountain Pass";
+    else if (inst.step == 29)
+        loc = "The Rainward Road — Wagon Camp";
+    else if (inst.step == 30)
+        loc = "The Rainward Road — Creek Crossing";
+    else if (inst.step == 31)
+        loc = "Northgate Road — Ridgemere";
     o.add("location", loc);
     o.add("subtitle", inst.step == 20
                           ? "The Velvet Noose"
@@ -3275,16 +3309,21 @@ json::Value Game::tutorialView(const std::string& playerId) const
                                 ? "The Gospel of Fire or Silence"
                                 : inst.step == 28
                                       ? "The Black-and-Silver Reckoning"
-                                      : (inst.step >= 21 && inst.step <= 23)
-                                            ? "By Candle and Ribbon"
-                                            : (inst.step >= 25 && inst.step <= 27)
-                                                  ? "Under the Silver Hem"
-                                                  : ((inst.origin == "find_pip_healer" || inst.origin == "find_pip_body" || inst.origin == "find_pip_knucklebones")
-                                                         ? "Find Pip"
-                                                         : "Sump Thief Opening"));
+                                      : inst.step == 32
+                                            ? "The Siege of Ridgemere"
+                                            : (inst.step >= 21 && inst.step <= 23)
+                                                  ? "By Candle and Ribbon"
+                                                  : (inst.step >= 25 && inst.step <= 27)
+                                                        ? "Under the Silver Hem"
+                                                        : (inst.step >= 29 && inst.step <= 31)
+                                                              ? "Ashes of the Escort Wagon"
+                                                              : ((inst.origin == "find_pip_healer" || inst.origin == "find_pip_body" || inst.origin == "find_pip_knucklebones")
+                                                                     ? "Find Pip"
+                                                                     : "Sump Thief Opening"));
     const int shownStep = (inst.step >= 21 && inst.step <= 23) ? (inst.step - 20)
                         : (inst.step >= 25 && inst.step <= 27) ? (inst.step - 24)
-                        : (inst.step == 20 || inst.step == 24 || inst.step == 28) ? 1
+                        : (inst.step >= 29 && inst.step <= 31) ? (inst.step - 28)
+                        : (inst.step == 20 || inst.step == 24 || inst.step == 28 || inst.step == 32) ? 1
                         : (inst.step + 1);
     o.add("step", shownStep);
     o.add("totalSteps", inst.totalSteps);
@@ -3371,6 +3410,14 @@ json::Value Game::tutorialView(const std::string& playerId) const
         exit.add("x", ex.x);
         exit.add("y", ex.y);
         exit.add("label", "OUTPOST GATE — WHITEFANG PASS");
+        o.add("exit", std::move(exit));
+    }
+    else if (inst.step == 29 && inst.subPhase == 20)
+    {
+        auto exit = json::Value::object();
+        exit.add("x", 2.5);
+        exit.add("y", 11.5);
+        exit.add("label", "WEST ROAD — CREEK CROSSING");
         o.add("exit", std::move(exit));
     }
     return o;

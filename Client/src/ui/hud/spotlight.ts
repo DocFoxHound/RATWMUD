@@ -230,11 +230,11 @@ export class TutorialSpotlight {
             if (s.modal && s.modal !== 'journal') return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
             return wrap(this.queryDom('[data-tut="journal_btn"]'));
         }
-        if (target === 'journal_find_pip') {
-            const entry = this.queryDom('[data-tut="journal_find_pip"]');
+        if (target === 'journal_find_pip' || target === 'journal_entry') {
+            const entry = this.queryDom(`[data-tut="${target}"]`);
             if (entry.length) return wrap(entry, defaultLabel, true);
             if (s.modal && s.modal !== 'journal') return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');
-            return wrap(this.queryDom('[data-tut="journal_btn"]'), 'Open your Journal (Jour) to view Find Pip');
+            return wrap(this.queryDom('[data-tut="journal_btn"]'), defaultLabel || 'Open your Journal (J) to view your quest');
         }
         if (target === 'world_map_btn') {
             if (s.modal) return wrap(this.queryDom('[data-tut="close_modal"]'), 'Close this window first');

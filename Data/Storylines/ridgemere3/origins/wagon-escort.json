@@ -1,0 +1,423 @@
+{
+  "format": "ratw-story-program",
+  "version": 2,
+  "id": "origin-wagon-escort",
+  "title": "Ashes of the Escort Wagon",
+  "prefix": "owe",
+  "audience": {
+    "kind": "everyone",
+    "days": 30
+  },
+  "start": "road_camp",
+  "quietAfterHours": 0,
+  "regions": [],
+  "variables": [
+    {
+      "id": "started",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player began the Wagon Escort Guard opening tutorial."
+    },
+    {
+      "id": "outrider_down",
+      "type": "switch",
+      "scope": "player",
+      "note": "Brigand Outrider defeated on the Rainward Road alongside Captain Torin."
+    },
+    {
+      "id": "ford_survived",
+      "type": "switch",
+      "scope": "player",
+      "note": "Survived the Creek Crossing sacrifice and woke outside Northgate."
+    },
+    {
+      "id": "bridge_active",
+      "type": "switch",
+      "scope": "player",
+      "note": "Started Bridge Quest: The Waybill and the Horn."
+    }
+  ],
+  "quests": [
+    {
+      "id": "q_ashes_escort_wagon",
+      "title": "Ashes of the Escort Wagon",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Survive a dusk road ambush alongside Captain Torin Clayfoot, strap on your escort kit, sneak past and defeat a Watch-helmed Brigand Outrider, and carry Torin's blood-stained waybill into Ridgemere.",
+      "objectives": [
+        {
+          "id": "o_we_kit",
+          "label": "Loot the Escort Gear Chest, strap on your satchel and paw-guards, and invite Captain Torin Clayfoot to your party.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_lime_cart"
+          }
+        },
+        {
+          "id": "o_we_outrider",
+          "label": "Use Sneak, Smell, and Listen to ambush the Watch-helmed Brigand Outrider beside Captain Torin.",
+          "on": "foe defeated",
+          "match": {
+            "target": "escort_brigand_outrider"
+          },
+          "after": [
+            "o_we_kit"
+          ]
+        },
+        {
+          "id": "o_we_ford",
+          "label": "Press west to the Creek Crossing, face the Brigand Lieutenant's ambush, and wake outside Ridgemere's Northgate.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_ridgemere_main_gates"
+          },
+          "after": [
+            "o_we_outrider"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "sealing_wax",
+          "quantity": 1,
+          "tag": "wagon_waybill",
+          "name": "Blood-Stained Wagon Waybill",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Survived the Rainward Road ambush, took a scratched Ridgemere Watch signal horn off a brigand outrider, and carried Captain Torin Clayfoot's blood-stained waybill to Ridgemere."
+        }
+      ]
+    },
+    {
+      "id": "q_waybill_and_horn",
+      "title": "The Waybill and the Horn",
+      "scope": "player",
+      "repeat": "once",
+      "summary": "Mend your roadside wounds at a Ridgemere healer and learn what scented the brigand bandage, carry Torin's waybill to merchant Orla Rainworth, and report with the scratched Watch horn to Commander Corra Slagmore.",
+      "objectives": [
+        {
+          "id": "o_br_heal",
+          "label": "Visit a Ridgemere healer at The Sump Infirmary (or House of Mending) to mend your shoulder and smell the winter-mint bandage.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_gorm_plankgate"
+          }
+        },
+        {
+          "id": "o_br_orla",
+          "label": "Deliver Captain Torin's blood-stained waybill to merchant Orla Rainworth in Ridgemere Commons.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_orla_rainworth"
+          },
+          "after": [
+            "o_br_heal"
+          ]
+        },
+        {
+          "id": "o_br_corra",
+          "label": "Present the scratched Ridgemere Watch signal horn to Commander Corra Slagmore inside The Watch Office.",
+          "on": "conversation",
+          "match": {
+            "target": "rm_corra_slagmore"
+          },
+          "after": [
+            "o_br_orla"
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "ridgemere_watch",
+          "points": 10,
+          "reason": "Brought Torin's waybill and Watch horn to the Keep.",
+          "ifRefused": "skip"
+        },
+        {
+          "kind": "item.give",
+          "player": "$actor",
+          "item": "sealing_wax",
+          "quantity": 1,
+          "tag": "watch_brassard",
+          "name": "Watch Deputy Brassard",
+          "keep": true
+        },
+        {
+          "kind": "deed.award",
+          "player": "$actor",
+          "detail": "Swore an auxiliary Watch deputy brassard under Commander Corra Slagmore after bringing Captain Torin Clayfoot's waybill home."
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "road_camp",
+      "journal": "Space 1 — The Rainward Road: Wake beside the overturned wagon with Captain Torin Clayfoot, equip your kit, link up as a party, and ambush the patrolling Brigand Outrider.",
+      "effects": [],
+      "exits": []
+    },
+    {
+      "id": "creek_crossing",
+      "journal": "Space 2 — The Creek Crossing: Three-note Watch horns ring through the storm as a Brigand Lieutenant traps you and Torin on the stone ford.",
+      "effects": [],
+      "exits": []
+    },
+    {
+      "id": "bridge_open",
+      "journal": "Part B — The Waybill and the Horn: Mend your wounds in Ridgemere, deliver Torin's waybill to Orla Rainworth, and report to Commander Corra Slagmore inside The Watch Office.",
+      "effects": [],
+      "exits": []
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t_owe_start",
+      "audience": "participant",
+      "on": "welcome",
+      "match": {
+        "target": "normal_wagon_guard"
+      },
+      "if": {
+        "test": "switch",
+        "var": "started",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "started"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "q_ashes_escort_wagon",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "screen.fade",
+            "player": "$actor",
+            "mode": "in",
+            "title": "THE RAINWARD ROAD — DUSK",
+            "durationMs": 1500
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "cutscene.say",
+            "player": "$actor",
+            "speaker": "Captain Torin Clayfoot",
+            "text": "/concern Stay low, kid—easy. /stern Those weren't hill-bandits. They wore Ridgemere Watch steel and blew a Watch three-note horn before they struck."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "escort_brigand_outrider",
+            "name": "Brigand Outrider",
+            "cell": "w_ridgemere_3_2",
+            "x": 108,
+            "y": 141,
+            "strength": "tough",
+            "band": 1,
+            "stance": "waits",
+            "minutes": 60,
+            "description": "A disciplined brigand outrider wearing a dented Ridgemere Watch helm and carrying a scratched brass signal horn."
+          }
+        }
+      ]
+    },
+    {
+      "id": "t_owe_outrider_down",
+      "audience": "participant",
+      "on": "foe defeated",
+      "match": {
+        "target": "escort_brigand_outrider"
+      },
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "started",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "outrider_down",
+            "is": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "outrider_down"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "sound.play",
+            "player": "$actor",
+            "cue": "bellToll"
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "cutscene.say",
+            "player": "$actor",
+            "speaker": "Captain Torin Clayfoot",
+            "text": "/concern Third Garrison mark filed right off the brass—and that torn bandage reeks of winter-mint! /stern West road leads to the creek ford and Ridgemere!"
+          }
+        },
+        {
+          "do": "enter",
+          "phase": "creek_crossing"
+        }
+      ]
+    },
+    {
+      "id": "t_owe_ford_done",
+      "audience": "participant",
+      "on": "quest completed",
+      "match": {
+        "detail": "q_ashes_escort_wagon"
+      },
+      "if": {
+        "test": "switch",
+        "var": "bridge_active",
+        "is": false
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "ford_survived"
+        },
+        {
+          "do": "turn on",
+          "var": "bridge_active"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "screen.fade",
+            "player": "$actor",
+            "mode": "title",
+            "title": "RUN AGAINST THE WORLD",
+            "durationMs": 4600
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "quest.start",
+            "quest": "q_waybill_and_horn",
+            "player": "$actor"
+          }
+        },
+        {
+          "do": "enter",
+          "phase": "bridge_open"
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Full Wagon Escort Opening -> Bridge Quest progression",
+      "cohort": [
+        "escort-1"
+      ],
+      "expect": [
+        "road_camp",
+        "creek_crossing",
+        "bridge_open"
+      ],
+      "events": [
+        {
+          "id": "e1",
+          "kind": "welcome",
+          "day": 1,
+          "actor": "escort-1",
+          "target": "normal_wagon_guard",
+          "cell": "w_ridgemere_3_2"
+        },
+        {
+          "id": "e2",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "escort-1",
+          "target": "poi_lime_cart",
+          "cell": "w_ridgemere_3_2"
+        },
+        {
+          "id": "e3",
+          "kind": "foe defeated",
+          "day": 1,
+          "actor": "escort-1",
+          "target": "escort_brigand_outrider",
+          "cell": "w_ridgemere_3_2"
+        },
+        {
+          "id": "e4",
+          "kind": "poi examined",
+          "day": 1,
+          "actor": "escort-1",
+          "target": "poi_ridgemere_main_gates",
+          "cell": "w_ridgemere_1_0"
+        },
+        {
+          "id": "e5",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "escort-1",
+          "target": "rm_gorm_plankgate",
+          "cell": "rm_the_sump_infirmary"
+        },
+        {
+          "id": "e6",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "escort-1",
+          "target": "rm_orla_rainworth",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e7",
+          "kind": "conversation",
+          "day": 1,
+          "actor": "escort-1",
+          "target": "rm_corra_slagmore",
+          "cell": "r2_the_keep"
+        }
+      ],
+      "expectTriggers": [
+        "t_owe_start",
+        "t_owe_outrider_down",
+        "t_owe_ford_done"
+      ],
+      "expectQuests": {
+        "q_ashes_escort_wagon": {
+          "escort-1": "done"
+        },
+        "q_waybill_and_horn": {
+          "escort-1": "done"
+        }
+      }
+    }
+  ]
+}

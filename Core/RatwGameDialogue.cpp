@@ -1103,7 +1103,7 @@ void Game::dialogueOpen(Connection* c, const std::string& npcId, const std::stri
             std::hypot(npc->position.x - player->position.x, npc->position.y - player->position.y) <= Reach &&
             !world_.inBattle(playerId) && !world_.inBattle(npcId) && player->downedLeft <= 0 &&
             (trySumpCampaignTalk(c, playerId, npcId) || tryKeepersCampaignTalk(c, playerId, npcId) ||
-             tryWardenCampaignTalk(c, playerId, npcId)))
+             tryWardenCampaignTalk(c, playerId, npcId) || tryWatchCampaignTalk(c, playerId, npcId)))
             return;
         refuse("busy", world_.storyFoeOf(npcId) ? "They want a fight, not your conversation."
                        : world_.hostile(npcId) ? "They want your purse, not your conversation."
@@ -1125,7 +1125,7 @@ void Game::dialogueOpen(Connection* c, const std::string& npcId, const std::stri
     {
         onFactionMissionNpcTalk(playerId, npcId);
         if (trySumpCampaignTalk(c, playerId, npcId) || tryKeepersCampaignTalk(c, playerId, npcId) ||
-            tryWardenCampaignTalk(c, playerId, npcId))
+            tryWardenCampaignTalk(c, playerId, npcId) || tryWatchCampaignTalk(c, playerId, npcId))
             return;
     }
     const bool merchant = world_.society().merchant(npcId);

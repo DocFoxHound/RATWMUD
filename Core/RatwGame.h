@@ -2267,6 +2267,33 @@ class Game
     bool allowCampaignHomeDoor(const std::string& playerId, const std::string& targetCell) const;
     void wardenCampaignTick(double real);
     bool onWardenCampaignReply(Connection* c, const std::string& playerId, int index);
+    int currentWatchAct(const storylines::Storyline* q) const;
+    storylines::Marker watchNpcMarker(const std::string& npcId, const std::string& label, double radius = 0.0) const;
+    storylines::Marker watchCellMarker(const std::string& cellId, const std::string& label, double radius = 0.0) const;
+    storylines::Marker watchLandmarkMarker(const std::string& lmId, const std::string& label, double radius = 0.0) const;
+    void awardWatchReward(Connection* c, const std::string& playerId, int standingDelta, const std::string& standingReason,
+                          int copper = 0, const std::string& itemId = {}, const std::string& itemTag = {},
+                          const std::string& itemName = {}, const std::string& titleName = {},
+                          const std::string& factionId = {});
+    bool startWatchTutorial(Connection* c, const std::string& playerId);
+    void grantWatchBridgeQuest(Connection* c, const std::string& playerId, bool announce = true,
+                               const std::string& vow = {}, const std::string& stand = {});
+    void finishWatchTutorial(Connection* c, const std::string& playerId, bool skipped);
+    void onWatchTutorialUiEvent(const std::string& playerId, const std::string& event, const std::string& modal);
+    bool onWatchTutorialAction(const std::string& playerId, const std::string& action);
+    bool onWatchTutorialReply(Connection* c, const std::string& playerId, int index);
+    void watchTutorialTick(double real);
+    void refreshWatchCampaignMarker(storylines::Storyline& q);
+    void startWatchCampaignAct(Connection* c, const std::string& playerId, int act, bool announce = true);
+    void startWatchScene(Connection* c, const std::string& playerId, const std::string& originKey,
+                         const std::string& title, const std::string& speaker, const std::string& speakerId,
+                         const std::string& text, std::vector<std::string> choices = {}, bool noPortrait = false,
+                         const std::string& partnerId = {});
+    bool tryWatchCampaignTalk(Connection* c, const std::string& playerId, const std::string& npcId);
+    bool onWatchCampaignPoi(Connection* c, const std::string& playerId, const std::string& action, const std::string& lmId);
+    bool enterWatchCampaignInstance(const std::string& playerId, const Door& door);
+    void watchCampaignTick(double real);
+    bool onWatchCampaignReply(Connection* c, const std::string& playerId, int index);
     void tutorialSpeak(const std::string& npcId, const std::string& line);
     void tutorialClearCutscene(TutorialInstance& inst);
     void tutorialShowCutscene(TutorialInstance& inst, const std::string& id, const std::string& speaker,

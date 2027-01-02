@@ -239,6 +239,11 @@ Value Game::journalView(const std::string& viewer)
         if (s->kind == "world" && s->source == "storykeeper" && s->templateId == "origin-warden-outpost" &&
             (storylines_.find("warden-bridge-" + viewer) || storylines_.find("warden-campaign-" + viewer)))
             continue;
+        if (s->kind == "world" && s->source == "storykeeper" && s->templateId == "camp-ridgemere-watch" && storylines_.find("watch-campaign-" + viewer))
+            continue;
+        if (s->kind == "world" && s->source == "storykeeper" && s->templateId == "origin-wagon-escort" &&
+            (storylines_.find("watch-bridge-" + viewer) || storylines_.find("watch-campaign-" + viewer)))
+            continue;
         if (!open && ++ended > 10)
             continue;
         auto o = Value::object();
@@ -1337,6 +1342,11 @@ std::vector<Game::StoryChoice> Game::storyChoicesFor(const std::string& wolf, co
             continue;
         if (s.kind == "world" && s.templateId == "origin-warden-outpost" &&
             (storylines_.find("warden-bridge-" + wolf) || storylines_.find("warden-campaign-" + wolf)))
+            continue;
+        if (s.kind == "world" && s.templateId == "camp-ridgemere-watch" && storylines_.find("watch-campaign-" + wolf))
+            continue;
+        if (s.kind == "world" && s.templateId == "origin-wagon-escort" &&
+            (storylines_.find("watch-bridge-" + wolf) || storylines_.find("watch-campaign-" + wolf)))
             continue;
         for (const auto& o : s.offers.items())
             if (!npc.empty() && o.string("npc") == npc && storyOfferOpen(s, o, wolf))

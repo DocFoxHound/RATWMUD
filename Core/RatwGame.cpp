@@ -392,6 +392,7 @@ Game::Game(Options options)
     world_.beforeDoorTransition = [this](const std::string& who, const Door& d) {
         return enterKnucklebonesReckoning(who, d) || enterSumpCampaignInstance(who, d) ||
                enterKeepersCampaignInstance(who, d) || enterWardenCampaignInstance(who, d) ||
+               enterWatchCampaignInstance(who, d) ||
                enterHealerInstance(who, d);
     };
     world_.realClock = [] { return Game::now(); };                                  // (Practice's day: doc 49.)
@@ -419,10 +420,15 @@ bool Game::allowCampaignHomeDoor(const std::string& playerId, const std::string&
     const bool sumpMain = running("sump-campaign-" + playerId);
     const bool keepersMain = running("keepers-campaign-" + playerId) || running("keepers-bridge-" + playerId);
     const bool wardenMain = running("warden-campaign-" + playerId) || running("warden-bridge-" + playerId);
+    const bool watchMain = running("watch-campaign-" + playerId) || running("watch-bridge-" + playerId);
     if (targetCell == "rm_carrow_house")
-        return sumpMain || running("sump-side-debt-" + playerId);
+        return sumpMain || watchMain || running("sump-side-debt-" + playerId);
     if (targetCell == "r2_rag_end" || targetCell == "rm_gorringe_house")
-        return sumpMain;
+        return sumpMain || watchMain;
+    if (targetCell == "rm_the_watch_house" || targetCell == "r2_pitch_court_house" ||
+        targetCell == "r2_pitch_court_house_up" || targetCell == "rm_thorncote_house" ||
+        targetCell == "rm_moss_house")
+        return watchMain;
     if (targetCell == "rm_saltwick_house")
         return sumpMain || running("sump-side-fence-" + playerId) ||
                running("sump-side-debt-" + playerId) || running("sump-side-pits-" + playerId);
@@ -3274,6 +3280,23 @@ bool Game::enterCharacter(Connection* c, const std::string& actor, const std::st
                 grantWardenBridgeQuest(c, actor, true);
                 sendSnapshot(c);
             }
+            else if (player.origin == "normal_wagon_guard")
+            {
+                if (world_.cell("w_ridgemere_1_0"))
+                {
+                    Vec2 landSpot{104.5, 158.0}, wt{};
+                    if (world_.findWalkableNear("w_ridgemere_1_0", landSpot, wt))
+                        landSpot = wt;
+                    world_.teleport(actor, "w_ridgemere_1_0", landSpot.x, landSpot.y);
+                }
+                if (world_.society().canCreate(actor, "sealing_wax", 1))
+                {
+                    world_.society().create(actor, "sealing_wax", 1, "Blood-Stained Wagon Waybill");
+                    record(Economy, actor);
+                }
+                grantWatchBridgeQuest(c, actor, true);
+                sendSnapshot(c);
+            }
         }
         else
         {
@@ -3829,7 +3852,8 @@ bool Game::makeWolf(Connection* c, const NewWolf& w)
         // Every fresh wolf starts with basic non-weapon travel gear — except Street Thief playing the opening tutorial,
         // who physically loots their starting kit out of Pip's Syndicate Stash Crate in Space 1 (and receives it on Skip).
         const bool deferredTutorialKit =
-            ((w.origin == "normal_street_thief" || w.origin == "gifted_keepers_clerk") && !w.skipTutorial);
+            ((w.origin == "normal_street_thief" || w.origin == "normal_wagon_guard" ||
+              w.origin == "gifted_keepers_clerk") && !w.skipTutorial);
         if (!deferredTutorialKit)
         {
             if (world_.society().canCreate(newId, "satchel", 1))
@@ -5712,7 +5736,8 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
     const auto tutIt = tutorials_.find(id);
     const bool awaitingStashSatchel =
         tutIt != tutorials_.end() &&
-        (tutIt->second.origin == "normal_street_thief" || tutIt->second.origin == "gifted_keepers_clerk") &&
+        (tutIt->second.origin == "normal_street_thief" || tutIt->second.origin == "normal_wagon_guard" ||
+         tutIt->second.origin == "gifted_keepers_clerk") &&
         !tutIt->second.kitTaken;
     const bool hasRealSatchel = purse && Society::stock(*purse, "satchel") > 0;
     if (!hasRealSatchel && !awaitingStashSatchel)
@@ -6172,6 +6197,27 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
                             sints.push(o);
                         }
                     }
+                }
+            }
+            // Watch Space 1 Rainward Road: Watch leather-oil, tallow, and winter-mint balm trailing off the patrolling brigand!
+            if (view.self.cellId.rfind("inst_watch_road_", 0) == 0)
+            {
+                static const std::pair<double, double> roadTrail[] = {
+                    {19.5, 11.2}, {15.5, 11.2}, {11.5, 11.2}
+                };
+                int idx = 0;
+                for (const auto& [px, py] : roadTrail)
+                {
+                    ++idx;
+                    auto o = Value::object();
+                    o.add("id", "watch_road_scent_" + std::to_string(idx));
+                    o.add("kind", idx == 3 ? "quarry_scent" : "trail_scent");
+                    o.add("x", px);
+                    o.add("y", py);
+                    o.add("strength", idx == 3 ? 3 : 2);
+                    o.add("windborne", true);
+                    o.add("label", idx == 3 ? "Watch leather-oil, tallow, and sharp winter-mint apothecary balm" : "wet Watch harness-oil and winter-mint salve");
+                    sints.push(o);
                 }
             }
             if (sints.size() > 0)
@@ -7866,7 +7912,7 @@ void Game::command(Connection* c, const std::string& raw)
             }
             discoverLandmark(c, *player, *lm);
             if (onSumpCampaignPoi(c, id, action, lm->id) || onKeepersCampaignPoi(c, id, action, lm->id) ||
-                onWardenCampaignPoi(c, id, action, lm->id))
+                onWardenCampaignPoi(c, id, action, lm->id) || onWatchCampaignPoi(c, id, action, lm->id))
             {
                 saveSoon();
                 return;
@@ -7941,7 +7987,7 @@ void Game::command(Connection* c, const std::string& raw)
             {
                 if (world_.hearingClarity(target, id) >= 0.25 &&
                     (trySumpCampaignTalk(c, id, target) || tryKeepersCampaignTalk(c, id, target) ||
-                     tryWardenCampaignTalk(c, id, target)))
+                     tryWardenCampaignTalk(c, id, target) || tryWatchCampaignTalk(c, id, target)))
                     return;
                 system(c, world_.storyFoeOf(target)              ? "They want a fight, not your conversation."
                           : world_.hostile(target)              ? "They want your purse, not your conversation."
@@ -7956,7 +8002,7 @@ void Game::command(Connection* c, const std::string& raw)
             }
             onFactionMissionNpcTalk(id, target);
             if (trySumpCampaignTalk(c, id, target) || tryKeepersCampaignTalk(c, id, target) ||
-                tryWardenCampaignTalk(c, id, target))
+                tryWardenCampaignTalk(c, id, target) || tryWatchCampaignTalk(c, id, target))
                 return;
             // Talk opens the dialogue window on the `talk` entry (doc 84 §13.1.3, Phase 12): everything a resident says
             // to a player is said there. (Before it, Docs/Design/29's talk target: what the player wrote next in chat went

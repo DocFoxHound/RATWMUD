@@ -54,13 +54,16 @@ export function renderArchive(panel: HTMLElement, s: GameState) {
 /** A storyline in the journal (doc 58, 2): its steps (✓ done, ● current with its objectives and marker, ○ later). */
 export function renderStoryline(box: HTMLElement, s: GameState, t: Json) {
     const send = (verb: string, extra: Record<string, unknown> = {}) => s.send({type: 'storyline', verb, storyline: str(t, 'id'), ...extra});
-    const isFindPip = str(t, 'id').startsWith('find-pip-') || str(t, 'title').toLowerCase() === 'find pip';
-    if (isFindPip) {
-        box.dataset.tut = 'journal_find_pip';
+    const slId = str(t, 'id');
+    const slTitle = str(t, 'title').toLowerCase();
+    const isFindPip = slId.startsWith('find-pip-') || slTitle === 'find pip';
+    const isWatchBridge = slId.startsWith('watch-bridge-') || slTitle === 'the waybill and the horn';
+    if (isFindPip || isWatchBridge) {
+        box.dataset.tut = isFindPip ? 'journal_find_pip' : 'journal_entry';
         const tutHighlight = str(obj(obj(s.snapshot, 'self'), 'tutorial'), 'highlight');
-        if (tutHighlight === 'journal_find_pip') {
+        if (tutHighlight === 'journal_find_pip' || tutHighlight === 'journal_entry') {
             box.style.cursor = 'pointer';
-            box.addEventListener('click', () => s.send({type: 'ui_event', event: 'journal_entry_read', modal: 'find-pip'}), {once: true});
+            box.addEventListener('click', () => s.send({type: 'ui_event', event: 'journal_entry_read', modal: isFindPip ? 'find-pip' : 'watch-bridge'}), {once: true});
         }
     }
     const head = el('div', 'letter-head', box);

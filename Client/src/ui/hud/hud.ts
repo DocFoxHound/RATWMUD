@@ -512,9 +512,10 @@ export class Hud {
                 this.lastWorldZoomSent = false;
                 if (s.worldMap) {
                     if (tutHighlight === 'world_map_btn' || tutHighlight === 'world_map_zoom') {
-                        // Frame the Ridgemere shoreline & city cleanly around a static anchor so zooming lands on Ridgemere's healer!
+                        // Frame Ridgemere cleanly around a static anchor (north from Sump south shore, south from Watch Northgate!).
                         s.worldAnchor = wolfInWorld(s);
-                        s.worldPan = [0, -140];
+                        const originNow = str(tut, 'origin');
+                        s.worldPan = originNow === 'normal_wagon_guard' ? [0, 140] : [0, -140];
                         s.worldScale = Math.max(s.worldFit * 1.35, 0.55);
                     }
                     s.send({type: 'ui_event', event: 'world_map_opened', modal: 'world_map'});
@@ -535,7 +536,7 @@ export class Hud {
         const tutHighlightNow = str(tut, 'highlight');
         const tutOriginNow = str(tut, 'origin');
         const showTut = !!tut && (!s.worldMap || tutHighlightNow.startsWith('world_map_'));
-        show(this.tutorialSkipBtn, !!tut && (tutOriginNow === 'normal_street_thief' || tutOriginNow === 'gifted_keepers_clerk' || tutOriginNow === 'quickened_warden_outpost'));
+        show(this.tutorialSkipBtn, !!tut && (tutOriginNow === 'normal_street_thief' || tutOriginNow === 'normal_wagon_guard' || tutOriginNow === 'gifted_keepers_clerk' || tutOriginNow === 'quickened_warden_outpost'));
         if (showTut && (!s.battle || tutHighlightNow === 'battle_gift_btn') && !this.cutscene.open()) {
             const prompt = str(tut, 'prompt');
             const hint = str(tut, 'hint');
