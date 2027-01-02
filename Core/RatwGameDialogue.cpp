@@ -1116,7 +1116,11 @@ void Game::dialogueOpen(Connection* c, const std::string& npcId, const std::stri
         return;
     }
     if (base == "talk" || base == "introduce")
+    {
         onFactionMissionNpcTalk(playerId, npcId);
+        if (trySumpCampaignTalk(c, playerId, npcId))
+            return;
+    }
     const bool merchant = world_.society().merchant(npcId);
     const auto who = names::capitalised(labelFor(playerId, npcId));
     if (base == "trade" && !merchant)

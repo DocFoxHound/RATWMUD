@@ -2197,6 +2197,23 @@ class Game
     void findPipQuestTick(double real);
     bool enterHealerInstance(const std::string& playerId, const Door& door);
     bool enterKnucklebonesReckoning(const std::string& playerId, const Door& door);
+    // Sump Syndicate Campaign ("The Velvet Noose", Acts I-IV + 3 underworld sidequests).
+    storylines::Marker sumpNpcMarker(const std::string& npcId, const std::string& label, double radius = 0.0) const;
+    storylines::Marker sumpLandmarkMarker(const std::string& lmId, const std::string& label, double radius = 0.0) const;
+    void awardSumpReward(Connection* c, const std::string& playerId, int standingDelta, const std::string& reason,
+                         int copperBonus = 0, const std::string& itemId = {}, const std::string& itemTag = {},
+                         const std::string& itemName = {}, const std::string& titleText = {});
+    void startSumpCampaignAct(Connection* c, const std::string& playerId, int act, bool announce = true);
+    void refreshSumpCampaignMarker(storylines::Storyline& q);
+    void startSumpScene(Connection* c, const std::string& playerId, const std::string& sceneId,
+                        const std::string& title, const std::string& speaker, const std::string& speakerId,
+                        const std::string& text, std::vector<std::string> choices = {}, bool noPortrait = false,
+                        const std::string& partnerId = {});
+    bool trySumpCampaignTalk(Connection* c, const std::string& playerId, const std::string& npcId);
+    bool onSumpCampaignPoi(Connection* c, const std::string& playerId, const std::string& action, const std::string& lmId);
+    bool enterSumpCampaignInstance(const std::string& playerId, const Door& door);
+    void sumpCampaignTick(double real);
+    bool onSumpCampaignReply(Connection* c, const std::string& playerId, int index);
     void tutorialSpeak(const std::string& npcId, const std::string& line);
     void tutorialClearCutscene(TutorialInstance& inst);
     void tutorialShowCutscene(TutorialInstance& inst, const std::string& id, const std::string& speaker,

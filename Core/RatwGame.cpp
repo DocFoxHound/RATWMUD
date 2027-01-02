@@ -388,7 +388,7 @@ Game::Game(Options options)
     world_.mayEnter = [this](const std::string& who, const std::string& cell) { return mayEnterPlace(who, cell); };
     // Healer clinics are instanced per player / party so players share clinic scenes cleanly with zero NPC schedule loops.
     world_.beforeDoorTransition = [this](const std::string& who, const Door& d) {
-        return enterHealerInstance(who, d) || enterKnucklebonesReckoning(who, d);
+        return enterHealerInstance(who, d) || enterKnucklebonesReckoning(who, d) || enterSumpCampaignInstance(who, d);
     };
     world_.realClock = [] { return Game::now(); };                                  // (Practice's day: doc 49.)
     // A room scene starts Private in a rented place (doc 51, §5). (Residents' homes too, in the plan; but the world
@@ -3222,6 +3222,11 @@ bool Game::enterCharacter(Connection* c, const std::string& actor, const std::st
                 system(c, "Skipped opening tutorial for " + spec->name + ". Your starting kit (" +
                               std::string(spec->warden ? "Black Cloak with Silver Hemming, " : "") +
                               "Satchel, Leg guards & paw boots, and 2 Prepared meals) is already equipped and packed.");
+            if (player.origin == "normal_street_thief")
+            {
+                grantFindPipQuest(c, actor, true);
+                sendSnapshot(c);
+            }
         }
         else
         {
@@ -7698,6 +7703,11 @@ void Game::command(Connection* c, const std::string& raw)
                 return;
             }
             discoverLandmark(c, *player, *lm);
+            if (onSumpCampaignPoi(c, id, action, lm->id))
+            {
+                saveSoon();
+                return;
+            }
             std::string body;
             if (action == "smell_poi")
             {
@@ -7778,6 +7788,8 @@ void Game::command(Connection* c, const std::string& raw)
                 return;
             }
             onFactionMissionNpcTalk(id, target);
+            if (trySumpCampaignTalk(c, id, target))
+                return;
             // Talk opens the dialogue window on the `talk` entry (doc 84 §13.1.3, Phase 12): everything a resident says
             // to a player is said there. (Before it, Docs/Design/29's talk target: what the player wrote next in chat went
             // to them. With residentsAnswerChat, as then.)

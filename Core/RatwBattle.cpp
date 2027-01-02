@@ -290,8 +290,8 @@ bool World::recoveryAvailable(const Entity& e) const
 
 battle::Temperament World::temperamentOf(const Entity& e) const
 {
-    if (e.npc && e.id.rfind("tut_", 0) == 0)
-        return {36, "aggressive", 10};              // Instanced tutorial opponents stand and fight fairly.
+    if (e.npc && (e.id.rfind("tut_", 0) == 0 || e.id.rfind("inst_", 0) == 0))
+        return {36, "aggressive", 0};               // Instanced tutorial & campaign opponents stand and fight to the finish.
     const auto* job = society_.jobOf(e.id);
     const auto folk = folk_.find(e.id);
     // A Dev Console fight's allies stand and fight like the watch.
@@ -568,7 +568,8 @@ Result World::startBattle(const std::string& attacker, const std::string& target
         return {false, "You are down.", {}};
     if (custodyOf(attacker))
         return {false, "You are held in the gaol.", {}};
-    if (!t || t->id == attacker || (t->transient && !campOf(target) && t->cellId.rfind("inst_", 0) != 0))
+    const bool scriptedFoe = t && (t->cellId.rfind("inst_", 0) == 0 || t->id.rfind("inst_", 0) == 0);
+    if (!t || t->id == attacker || (t->transient && !campOf(target) && !scriptedFoe))
         return {false, "There is no call to fight them.", target};
     if (t->dead || t->downedLeft > 0)
         return {false, t->name + " is already down.", target};
@@ -578,8 +579,9 @@ Result World::startBattle(const std::string& attacker, const std::string& target
         return {false, "You can't bring yourself to fight one so young.", target};
     if (a->cellId != t->cellId || std::hypot(a->position.x - t->position.x, a->position.y - t->position.y) > battle::StartReach)
         return {false, "Get closer first.", target};
-    if (const auto settle = settleUntil_.find(attacker); settle != settleUntil_.end() && time_ < settle->second)
-        return {false, "You are still finding your feet after that fight.", target};
+    if (!scriptedFoe)
+        if (const auto settle = settleUntil_.find(attacker); settle != settleUntil_.end() && time_ < settle->second)
+            return {false, "You are still finding your feet after that fight.", target};
     for (const auto& b : battles_)
         if (!b.over && b.fled.count(attacker) && b.fighter(target) && b.fighter(target)->status != "fled")
             return {false, "You fled from that fight; you can't take it up again until it is over.", target};
@@ -611,7 +613,7 @@ Result World::startBattle(const std::string& attacker, const std::string& target
         else
             enc->fighting = true;
     }
-    else if (t->npc && !a->npc && b.terms != "spar" && a->cellId.rfind("inst_", 0) != 0)
+    else if (t->npc && !a->npc && b.terms != "spar" && a->cellId.rfind("inst_", 0) != 0 && t->id.rfind("inst_", 0) != 0)
     {
         auto& inc = openIncident("assault", attacker, target);
         recordEvent({"assault", attacker, target, inc.cell, 0, 0, {}, 0, 0, inc.id});

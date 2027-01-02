@@ -27,7 +27,7 @@
     {
       "id": "turf_foes",
       "type": "switch",
-      "scope": "story",
+      "scope": "player",
       "note": "Independent regional smugglers confronted during hostile takeover."
     },
     {
@@ -45,7 +45,7 @@
     {
       "id": "knives_sprung",
       "type": "switch",
-      "scope": "story",
+      "scope": "player",
       "note": "Royal Paw's Night of Knives enforcers struck The Sump."
     },
     {
@@ -69,7 +69,7 @@
     {
       "id": "pit_brawler_sprung",
       "type": "switch",
-      "scope": "story",
+      "scope": "player",
       "note": "Pit brawler stepped into the Sump ring."
     }
   ],
@@ -240,10 +240,10 @@
       "objectives": [
         {
           "id": "s3_1_watch",
-          "label": "3.1 The Gaps in the Wall: Pressure Sergeant Bramwell into leaving deliberate gaps in night patrols.",
+          "label": "3.1 The Gaps in the Wall: Pressure Watch Commander Corra Slagmore into leaving deliberate gaps in night patrols.",
           "on": "conversation",
           "match": {
-            "target": "rm_platoon_sgt_bramwell"
+            "target": "rm_corra_slagmore"
           }
         },
         {
@@ -529,7 +529,7 @@
         {
           "kind": "title.give",
           "player": "$actor",
-          "title": "Pit-King of the Sump",
+          "title": "Pit-Champion of the Sump",
           "known": "realm",
           "days": 0
         }
@@ -610,17 +610,11 @@
       }
     },
     {
-      "id": "ts_turf_foes",
+      "id": "ts_turf_foes_sunfields",
       "audience": "participant",
       "on": "poi searched",
       "match": {
-        "target": {
-          "in": [
-            "poi_sunfields_apiary",
-            "poi_ochre_canyon_camp",
-            "poi_fenshore_skiff"
-          ]
-        }
+        "target": "poi_sunfields_apiary"
       },
       "actions": [
         {
@@ -634,13 +628,13 @@
             "foe": "rival_turf_crew",
             "name": "Independent Turf Smugglers",
             "cell": "w_ridgemere_7_14",
-            "x": 122,
-            "y": 122,
+            "x": 128,
+            "y": 120,
             "strength": "tough",
             "band": 2,
             "stance": "waits",
             "minutes": 90,
-            "description": "Local freelance smugglers defending their back-road stash from the Sump Syndicate."
+            "description": "Local freelance smugglers defending their Sunfields stash from the Sump Syndicate."
           }
         },
         {
@@ -648,7 +642,115 @@
           "effect": {
             "kind": "story.tell",
             "to": "wolf",
-            "text": "The local freelance smugglers step out with clubs drawn\u2014drive them off to claim this territory for the Sump Syndicate!",
+            "text": "The local freelance smugglers step out with clubs drawn—drive them off to claim Sunfields for the Sump Syndicate!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act2",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "turf_foes",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ts_turf_foes_ochre",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_ochre_canyon_camp"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "turf_foes"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "rival_turf_crew",
+            "name": "Independent Turf Smugglers",
+            "cell": "w_ridgemere_10_11",
+            "x": 136,
+            "y": 120,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Local freelance smugglers defending their Ochre Canyon pass from the Sump Syndicate."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The local freelance smugglers step out from the rock-shelter with clubs drawn—drive them off to claim Ochre Canyon!",
+            "player": "$actor"
+          }
+        }
+      ],
+      "if": {
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act2",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "turf_foes",
+            "is": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "ts_turf_foes_fenshore",
+      "audience": "participant",
+      "on": "poi searched",
+      "match": {
+        "target": "poi_fenshore_skiff"
+      },
+      "actions": [
+        {
+          "do": "turn on",
+          "var": "turf_foes"
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "foe.add",
+            "foe": "rival_turf_crew",
+            "name": "Independent Turf Smugglers",
+            "cell": "w_ridgemere_3_13",
+            "x": 46,
+            "y": 118,
+            "strength": "tough",
+            "band": 2,
+            "stance": "waits",
+            "minutes": 90,
+            "description": "Local marsh smugglers defending their Fenshore skiff landing from the Sump Syndicate."
+          }
+        },
+        {
+          "do": "effect",
+          "effect": {
+            "kind": "story.tell",
+            "to": "wolf",
+            "text": "The local marsh smugglers step out beside the lantern skiff with clubs drawn—drive them off to claim Fenshore!",
             "player": "$actor"
           }
         }
@@ -760,8 +862,8 @@
             "foe": "paw_night_knives",
             "name": "Royal Paw's Night-Knives",
             "cell": "w_ridgemere_0_1",
-            "x": 120,
-            "y": 128,
+            "x": 218,
+            "y": 118,
             "strength": "champion",
             "band": 3,
             "stance": "waits",
@@ -922,8 +1024,8 @@
             "foe": "sump_pit_brawler",
             "name": "Sump Pit Brawler",
             "cell": "w_ridgemere_0_1",
-            "x": 122,
-            "y": 128,
+            "x": 218,
+            "y": 118,
             "strength": "tough",
             "band": 0,
             "stance": "waits",
@@ -1061,8 +1163,8 @@
           "kind": "conversation",
           "day": 3,
           "actor": "player-sump1",
-          "target": "rm_platoon_sgt_bramwell",
-          "cell": "w_ridgemere_2_6"
+          "target": "rm_corra_slagmore",
+          "cell": "r2_the_keep"
         },
         {
           "id": "e12",
@@ -1238,6 +1340,58 @@
         },
         "sump_side_fighting_pits": {
           "player-sump1": "done"
+        }
+      }
+    },
+    {
+      "name": "Act II Ochre Canyon expansion branch",
+      "cohort": [
+        "player-sump2"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {"id": "o1", "kind": "conversation", "day": 1, "actor": "player-sump2", "target": "rm_sump_broker_verrick", "cell": "r2_the_knucklebones"},
+        {"id": "o2", "kind": "poi searched", "day": 1, "actor": "player-sump2", "target": "poi_heights_bell_step", "cell": "w_ridgemere_1_1"},
+        {"id": "o3", "kind": "conversation", "day": 1, "actor": "player-sump2", "target": "rm_orla_rainworth", "cell": "w_ridgemere_1_1"},
+        {"id": "o4", "kind": "conversation", "day": 1, "actor": "player-sump2", "target": "rm_dagny_ropeley", "cell": "r2_the_keep"},
+        {"id": "o5", "kind": "poi examined", "day": 1, "actor": "player-sump2", "target": "poi_hq_wharf_guild", "cell": "rm_the_harbourmaster_s_office"},
+        {"id": "o6", "kind": "conversation", "day": 1, "actor": "player-sump2", "target": "rm_sump_broker_verrick", "cell": "r2_the_knucklebones"},
+        {"id": "o7", "kind": "poi searched", "day": 2, "actor": "player-sump2", "target": "poi_ochre_canyon_camp", "cell": "w_ridgemere_10_11"},
+        {"id": "o8", "kind": "foe defeated", "day": 2, "actor": "player-sump2", "target": "rival_turf_crew", "cell": "w_ridgemere_10_11"},
+        {"id": "o9", "kind": "conversation", "day": 2, "actor": "player-sump2", "target": "rm_caravan_darek_ochre", "cell": "w_ridgemere_11_9"},
+        {"id": "o10", "kind": "conversation", "day": 2, "actor": "player-sump2", "target": "rmx_cedric_rook", "cell": "r2_the_administrative_wing"}
+      ],
+      "expectQuests": {
+        "sump_act2_territory": {
+          "player-sump2": "done"
+        }
+      }
+    },
+    {
+      "name": "Act II Fenshore expansion branch",
+      "cohort": [
+        "player-sump3"
+      ],
+      "expect": [
+        "open"
+      ],
+      "events": [
+        {"id": "f1", "kind": "conversation", "day": 1, "actor": "player-sump3", "target": "rm_sump_broker_verrick", "cell": "r2_the_knucklebones"},
+        {"id": "f2", "kind": "poi searched", "day": 1, "actor": "player-sump3", "target": "poi_heights_bell_step", "cell": "w_ridgemere_1_1"},
+        {"id": "f3", "kind": "conversation", "day": 1, "actor": "player-sump3", "target": "rm_orla_rainworth", "cell": "w_ridgemere_1_1"},
+        {"id": "f4", "kind": "conversation", "day": 1, "actor": "player-sump3", "target": "rm_dagny_ropeley", "cell": "r2_the_keep"},
+        {"id": "f5", "kind": "poi examined", "day": 1, "actor": "player-sump3", "target": "poi_hq_wharf_guild", "cell": "rm_the_harbourmaster_s_office"},
+        {"id": "f6", "kind": "conversation", "day": 1, "actor": "player-sump3", "target": "rm_sump_broker_verrick", "cell": "r2_the_knucklebones"},
+        {"id": "f7", "kind": "poi searched", "day": 2, "actor": "player-sump3", "target": "poi_fenshore_skiff", "cell": "w_ridgemere_3_13"},
+        {"id": "f8", "kind": "foe defeated", "day": 2, "actor": "player-sump3", "target": "rival_turf_crew", "cell": "w_ridgemere_3_13"},
+        {"id": "f9", "kind": "conversation", "day": 2, "actor": "player-sump3", "target": "rm_bailiff_korin_fen", "cell": "w_ridgemere_3_13"},
+        {"id": "f10", "kind": "conversation", "day": 2, "actor": "player-sump3", "target": "rmx_cedric_rook", "cell": "r2_the_administrative_wing"}
+      ],
+      "expectQuests": {
+        "sump_act2_territory": {
+          "player-sump3": "done"
         }
       }
     }

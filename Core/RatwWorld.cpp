@@ -2887,7 +2887,10 @@ bool World::playerDoorLocked(const Door& d) const
         return d.targetCell.size() >= suffix.size() &&
                d.targetCell.compare(d.targetCell.size() - suffix.size(), suffix.size(), suffix) == 0;
     };
-    if (endsIn("_inn") || endsIn("_alehouse") || endsIn("_tavern") || d.targetCell == "r2_the_knucklebones")
+    if (endsIn("_inn") || endsIn("_alehouse") || endsIn("_tavern") ||
+        d.targetCell == "r2_the_knucklebones" || d.targetCell == "r2_the_administrative_wing" ||
+        d.targetCell == "r2_the_keep" || d.targetCell == "rm_the_watch_house" ||
+        d.targetCell == "rm_the_harbourmaster_s_office" || d.targetCell == "r2_the_records_office")
         return false;
     // Abbey infirmaries, Houses of Mending, healers, and apothecaries keep their doors open day and night
     // so injured wolves arriving after dark can always get tended!
@@ -7135,11 +7138,13 @@ Result World::startScriptedBattle(const std::string& attacker, const std::string
 {
     settleUntil_.erase(attacker);
     settleUntil_.erase(target);
+    const auto* attEnt = entity(attacker);
+    const std::string foeLeader = (attEnt && !attEnt->npc) ? target : attacker;
     for (const auto& fid : extraFoes)
     {
         settleUntil_.erase(fid);
         if (auto* fe = entity(fid); fe && fe->npc && fid != attacker && fid != target)
-            fe->leaderId = attacker;
+            fe->leaderId = foeLeader;
     }
     // Use real "death" ("until one goes down") terms so defeated foes genuinely go DOWN on the cobbles
     // instead of yielding & standing right back up! (No assault crime occurs inside inst_ cells.)
@@ -7213,7 +7218,12 @@ void World::endTutorialBattle(const std::string& playerId)
 void World::reviveTutorialEntity(const std::string& id, double health)
 {
     if (auto* e = entity(id))
+    {
         standUp(*e, health);
+        e->stamina = 100.0;
+        e->exhausted = false;
+        e->injuries.clear();
+    }
 }
 
 WorldContainer& World::addContainer(WorldContainer container)

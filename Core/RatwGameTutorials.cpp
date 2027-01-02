@@ -105,11 +105,11 @@ std::vector<std::string> closedKnucklebonesInterior()
     };
 }
 
-Appearance sumpWolfLook(const std::string& seed, bool watchGuard, bool elder = false)
+Appearance sumpWolfLook(const std::string& seed, bool watchGuard, bool elder = false, const char* forceSex = nullptr)
 {
     const auto h = std::hash<std::string>{}(seed);
     Appearance a;
-    a.sex = elder ? "male" : ((h % 2 == 0) ? "male" : "female");
+    a.sex = forceSex ? forceSex : (elder ? "male" : ((h % 2 == 0) ? "male" : "female"));
     a.build = elder ? "medium" : (watchGuard ? "medium" : "small");
     if (elder)
     {
@@ -385,7 +385,7 @@ bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, con
     // Spawn Pip further down the alley (51.5, 30.5) so he walks in from afar while the screen slowly fades in
     // and the player has a calm moment (movement locked) to orient themselves!
     auto& pip = world_.addInstanceNpc(inst.partnerId, "Pip", inst.cellId, {51.5, 30.5}, -1.5708,
-                                      sumpWolfLook(inst.partnerId, false));
+                                      sumpWolfLook(inst.partnerId, false, false, "male"));
     pip.description = "A wiry Sump runner with damp grey-brown fur and a crooked grin.";
     pip.pace = 2;
 
@@ -727,6 +727,8 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
 {
     auto it = tutorials_.find(playerId);
     if (it == tutorials_.end())
+        return;
+    if (it->second.step == 20 && onSumpCampaignReply(c, playerId, index))
         return;
     auto& inst = it->second;
     if (!inst.cutActive)
@@ -1398,7 +1400,7 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             tutorialShowCutscene(
                 inst, "reckon_crum_snap", "Crum", inst.crumId,
                 "/desperation I struck a deal with the Syndicate to keep this roof over my head! I ain't letting some half-drowned gutter-runner burn it down now! /anger Get out of my taproom—or I'll finish what the Watch started!",
-                {"Try it, old man.",
+                {"Try it, old wolf.",
                  "For Pip."});
             break;
         case 4: // Launch winnable fight against Crum right on the Knucklebones floor!
@@ -1552,8 +1554,8 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
 
             if (startSyndicateAct1)
             {
-                // Seamlessly trigger Sump Syndicate Campaign Act I: Dirt Under the Claws (camp-sump-syndicate)!
-                logEvent("conversation", playerId, "rm_sump_broker_verrick");
+                // Seamlessly start Sump Syndicate Campaign Act I: Dirt Under the Claws natively!
+                startSumpCampaignAct(c, playerId, 1, false);
                 if (c)
                     system(c, "Quest Completed: Find Pip — Crum is dead and you took Verrick Coalwhisker's coin. Sump Syndicate Campaign — Act I: Dirt Under the Claws has begun!");
             }
@@ -1626,9 +1628,14 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
     if (!inst.partnerId.empty())
     {
         parties_.releaseCompanion(inst.partnerId);
-        if (inst.origin == "find_pip_body")
+        if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0)
             world_.removeInstanceNpc(inst.partnerId);
     }
+    if (inst.crumId.rfind("inst_sump_", 0) == 0)
+        world_.removeInstanceNpc(inst.crumId);
+    for (const auto& g : inst.guardIds)
+        if (g.rfind("inst_sump_", 0) == 0)
+            world_.removeInstanceNpc(g);
 
     // Ensure the player never misses their starting kit if they skipped early.
     if (auto* p = world_.entity(playerId))
@@ -1740,9 +1747,14 @@ void Game::abandonPlayableTutorial(const std::string& playerId)
     if (!inst.partnerId.empty())
     {
         parties_.releaseCompanion(inst.partnerId);
-        if (inst.origin == "find_pip_body")
+        if (inst.origin == "find_pip_body" || inst.partnerId.rfind("inst_sump_", 0) == 0)
             world_.removeInstanceNpc(inst.partnerId);
     }
+    if (inst.crumId.rfind("inst_sump_", 0) == 0)
+        world_.removeInstanceNpc(inst.crumId);
+    for (const auto& g : inst.guardIds)
+        if (g.rfind("inst_sump_", 0) == 0)
+            world_.removeInstanceNpc(g);
     if (const auto* p = world_.entity(playerId); p && p->cellId.rfind("inst_", 0) == 0)
     {
         const std::string oldInst = p->cellId;
@@ -2003,7 +2015,7 @@ void Game::findPipQuestTick(double real)
                 if (!world_.entity(bodyId))
                 {
                     auto& pipBody = world_.addInstanceNpc(bodyId, "Pip", "w_ridgemere_0_1", {173.2, 80.5}, 0.4,
-                                                          sumpWolfLook("pip_tutorial_" + playerId, false));
+                                                          sumpWolfLook("pip_tutorial_" + playerId, false, false, "male"));
                     pipBody.description = "Pip lies motionless against the damp warehouse stones, coat soaked with bay-water.";
                     pipBody.age = 22;
                     pipBody.state = "downed";
@@ -2065,6 +2077,7 @@ void Game::findPipQuestTick(double real)
             inst.hasSoundPos = true;
             inst.soundX = 0.8;
             inst.soundY = 10.5;
+            tutorialTriggerFade(inst, "in", "", "", 1200);
 
             world_.cancelTravel(playerId);
             player->velocity = {};
@@ -2086,6 +2099,7 @@ void Game::tutorialTick(double real)
 {
     healerArrivalTick(real);
     findPipQuestTick(real);
+    sumpCampaignTick(real);
     if (tutorials_.empty())
         return;
 
@@ -3040,7 +3054,7 @@ void Game::tutorialTick(double real)
                 // Waiting for the winnable fight against Crum to conclude!
                 if (elapsed >= 1.2 && !world_.inBattle(playerId))
                 {
-                    const bool won = crum && (crum->downedLeft > 0.0 || crum->hurt >= 80.0) && player->downedLeft <= 0.0;
+                    const bool won = player->downedLeft <= 0.0 && player->hurt < 99.0;
                     if (!won)
                     {
                         // Clean instant retry if Crum somehow got lucky — never soft-lock!
@@ -3109,7 +3123,7 @@ void Game::tutorialTick(double real)
                     tutorialShowCutscene(
                         inst, "reckon_verrick_enter", "Verrick Coalwhisker", inst.verrickId,
                         "/amused Well. Saves me a rather dull conversation.",
-                        {"Who the hell are you?",
+                        {"Who in the Dark One's name are you?",
                          "If you're with Crum, you're next."});
                     if (conn)
                         sendSnapshot(conn);
@@ -3154,10 +3168,19 @@ json::Value Game::tutorialView(const std::string& playerId) const
         loc = "Ridgemere — Wharf Warehouse Alley";
     else if (inst.origin == "find_pip_knucklebones")
         loc = "The Knucklebones";
+    else if (inst.step == 20)
+    {
+        if (const auto* sc = world_.cell(inst.cellId); sc && !sc->name.empty())
+            loc = sc->name;
+        else
+            loc = "Ridgemere";
+    }
     o.add("location", loc);
-    o.add("subtitle", (inst.origin == "find_pip_healer" || inst.origin == "find_pip_body" || inst.origin == "find_pip_knucklebones")
-                          ? "Find Pip"
-                          : "Sump Thief Opening");
+    o.add("subtitle", inst.step == 20
+                          ? "The Velvet Noose"
+                          : ((inst.origin == "find_pip_healer" || inst.origin == "find_pip_body" || inst.origin == "find_pip_knucklebones")
+                                 ? "Find Pip"
+                                 : "Sump Thief Opening"));
     o.add("step", inst.step + 1);
     o.add("totalSteps", inst.totalSteps);
     o.add("locked", inst.playerLocked);
