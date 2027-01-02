@@ -201,9 +201,27 @@ void wEnsureBattleReady(World& world, Entity& player, const std::string& playerI
     }
 }
 
+void wStepToward(Entity& e, Vec2 target, double speed, double dt)
+{
+    const double dx = target.x - e.position.x;
+    const double dy = target.y - e.position.y;
+    const double dist = std::hypot(dx, dy);
+    if (dist <= 0.15)
+    {
+        e.velocity = {};
+        return;
+    }
+    const double step = std::min(dist, speed * std::max(0.0, dt));
+    e.position.x += (dx / dist) * step;
+    e.position.y += (dy / dist) * step;
+    e.facing = std::atan2(dy, dx);
+    e.velocity = {(dx / dist) * speed, (dy / dist) * speed};
+}
+
 bool wIsGormNpc(const Entity* npc, const std::string& npcId)
 {
-    if (npcId == "rm_gorm_plankgate" || npcId.rfind("inst_healer_gorm_", 0) == 0)
+    if (npcId == "rm_gorm_plankgate" || npcId.rfind("inst_healer_gorm_", 0) == 0 ||
+        npcId.rfind("inst_warden_gorm_", 0) == 0)
         return true;
     return npc && npc->name == "Gorm Plankgate";
 }
@@ -220,6 +238,13 @@ bool wIsBettanyNpc(const Entity* npc, const std::string& npcId)
     if (npcId == "rm_bettany_nailley" || npcId.rfind("inst_warden_bettany_off_", 0) == 0)
         return true;
     return npc && npc->name == "Bettany Nailley";
+}
+
+bool wIsAldenNpc(const Entity* npc, const std::string& npcId)
+{
+    if (npcId == "rm_crown_heir_alden" || npcId.rfind("inst_warden_alden_", 0) == 0)
+        return true;
+    return npc && npc->name == "Prince Alden Harrowgate";
 }
 
 // Hand-crafted 50x32 Whitefang Mountain Pass clearing (Snow weather, open stone/snow floor,
@@ -310,7 +335,7 @@ std::vector<std::string> buildHighmereKillboxMap()
     return rows;
 }
 
-// Hand-crafted 34x22 Sump Wharf rain-slick stone courtyard (Act 3.2 Price I) & Northgate Palace Courtyard (Act 4.2).
+// Hand-crafted 34x22 Sump Wharf rain-slick stone courtyard (Act 3.2 Price I).
 std::vector<std::string> buildStoneCourtyardMap()
 {
     std::vector<std::string> rows(22, std::string(34, ','));
@@ -328,10 +353,43 @@ std::vector<std::string> buildStoneCourtyardMap()
         rows[y][32] = '#';
         rows[y][33] = '#';
     }
-    // Corner stone pillars & rain-filled drainage basin
     rows[5][6] = '#'; rows[5][27] = '#';
     rows[16][6] = '#'; rows[16][27] = '#';
     rows[4][16] = '~'; rows[4][17] = '~';
+    return rows;
+}
+
+// Hand-crafted 38x24 Northgate Bridge & Palisade fortified gatehouse plaza (Act 4.2 Battle of the Palace).
+std::vector<std::string> buildNorthgatePalisadeMap()
+{
+    std::vector<std::string> rows(24, std::string(38, ','));
+    for (int x = 0; x < 38; ++x)
+    {
+        rows[0][x] = '#';
+        rows[1][x] = '#';
+        rows[22][x] = '#';
+        rows[23][x] = '#';
+    }
+    for (int y = 0; y < 24; ++y)
+    {
+        rows[y][0] = '#';
+        rows[y][1] = '#';
+        rows[y][36] = '#';
+        rows[y][37] = '#';
+    }
+    for (int y = 2; y <= 7; ++y)
+    {
+        for (int x = 2; x <= 11; ++x) rows[y][x] = '#';
+        for (int x = 26; x <= 35; ++x) rows[y][x] = '#';
+    }
+    for (int y = 17; y <= 21; ++y)
+    {
+        for (int x = 2; x <= 9; ++x) rows[y][x] = '~';
+        for (int x = 28; x <= 35; ++x) rows[y][x] = '~';
+    }
+    rows[10][7] = '#'; rows[10][30] = '#';
+    rows[14][11] = '#'; rows[14][26] = '#';
+    rows[12][4] = 'T'; rows[12][33] = 'T';
     return rows;
 }
 } // namespace
@@ -409,7 +467,7 @@ storylines::Marker Game::wardenLandmarkMarker(const std::string& lmId, const std
 
 void Game::awardWardenReward(Connection* c, const std::string& playerId, int standingDelta, const std::string& reason,
                              int copperBonus, const std::string& itemId, const std::string& /*itemTag*/,
-                             const std::string& /*itemName*/, const std::string& titleText,
+                             const std::string& itemName, const std::string& titleText,
                              const std::string& factionKey)
 {
     if (standingDelta != 0)
@@ -439,8 +497,10 @@ void Game::awardWardenReward(Connection* c, const std::string& playerId, int sta
     {
         if (world_.society().canCreate(playerId, itemId, 1))
         {
-            world_.society().create(playerId, itemId, 1, "warden campaign reward");
+            world_.society().create(playerId, itemId, 1, itemName.empty() ? "warden campaign reward" : itemName);
             record(Economy, playerId);
+            if (c && !itemName.empty())
+                system(c, "Received: " + itemName + ".");
         }
     }
     if (!titleText.empty())
@@ -547,9 +607,29 @@ bool Game::startWardenTutorial(Connection* c, const std::string& playerId)
         world_.addLandmark(std::move(lm));
     }
 
+    // Also place a hands-on Quickened Calibration Stone / Frost-Brazier in Space 1!
+    const std::string instBrazierId = "inst_warden_brazier_" + playerId;
+    {
+        Vec2 brSpot{std::max(2.5, boardPos.x - 1.6), std::min(hh - 2.5, boardPos.y + 2.2)}, w{};
+        if (world_.findWalkableNear(hallCell, brSpot, w)) brSpot = w;
+        Landmark blm;
+        blm.id = instBrazierId;
+        blm.cellId = hallCell;
+        blm.x = brSpot.x;
+        blm.y = brSpot.y;
+        blm.name = "Iron Frost-Brazier & Tell Stone";
+        blm.kind = "hearth";
+        blm.scentSummary = "charred pine pitch, iron frost, and crisp Quickened ozone";
+        blm.lookText = "A heavy iron brazier packed with half-frozen birch logs sits beside a scarred granite Tell-testing slab where Whitefang initiates measure their Gift without overreaching.";
+        blm.scentText = "Cold iron, mountain pine resin, and sharp ozone from generations of Quickened practice.";
+        blm.searchText = "Fine scorch marks, cracked frost, and chisel-dents ring the iron rim—built to take a clean measured strike from any Quickened discipline.";
+        blm.listenText = "Thin ice crackles quietly along the brazier rim.";
+        world_.addLandmark(std::move(blm));
+    }
+
     const std::string aldricId = "inst_warden_aldric_" + playerId;
     const Entity* liveAldric = world_.entity("rm_warden_marshal");
-    Vec2 aldricSpot{std::max(2.5, boardPos.x - 1.4), std::max(2.5, boardPos.y - 1.8)}, walkable{};
+    Vec2 aldricSpot{std::min(hw - 2.0, boardPos.x + 1.8), std::max(2.5, boardPos.y - 3.6)}, walkable{};
     if (world_.findWalkableNear(hallCell, aldricSpot, walkable))
         aldricSpot = walkable;
 
@@ -575,6 +655,7 @@ bool Game::startWardenTutorial(Connection* c, const std::string& playerId)
 
     wEnsureBattleReady(world_, *player, playerId);
     player->discoveredLandmarks.insert(instBoardId);
+    player->discoveredLandmarks.insert(instBrazierId);
     player->facing = std::atan2(aldricSpot.y - startSpot.y, aldricSpot.x - startSpot.x);
     player->velocity = {};
     player->path.clear();
@@ -592,6 +673,7 @@ bool Game::startWardenTutorial(Connection* c, const std::string& playerId)
     inst.playerLocked = true;
     inst.verrickId = aldricId; // Marshal Aldric Frosthem
     inst.containerId = instBoardId;
+    inst.extraChoices["brazier_id"] = instBrazierId;
 
     tutorialTriggerFade(inst, "in", "UNDER THE SILVER HEM", "Whitefang Warden Outpost", 1800);
     tutorials_[playerId] = std::move(inst);
@@ -614,7 +696,7 @@ void Game::grantWardenBridgeQuest(Connection* c, const std::string& playerId, bo
     s.templateId = "origin-warden-outpost";
     s.owner = playerId;
     s.title = "The First Mandate of the Silver Hem";
-    s.premise = "Inspect the live Black-Wax Dispatch Board inside Whitefang Warden Outpost, then descend from the snowy peaks to Ridgemere's Sump Infirmary to meet Gorm Plankgate, the Order's coastal Eye.";
+    s.premise = "Descend from Whitefang Outpost to Ridgemere's Northgate Bridge to inspect the poppy-scented wagon trail, then report to Gorm Plankgate inside The Sump Infirmary.";
     s.state = "running";
     s.began = now();
     s.lastActivity = s.began;
@@ -623,17 +705,17 @@ void Game::grantWardenBridgeQuest(Connection* c, const std::string& playerId, bo
 
     storylines::Step st;
     st.title = "The First Mandate of the Silver Hem";
-    st.text = "Examine the Black-Wax Dispatch Board here in Whitefang Outpost to review open Maverick dossiers, then descend to Ridgemere's Sump Infirmary and meet Gorm Plankgate for your Ridgemere investigation orders.";
-    st.marker = wardenLandmarkMarker("poi_warden_dispatch_board", "Examine the Black-Wax Dispatch Board (Whitefang Outpost)", 10.0);
+    st.text = "Follow the mountain road south to Ridgemere's Northgate Bridge & Palisade to inspect the night-wagon trail, then report to Gorm Plankgate inside The Sump Infirmary.";
+    st.marker = wardenLandmarkMarker("poi_ridgemere_main_gates", "Inspect Night-Wagon Ruts at Northgate Bridge & Palisade", 18.0);
 
     storylines::Objective ob0;
     ob0.kind = "told";
-    ob0.line = "Examine the Black-Wax Dispatch Board inside Whitefang Warden Outpost.";
+    ob0.line = "Inspect the poppy-scented wagon trail at Northgate Bridge & Palisade.";
     st.objectives.push_back(std::move(ob0));
 
     storylines::Objective ob1;
     ob1.kind = "told";
-    ob1.line = "Descend to Ridgemere's Sump Infirmary and report to Gorm Plankgate, the Order's coastal Eye.";
+    ob1.line = "Report to Gorm Plankgate inside Ridgemere's Sump Infirmary for your sealed coastal orders.";
     st.objectives.push_back(std::move(ob1));
 
     s.steps.push_back(std::move(st));
@@ -645,7 +727,7 @@ void Game::grantWardenBridgeQuest(Connection* c, const std::string& playerId, bo
 
     if (c && announce)
     {
-        system(c, "NEW QUEST: The First Mandate of the Silver Hem — Examine the Black-Wax Dispatch Board here in Whitefang Warden Outpost, then descend to Ridgemere's Sump Infirmary to meet Gorm Plankgate.");
+        system(c, "NEW QUEST: The First Mandate of the Silver Hem — Descend to Northgate Bridge & Palisade to inspect the night-wagon trail, then meet Gorm Plankgate at The Sump Infirmary.");
         sendSnapshot(c);
     }
 }
@@ -754,9 +836,9 @@ void Game::finishWardenTutorial(Connection* c, const std::string& playerId, bool
     if (c)
     {
         if (skipped)
-            system(c, "Skipped Under the Silver Hem. You arrive on duty inside Whitefang Warden Outpost with your black-and-silver cloak and kit. Examine the Black-Wax Dispatch Board, then descend to Ridgemere's Sump Infirmary to meet Gorm Plankgate.");
+            system(c, "Skipped Under the Silver Hem. You arrive on duty inside Whitefang Warden Outpost with your black-and-silver cloak and kit. Descend to Northgate Bridge & Palisade to check the night-wagon trail, then meet Gorm Plankgate at The Sump Infirmary.");
         else
-            system(c, "Opening complete: Under the Silver Hem! NEW QUEST: The First Mandate of the Silver Hem — Examine the Black-Wax Dispatch Board here in Whitefang Outpost, then descend to Ridgemere's Sump Infirmary to meet Gorm Plankgate.");
+            system(c, "Opening complete: Under the Silver Hem! NEW QUEST: The First Mandate of the Silver Hem — Descend to Northgate Bridge & Palisade to check the night-wagon scent trail, then meet Gorm Plankgate at The Sump Infirmary.");
         sendSnapshot(c);
     }
     saveSoon();
@@ -774,24 +856,59 @@ bool Game::onWardenTutorialAction(const std::string& playerId, const std::string
     Connection* conn = clientOf(playerId);
     const double nowT = world_.time();
 
-    // Space 2: Smell or Listen tracks Kip & the Catchers up the northwest basin!
+    // Space 1: Hands-on Quickened calibration via giftwork OR examining the Iron Frost-Brazier!
+    if (inst.step == 25 && inst.subPhase == 32 && action == "giftwork")
+    {
+        inst.usedGift = true;
+        inst.subPhase = 35;
+        inst.phaseAt = nowT;
+        inst.playerLocked = true;
+        inst.highlight.clear();
+        inst.highlightLabel.clear();
+        inst.prompt.clear();
+        inst.hint.clear();
+        if (auto* p = world_.entity(playerId))
+        {
+            p->velocity = {};
+            p->path.clear();
+            tutorialTriggerSound(inst, "stoneSlide", true, p->position.x, p->position.y);
+        }
+        tutorialShowCutscene(
+            inst, "w_1_brazier_pop", "", "",
+            "Frost shears cleanly off the iron brazier rim as your Quickened discipline answers—controlled, crisp, and stopping well short of overreach.",
+            {}, true);
+        updateMovementModes();
+        if (conn) sendSnapshot(conn);
+        return true;
+    }
+
+    // Space 2: Smell or Listen tracks Kip & the Catchers up the northwest basin — NO golden GPS arrow!
     if (inst.step == 26 && inst.subPhase == 3 && (action == "smell" || action == "listen"))
     {
         if (action == "smell") inst.usedSmell = true;
         if (action == "listen") inst.usedListen = true;
-        inst.subPhase = 4;
+        inst.subPhase = 35;
         inst.phaseAt = nowT;
-        inst.highlight = "npc:Kip";
-        inst.highlightLabel = "Follow the scent and voices into the northwest stone basin";
-        inst.prompt = "Follow the fresh trail west-northwest into the rocky basin where the unsworn Quickened wolf is cornered.";
-        inst.hint = "Walk west-northwest into the rock basin toward Kip Brackenpelt and the two unbadged catchers.";
-        if (conn)
+        inst.playerLocked = true;
+        inst.highlight.clear();
+        inst.highlightLabel.clear();
+        inst.prompt.clear();
+        inst.hint.clear();
+        if (auto* p = world_.entity(playerId))
         {
-            system(conn, action == "smell"
-                             ? "You lift your nose into the snow-wind: sharp pine resin, frightened Quickened ozone, sweet poppy-sedative, and a slick wash of palace lavender drifting straight down from the northwest basin!"
-                             : "You prick your ears against the wind: iron links rattling against granite, two low gruff voices cursing from the northwest basin, and a young wolf's panicked panting!");
-            sendSnapshot(conn);
+            world_.cancelTravel(playerId);
+            p->velocity = {};
+            p->path.clear();
         }
+        tutorialTriggerSound(inst, action == "listen" ? "chainRattle" : "footstep", true, 12.5, 14.5);
+        tutorialShowCutscene(
+            inst, "w_2_sense_found", "", "",
+            action == "smell"
+                ? "You lift your nose into the snow-wind: sharp pine resin, frightened Quickened ozone, sweet poppy-sedative, and palace lavender drifting straight down from the northwest granite basin."
+                : "You prick your ears against the gale: iron net-links rattling against stone, two gruff voices cursing from the northwest basin, and a young wolf's panicked panting.",
+            {}, true);
+        updateMovementModes();
+        if (conn) sendSnapshot(conn);
         return true;
     }
 
@@ -837,11 +954,22 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
     {
         if (inst.subPhase == 1)
         {
+            inst.subPhase = 15;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_1_tell", "Marshal Aldric Frosthem", inst.verrickId,
+                "/stern A " + famName + " wolf, born Quickened and drilled at the Compound—and I can already read you. /doubt " + quickenedTellWarning(fam),
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 15)
+        {
             inst.subPhase = 2;
             inst.phaseAt = nowT;
             tutorialShowCutscene(
                 inst, "w_1_creed", "Marshal Aldric Frosthem", inst.verrickId,
-                "/stern Upper Accord and the Order's Compound sit three ridges north of here. Out on the frontier, a single black cloak with silver hemming answers for the entire Concord. /doubt Before I pin your first dispatch, tell me plainly: what does the silver hem mean to you?",
+                "/stern Out on this frontier, one black cloak with silver hemming answers for the entire Concord. /doubt Before I pin your first dispatch, tell me plainly: what does the silver hem mean to you?",
                 {"\"It's a shield. Better an unsworn Quickened learns control under our cloak than gets hunted by frightened shirefolk.\"",
                  "\"It's a blade. Unsworn Quickened power tears towns apart if we hesitate.\"",
                  "\"It's a quiet watch. Most trouble ends before flame or stone ever flies if we listen first.\""});
@@ -857,12 +985,12 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
             const std::string react = creed == "shield"
                 ? "/satisfied Good. Remember that when a panicked youth flings stone or flame at your paws—fear makes wolves sloppy, not evil."
                 : creed == "blade"
-                    ? "/stern Hard iron keeps settlements standing—just remember a Warden's blade cuts only when words and restraint fail."
+                    ? "/stern Hard iron keeps settlements standing—just remember a Warden's blade cuts only when restraint fails."
                     : "/amused Ears before fangs. You'll outlive half the hot-bloods from the Compound with that head on your shoulders.";
             tutorialShowCutscene(
-                inst, "w_1_board_intro", "Marshal Aldric Frosthem", inst.verrickId,
-                react + " /normal Step over to the Black-Wax Dispatch Board on my table and examine the fresh parchment under the silver weight. Snow-runners brought a live sighting off Whitefang Pass before dawn.",
-                {"Walk over to the Black-Wax Dispatch Board."});
+                inst, "w_1_brazier_intro", "Marshal Aldric Frosthem", inst.verrickId,
+                react + " /normal First, step to the Iron Frost-Brazier beside my desk and clear the ice rim with your Gift—let me see your Tell stay steady.",
+                {});
             if (c) sendSnapshot(c);
             return true;
         }
@@ -870,11 +998,37 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
         {
             tutorialClearCutscene(inst);
             inst.playerLocked = false;
+            inst.subPhase = 32;
+            inst.phaseAt = nowT;
+            const std::string bid = inst.extraChoices["brazier_id"];
+            inst.highlight = "poi:" + bid;
+            inst.highlightLabel = "Examine the Iron Frost-Brazier (or channel your Gift) to test your Tell";
+            inst.prompt = "Step to the Iron Frost-Brazier & Tell Stone and click Examine (or use your Giftwork action) to clear the frost.";
+            inst.hint = "Click the Iron Frost-Brazier & Tell Stone to test your Quickened control.";
+            updateMovementModes();
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 35)
+        {
+            inst.subPhase = 38;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_1_board_intro", "Marshal Aldric Frosthem", inst.verrickId,
+                "/satisfied Crisp control—no overreach, no wild spill. /normal Now step over to the Black-Wax Dispatch Board and read the fresh slip under my silver weight; snow-runners brought a sighting off Whitefang Pass.",
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 38)
+        {
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
             inst.subPhase = 4;
             inst.phaseAt = nowT;
             inst.highlight = "poi:" + inst.containerId;
-            inst.highlightLabel = "Walk up and Examine the Black-Wax Dispatch Board";
-            inst.prompt = "Walk up to The Black-Wax Dispatch Board and click Examine (or Search) to read the new sighting.";
+            inst.highlightLabel = "Examine the Black-Wax Dispatch Board";
+            inst.prompt = "Walk up to The Black-Wax Dispatch Board and click Examine to read the new sighting.";
             inst.hint = "Click The Black-Wax Dispatch Board on the oak table and choose Examine.";
             updateMovementModes();
             if (c) sendSnapshot(c);
@@ -882,7 +1036,6 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
         }
         if (inst.subPhase == 5)
         {
-            // Finished reading the board -> send player out the Warden Outpost Gate to Space 2!
             tutorialClearCutscene(inst);
             inst.playerLocked = false;
             inst.subPhase = 10;
@@ -890,7 +1043,7 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
             inst.highlight.clear();
             inst.highlightLabel.clear();
             inst.prompt = "Step out the Warden Outpost Gate to descend into Whitefang Mountain Pass.";
-            inst.hint = "Walk to the glowing Outpost Gate doorway to head out into Whitefang Pass.";
+            inst.hint = "Walk to the Outpost Gate doorway to head out into Whitefang Pass.";
             updateMovementModes();
             if (c) sendSnapshot(c);
             return true;
@@ -905,16 +1058,15 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
     {
         if (inst.subPhase == 2)
         {
-            // Tamsin Pinehook answers player's rumor question
             inst.subPhase = 3;
             inst.phaseAt = nowT;
             const std::string reply = (index == 0)
-                ? "/anxious Silver hem—thank the Bright One! Scrawny russet youth, no older than fifteen, ears flat with terror. He was born Quickened alright—tried to keep his Gift banked, only let a burst loose when those bastards threw an iron net over the pine!"
-                : "/fear No Watch badges at all—plain dark wool, iron chain-nets, and reeking of sweet poppy-smoke and palace lavender! They chased the russet youth northwest toward the stone basin not five minutes back!";
+                ? "/anxious Silver hem—thank the Bright One! Scrawny russet youth, maybe fifteen, ears flat with terror. Born Quickened alright—tried to keep it banked until those iron-netters cornered him!"
+                : "/fear No Watch badges at all—plain dark wool, iron chain-nets, and reeking of poppy-smoke and palace lavender! They chased the russet youth northwest toward the granite basin!";
             tutorialShowCutscene(
                 inst, "w_2_witness_clues", "Tamsin Pinehook", inst.crumId,
-                reply + " /concern Look at the snowmelt past the brook—if you catch their scent or listen into the rock basin, you'll pinpoint them before those nets close!",
-                {"\"Stay behind the pines, Tamsin. I'll handle this.\""});
+                reply + " /concern Past the snowmelt brook—catch their scent or listen into the stone basin before those nets close!",
+                {});
             if (c) sendSnapshot(c);
             return true;
         }
@@ -923,16 +1075,29 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
             tutorialClearCutscene(inst);
             inst.playerLocked = false;
             inst.highlight = "smell_listen_btns";
-            inst.highlightLabel = "Click SMELL or LISTEN below the map to trace the scent and voices northwest";
+            inst.highlightLabel = "Use SMELL or LISTEN below the map to trace the scent and voices northwest";
             inst.prompt = "Use SMELL or LISTEN below the map to pick up the unsworn wolf's scent and the catchers' voices.";
-            inst.hint = "No magical map arrows on a Warden hunt—activate SMELL or LISTEN below the map!";
+            inst.hint = "Activate SMELL or LISTEN below the map—follow the drifting scent wisps and sound ripples northwest!";
+            updateMovementModes();
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 35)
+        {
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
+            inst.subPhase = 4;
+            inst.phaseAt = nowT;
+            inst.highlight.clear();
+            inst.highlightLabel.clear();
+            inst.prompt = "Follow the scent wisps and iron-chain sounds west-northwest into the granite basin.";
+            inst.hint = "Follow the faint lavender-and-ozone trail west-northwest into the rocky basin.";
             updateMovementModes();
             if (c) sendSnapshot(c);
             return true;
         }
         if (inst.subPhase == 5)
         {
-            // Confrontation choice -> Launch Guided 2v2 Quickened Tactical Combat!
             tutorialClearCutscene(inst);
             inst.playerLocked = false;
             inst.subPhase = 6;
@@ -984,7 +1149,19 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
         }
         if (inst.subPhase == 7)
         {
-            // Choice #2: opening_maverick (mercy / strict / interrogate)
+            inst.subPhase = 72;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_2_maverick_choice", "Kip Brackenpelt", inst.partnerId,
+                "/fear Don't—please, I didn't ask to be born Quickened! /anxious I kept it hidden since I was a pup... please don't put me in irons!",
+                {"Lower your stance and offer Kip the silver hem: \"You're safe. Come to Whitefang—we'll teach you control.\"",
+                 "Cite the Concord Charter firmly: \"Unsworn Quickened wolves are bound by law to report. Walk ahead of me to Whitefang.\"",
+                 "Pin the downed catcher first and yank the torn parchment from his sleeve before escorting Kip to Whitefang."});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 72)
+        {
             const std::string pick = (index == 0) ? "mercy" : (index == 1 ? "strict" : "interrogate");
             inst.extraChoices["opening_maverick"] = pick;
             inst.subPhase = 8;
@@ -992,27 +1169,20 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
 
             std::string kipLine;
             if (pick == "mercy")
-            {
-                kipLine = "/surprise You... you're not putting me in irons? /sad My mother told me if anyone ever saw what I was born with, they'd drag me away in the night. If the silver hem really teaches control... I'll walk up to Whitefang with you.";
-            }
+                kipLine = "/surprise You're not putting me in irons? /sad My mother swore they'd drag me away if anyone ever saw what I was born with. If the silver hem truly teaches control... I'll walk up to Whitefang with you.";
             else if (pick == "strict")
-            {
-                kipLine = "/anxious I'm not fighting a Warden—not after watching what your " + famName + " Gift just did to those nets. /concern Lead the way up to Whitefang Outpost. Better the Concord's law than whoever paid those catchers.";
-            }
+                kipLine = "/anxious I'm not fighting a Warden—not after watching what your " + famName + " Gift did to those nets. /concern Lead the way to Whitefang. Better Concord law than whoever paid those catchers.";
             else
-            {
-                kipLine = "/surprise Wait—that parchment you just pulled from his sleeve... that wax stamp has the three-tower crest of Ridgemere Palace! /fear Why were Palace carriage-drivers paying iron-netters to hunt Quickened youths in the mountains?!";
-            }
+                kipLine = "/surprise Wait—that parchment you just pulled from his sleeve bears the three-tower crest of Ridgemere Palace! /fear Why were Palace carriage-drivers paying iron-netters to hunt Quickened youths?!";
             tutorialShowCutscene(
                 inst, "w_2_maverick_react", "Kip Brackenpelt", inst.partnerId,
                 kipLine,
-                {"Escort Kip Brackenpelt back up to Whitefang Warden Outpost."});
+                {});
             if (c) sendSnapshot(c);
             return true;
         }
         if (inst.subPhase == 8)
         {
-            // Transition smoothly to Space 3 (Whitefang Warden Outpost — The Empty Ledger)!
             tutorialClearCutscene(inst);
             const std::string retCell = "inst_warden_return_" + playerId;
             if (!world_.cell(retCell))
@@ -1029,8 +1199,8 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
             const std::string kip3 = "inst_warden_kip3_" + playerId;
             const Entity* liveAldric = world_.entity("rm_warden_marshal");
 
-            Vec2 aSpot{std::max(2.5, boardPos.x - 1.2), std::max(2.5, boardPos.y - 1.4)}, walkable{};
-            if (world_.findWalkableNear(retCell, aSpot, walkable)) aSpot = walkable;
+            Vec2 aStart{std::min(rw - 2.0, boardPos.x + 1.4), std::max(2.5, boardPos.y - 3.4)}, walkable{};
+            if (world_.findWalkableNear(retCell, aStart, walkable)) aStart = walkable;
             Vec2 kSpot{std::max(2.5, boardPos.x - 1.8), std::min(rh - 2.5, boardPos.y + 2.4)};
             if (world_.findWalkableNear(retCell, kSpot, walkable)) kSpot = walkable;
             Vec2 pSpot{std::max(2.0, boardPos.x - 3.8), boardPos.y};
@@ -1040,7 +1210,7 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
             {
                 Appearance aLook = liveAldric ? Appearance(*liveAldric->appearance)
                                               : wardenWolfLook("rm_warden_marshal", true, "male");
-                auto& a = world_.addInstanceNpc(aldric3, "Marshal Aldric Frosthem", retCell, aSpot, 2.6, aLook);
+                auto& a = world_.addInstanceNpc(aldric3, "Marshal Aldric Frosthem", retCell, aStart, 2.4, aLook);
                 a.age = liveAldric ? liveAldric->age : 46;
                 a.wardenOrder = true;
             }
@@ -1052,7 +1222,6 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
                 k.description = "A wiry russet adolescent wolf warming his paws beside the Outpost hearth.";
             }
 
-            // Release Space 2 transient NPCs & cell
             for (const auto& g : inst.guardIds)
                 world_.removeInstanceNpc(g);
             inst.guardIds.clear();
@@ -1069,7 +1238,7 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
             if (auto* p = world_.entity(playerId))
             {
                 wEnsureBattleReady(world_, *p, playerId);
-                p->facing = std::atan2(aSpot.y - pSpot.y, aSpot.x - pSpot.x);
+                p->facing = std::atan2(aStart.y - pSpot.y, aStart.x - pSpot.x);
                 p->velocity = {};
                 p->path.clear();
             }
@@ -1103,16 +1272,45 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
     {
         if (inst.subPhase == 1)
         {
-            inst.subPhase = 2;
+            inst.subPhase = 12;
             inst.phaseAt = nowT;
+            const std::string mav = inst.extraChoices["opening_maverick"];
+            const std::string kipThank = mav == "mercy"
+                ? "/happy Thank you for keeping your word, Warden—nobody ever called my Gift something I could learn instead of hide. /concern Those iron-netters smelled like city perfume... watch your back down there."
+                : mav == "interrogate"
+                    ? "/anxious The fire's warm here, Warden—thank you for pulling me out of that basin. /concern If Palace carriage-drivers are paying hunters in the Whitefangs, there have to be more youths like me in Ridgemere."
+                    : "/normal I'll study the Charter and learn control, Warden—just like you ordered. /concern Whoever hired those catchers smelled of sweet poppy-smoke and fine lavender. Be careful down in Ridgemere.";
+            tutorialShowCutscene(
+                inst, "w_3_kip_hearth", "Kip Brackenpelt", inst.partnerId,
+                kipThank,
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 12)
+        {
+            inst.subPhase = 15;
+            inst.phaseAt = nowT;
+            tutorialTriggerSound(inst, "stoneSlide", true, 8.0, 10.0);
             const bool foundChit = inst.extraChoices["opening_maverick"] == "interrogate";
             const std::string chitLine = foundChit
-                ? "That silver-stamped Ridgemere carriage chit you pulled off the catcher confirms my worst dread. "
-                : "That poppy-sedative phial and the royal lavender scent your witness smelled confirm my worst dread. ";
+                ? "That silver-stamped Ridgemere carriage chit you pulled off the catcher confirms my worst dread."
+                : "That poppy-sedative phial and palace lavender scent confirm my worst dread.";
+            tutorialShowCutscene(
+                inst, "w_3_ledger", "Marshal Aldric Frosthem", inst.verrickId,
+                "/stern Look at Ridgemere's quarterly Concord birth register—three full months across a bustling port city, and ZERO Quickened births reported. /concern Mathematically impossible. " + chitLine,
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 15)
+        {
+            inst.subPhase = 2;
+            inst.phaseAt = nowT;
             tutorialShowCutscene(
                 inst, "w_3_stance", "Marshal Aldric Frosthem", inst.verrickId,
-                "/stern Look at Ridgemere's quarterly Concord birth register—three full months across a bustling port city, and ZERO Quickened births reported. Mathematically impossible. " + chitLine + "/doubt Someone inside Ridgemere's own halls is skimming Quickened pups before the Order ever hears their names. How do you mean to walk into that city, Warden?",
-                {"\"Start cleanly through the proper halls. Let Royal Paw Cedric Rook lay out his census books—and watch his face while he does.\"",
+                "/doubt Someone inside Ridgemere's own halls is skimming Quickened pups before the Order ever hears their names. How do you mean to walk into that city, Warden?",
+                {"\"Start cleanly through the proper halls. Let Royal Paw Cedric Rook lay out his census books—and watch his face.\"",
                  "\"Anyone smelling of palace lavender and poppy-smoke is already lying. I'll keep one ear on the Palace and the other in the Sump.\"",
                  "\"Upper Accord writ outranks local Houses. If Ridgemere is hiding Quickened wolves, I'll tear the lock off myself.\""});
             if (c) sendSnapshot(c);
@@ -1125,14 +1323,14 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
             inst.subPhase = 3;
             inst.phaseAt = nowT;
             const std::string stanceReply = stance == "diplomatic"
-                ? "/satisfied Measured and sharp. Royal Paw Cedric Rook already sent word offering full administrative access—take him at his word until his ink betrays him."
+                ? "/satisfied Measured and sharp. Royal Paw Cedric Rook offered administrative access—take him at his word until his ink betrays him."
                 : stance == "suspicious"
                     ? "/amused Good instincts. Check in with our coastal Eye first—Gorm Plankgate keeps quiet watch down at Ridgemere's Sump Infirmary."
                     : "/stern Keep your silver hem clean while you press, Warden. Ridgemere's Council still holds broad teeth if we swing without proof.";
             tutorialShowCutscene(
                 inst, "w_3_close", "Marshal Aldric Frosthem", inst.verrickId,
-                stanceReply + " /normal Kip will stay safe under our roof and begin proper training. Review the live Dispatch Board here before you head down the snow road, then report to Gorm Plankgate at Ridgemere's Sump Infirmary—he holds your sealed coastal briefing.",
-                {"Take the black-wax mandate and step onto active Whitefang duty."});
+                stanceReply + " /normal Kip stays safe under our roof. Take the snow road down to Northgate Bridge, check the night-wagon ruts, and report to Gorm Plankgate at The Sump Infirmary.",
+                {});
             if (c) sendSnapshot(c);
             return true;
         }
@@ -1141,7 +1339,7 @@ bool Game::onWardenTutorialReply(Connection* c, const std::string& playerId, int
             tutorialClearCutscene(inst);
             inst.subPhase = 4;
             inst.phaseAt = nowT;
-            tutorialTriggerFade(inst, "title", "RUN AGAINST THE WORLD", "Under the Silver Hem", 2400);
+            tutorialTriggerFade(inst, "out", "", "", 2200);
             if (c) sendSnapshot(c);
             return true;
         }
@@ -1171,28 +1369,35 @@ void Game::wardenTutorialTick(double real)
         if (!player)
             continue;
 
-        // --------------------------------------------------------------
-        // SPACE 1 (step 25): Outpost Welcome & Dispatch Board
-        // --------------------------------------------------------------
         if (inst.step == 25)
         {
-            if (inst.subPhase == 0 && nowT - inst.phaseAt >= 1.3)
+            if (inst.subPhase == 0)
             {
-                inst.subPhase = 1;
-                inst.phaseAt = nowT;
-                const std::string famName = wGiftDisplayName(player->gift);
-                tutorialShowCutscene(
-                    inst, "w_1_welcome", "Marshal Aldric Frosthem", inst.verrickId,
-                    "/normal Welcome to Whitefang Warden Outpost, " + player->name + ". Snow sits thick on the sill nine months out of twelve, and you'll earn every thread of that black-and-silver cloak. /stern A " + famName + " wolf, born Quickened and trained at the Compound—and I can already read you. " + quickenedTellWarning(player->gift),
-                    {"\"Understood, Marshal. Ready for my station briefing.\""});
-                if (conn) sendSnapshot(conn);
+                if (auto* ald = world_.entity(inst.verrickId))
+                {
+                    Vec2 goal{player->position.x + 2.2, player->position.y - 1.2};
+                    wStepToward(*ald, goal, 2.4, real);
+                    player->facing = std::atan2(ald->position.y - player->position.y, ald->position.x - player->position.x);
+                }
+                if (nowT - inst.phaseAt >= 1.6)
+                {
+                    if (auto* ald = world_.entity(inst.verrickId))
+                    {
+                        ald->velocity = {};
+                        ald->facing = std::atan2(player->position.y - ald->position.y, player->position.x - ald->position.x);
+                    }
+                    inst.subPhase = 1;
+                    inst.phaseAt = nowT;
+                    tutorialShowCutscene(
+                        inst, "w_1_welcome", "Marshal Aldric Frosthem", inst.verrickId,
+                        "/normal Welcome to Whitefang Warden Outpost, " + player->name + ". Snow sits thick on the sill nine months out of twelve, and you'll earn every thread of that black-and-silver cloak.",
+                        {});
+                    if (conn) sendSnapshot(conn);
+                }
             }
             continue;
         }
 
-        // --------------------------------------------------------------
-        // SPACE 2 (step 26): Whitefang Mountain Pass
-        // --------------------------------------------------------------
         if (inst.step == 26)
         {
             if (inst.subPhase == 0 && nowT - inst.phaseAt >= 1.1)
@@ -1224,7 +1429,7 @@ void Game::wardenTutorialTick(double real)
                         player->facing = std::atan2(tam->position.y - player->position.y, tam->position.x - player->position.x);
                         tutorialShowCutscene(
                             inst, "w_2_witness", "Tamsin Pinehook", inst.crumId,
-                            "/fear Stay back—oh! By the Bright One, a silver-hemmed cloak! /anxious I was checking my hare-snares when a young wolf bolted straight through the pines with two armed brutes howling at his heels!",
+                            "/fear Stay back—oh! By the Bright One, a silver-hemmed cloak! /anxious A young wolf bolted straight through my hare-snares with two armed brutes howling at his heels!",
                             {"\"Easy, friend—silver hem. Tell me what coat and Gift you saw.\"",
                              "\"Which way did the armed wolves go? Did they carry Watch badges?\""});
                         updateMovementModes();
@@ -1232,46 +1437,56 @@ void Game::wardenTutorialTick(double real)
                     }
                 }
             }
-            else if (inst.subPhase == 3 && !inst.cutActive)
+            else if ((inst.subPhase == 3 || inst.subPhase == 4) && !inst.cutActive)
             {
-                // Proximity fallback: if player walks straight up toward Kip before clicking SMELL/LISTEN, advance cleanly!
-                if (const auto* kip = world_.entity(inst.partnerId);
-                    kip && std::hypot(player->position.x - kip->position.x, player->position.y - kip->position.y) <= 6.5)
+                const double sway = std::sin(nowT * 0.9);
+                if (inst.guardIds.size() >= 1)
+                    if (auto* g1 = world_.entity(inst.guardIds[0]))
+                        wStepToward(*g1, {13.6 + sway * 1.1, 13.3}, 1.2, real);
+                if (inst.guardIds.size() >= 2)
+                    if (auto* g2 = world_.entity(inst.guardIds[1]))
+                        wStepToward(*g2, {14.0 - sway * 1.0, 15.9}, 1.1, real);
+
+                if (inst.subPhase == 3)
                 {
-                    onWardenTutorialAction(pid, "smell");
-                    continue;
-                }
-                // Keep subtle periodic sound cue from the northwest basin while waiting for Smell/Listen
-                if (nowT - inst.lastSnapshotPush >= 3.2)
-                {
-                    inst.lastSnapshotPush = nowT;
-                    tutorialTriggerSound(inst, "footstep", true, 12.5, 14.5);
-                    if (conn) sendSnapshot(conn);
-                }
-            }
-            else if (inst.subPhase == 4 && !inst.cutActive)
-            {
-                if (const auto* kip = world_.entity(inst.partnerId))
-                {
-                    if (std::hypot(player->position.x - kip->position.x, player->position.y - kip->position.y) <= 5.5)
+                    if (const auto* kip = world_.entity(inst.partnerId);
+                        kip && std::hypot(player->position.x - kip->position.x, player->position.y - kip->position.y) <= 6.5)
                     {
-                        inst.subPhase = 5;
-                        inst.phaseAt = nowT;
-                        inst.playerLocked = true;
-                        inst.highlight.clear();
-                        inst.highlightLabel.clear();
-                        world_.cancelTravel(pid);
-                        player->velocity = {};
-                        player->path.clear();
-                        player->facing = std::atan2(kip->position.y - player->position.y, kip->position.x - player->position.x);
-                        const std::string leadCatcher = inst.guardIds.empty() ? inst.partnerId : inst.guardIds[0];
-                        tutorialShowCutscene(
-                            inst, "w_2_confront", "Unbadged Catcher Captain", leadCatcher,
-                            "/anger Step off the snow, black-cloak! We've got good Ridgemere silver waiting for a live Quickened youth—Concord census or no! /cruel Throw the iron net and drop the Warden too!",
-                            {"\"Step behind my cloak, Kip. Drop the iron nets—by Upper Accord writ!\"",
-                             "\"Lay one claw on a Quickened youth and you answer to my Gift!\""});
-                        updateMovementModes();
+                        onWardenTutorialAction(pid, "smell");
+                        continue;
+                    }
+                    if (nowT - inst.lastSnapshotPush >= 3.4)
+                    {
+                        inst.lastSnapshotPush = nowT;
+                        tutorialTriggerSound(inst, "footstep", true, 13.5, 14.5);
                         if (conn) sendSnapshot(conn);
+                    }
+                }
+                else if (inst.subPhase == 4)
+                {
+                    if (const auto* kip = world_.entity(inst.partnerId))
+                    {
+                        if (std::hypot(player->position.x - kip->position.x, player->position.y - kip->position.y) <= 5.5)
+                        {
+                            inst.subPhase = 5;
+                            inst.phaseAt = nowT;
+                            inst.playerLocked = true;
+                            inst.highlight.clear();
+                            inst.highlightLabel.clear();
+                            world_.cancelTravel(pid);
+                            player->velocity = {};
+                            player->path.clear();
+                            player->facing = std::atan2(kip->position.y - player->position.y, kip->position.x - player->position.x);
+                            const std::string leadCatcher = inst.guardIds.empty() ? inst.partnerId : inst.guardIds[0];
+                            tutorialTriggerSound(inst, "chainRattle", true, kip->position.x + 2.5, kip->position.y);
+                            tutorialShowCutscene(
+                                inst, "w_2_confront", "Unbadged Catcher Captain", leadCatcher,
+                                "/anger Step off the snow, black-cloak! We've got good Ridgemere silver waiting for a live Quickened youth—Concord census or no! /cruel Throw the iron net and drop the Warden too!",
+                                {"\"Step behind my cloak, Kip. Drop the iron nets—by Upper Accord writ!\"",
+                                 "\"Lay one claw on a Quickened youth and you answer to my Gift!\""});
+                            updateMovementModes();
+                            if (conn) sendSnapshot(conn);
+                        }
                     }
                 }
             }
@@ -1283,17 +1498,14 @@ void Game::wardenTutorialTick(double real)
                     continue;
                 }
                 const bool inFight = world_.inBattle(pid);
-                if (!inFight && nowT - inst.phaseAt >= 0.7)
+                if (!inFight && nowT - inst.phaseAt >= 0.9)
                 {
-                    const bool routed = !wAllFoesDown(world_, inst.guardIds, inst.cellId) &&
-                                        player->downedLeft <= 0.0 && player->hurt < 95.0 &&
-                                        std::all_of(inst.guardIds.begin(), inst.guardIds.end(), [&](const std::string& gid) {
-                                            const auto* g = world_.entity(gid);
-                                            return !g || g->cellId != inst.cellId || g->downedLeft > 0.0 || g->hurt >= 65.0;
-                                        });
-                    const bool won = wAllFoesDown(world_, inst.guardIds, inst.cellId) || routed;
-                    if (won)
+                    const bool allDown = wAllFoesDown(world_, inst.guardIds, inst.cellId);
+                    const bool playerLost = !allDown && (player->downedLeft > 0.0 || player->hurt >= 99.0);
+                    if (!playerLost)
                     {
+                        for (const auto& gid : inst.guardIds)
+                            if (auto* g = world_.entity(gid)) { g->downedLeft = 999.0; g->state = "downed"; g->posture = "lying"; g->hurt = 100.0; }
                         inst.subPhase = 7;
                         inst.phaseAt = nowT;
                         inst.playerLocked = true;
@@ -1303,18 +1515,14 @@ void Game::wardenTutorialTick(double real)
                         inst.hint.clear();
                         wEnsureBattleReady(world_, *player, pid);
                         tutorialShowCutscene(
-                            inst, "w_2_maverick_choice", "Kip Brackenpelt", inst.partnerId,
-                            "/fear Don't—please, I didn't ask to be born Quickened! I kept it hidden since I was a pup! /anxious One of the downed catchers dropped a brass phial of sweet poppy-sedative and a torn parchment scrap near his cuff...",
-                            {"Lower your stance and offer Kip the silver hem: \"You're safe. Come up to Whitefang Outpost—we'll teach you to control your Gift.\"",
-                             "Cite the Concord Charter firmly: \"Unsworn Quickened wolves are bound by law to report to the Order. Walk ahead of me to Whitefang.\"",
-                             "Pin the downed catcher first and yank the torn parchment from his sleeve before escorting Kip to Whitefang."},
-                            false);
+                            inst, "w_2_clue_drop", "", "",
+                            "Both iron-netters sprawl unconscious in the churned snow. Beside the captain's cuff lie a brass phial of sweet poppy-sedative and a torn corner of silver-stamped parchment.",
+                            {}, true);
                         updateMovementModes();
                         if (conn) sendSnapshot(conn);
                     }
                     else
                     {
-                        // Seamless recovery retry (handles defeat, flee, or draw cleanly with zero soft-lock!)
                         wEnsureBattleReady(world_, *player, pid);
                         player->downedLeft = 0.0;
                         wRepositionFoesNear(world_, *player, inst.guardIds);
@@ -1354,37 +1562,54 @@ void Game::wardenTutorialTick(double real)
             continue;
         }
 
-        // --------------------------------------------------------------
-        // SPACE 3 (step 27): Return to Whitefang Outpost — Empty Ledger
-        // --------------------------------------------------------------
         if (inst.step == 27)
         {
-            if (inst.subPhase == 0 && nowT - inst.phaseAt >= 1.2)
+            if (inst.subPhase == 0)
             {
-                inst.subPhase = 1;
-                inst.phaseAt = nowT;
-                const std::string mav = inst.extraChoices["opening_maverick"];
-                const std::string creed = inst.extraChoices["warden_creed"];
-                const std::string mNote = mav == "mercy"
-                    ? "You brought the youth in whole and unchained—kept your word about the cloak being a shield."
-                    : mav == "strict"
-                        ? "You brought the youth in by the letter of the Charter—orderly, clean, and without needless bloodshed."
-                        : "You had the presence of mind to strip that torn royal parchment off the catcher before bringing the youth in—sharp work.";
-                const std::string cNote = creed == "shadow" ? " Ears first, just like you promised." : "";
-                tutorialShowCutscene(
-                    inst, "w_3_debrief", "Marshal Aldric Frosthem", inst.verrickId,
-                    "/satisfied Kip is warming by the hearth—scared half out of his fur, but steady now that someone spoke to him like a wolf instead of a monster. /normal " + mNote + cNote,
-                    {"\"Who pays unbadged catchers to haul iron nets into the Whitefangs, Marshal?\""});
-                if (conn) sendSnapshot(conn);
+                if (auto* ald = world_.entity(inst.verrickId))
+                {
+                    Vec2 goal{player->position.x + 2.2, player->position.y - 1.0};
+                    wStepToward(*ald, goal, 2.3, real);
+                    player->facing = std::atan2(ald->position.y - player->position.y, ald->position.x - player->position.x);
+                }
+                if (nowT - inst.phaseAt >= 1.4)
+                {
+                    if (auto* ald = world_.entity(inst.verrickId))
+                    {
+                        ald->velocity = {};
+                        ald->facing = std::atan2(player->position.y - ald->position.y, player->position.x - ald->position.x);
+                    }
+                    inst.subPhase = 1;
+                    inst.phaseAt = nowT;
+                    const std::string mav = inst.extraChoices["opening_maverick"];
+                    const std::string creed = inst.extraChoices["warden_creed"];
+                    const std::string mNote = mav == "mercy"
+                        ? "You brought Kip in whole and unchained—kept your word about the cloak being a shield."
+                        : mav == "strict"
+                            ? "You brought Kip in by the letter of the Charter—orderly, clean, and without needless bloodshed."
+                            : "You had the presence of mind to strip that torn royal parchment off the catcher—sharp work.";
+                    const std::string cNote = creed == "shadow" ? " Ears first, just like you promised." : "";
+                    tutorialShowCutscene(
+                        inst, "w_3_debrief", "Marshal Aldric Frosthem", inst.verrickId,
+                        "/satisfied Kip is warming by the hearth—shaken, but steady now. /normal " + mNote + cNote,
+                        {});
+                    if (conn) sendSnapshot(conn);
+                }
             }
             else if (inst.subPhase == 4 && nowT - inst.phaseAt >= 2.3)
+            {
+                inst.subPhase = 5;
+                inst.phaseAt = nowT;
+                tutorialTriggerFade(inst, "title", "RUN AGAINST THE WORLD", "Under the Silver Hem", 4600);
+                if (conn) sendSnapshot(conn);
+            }
+            else if (inst.subPhase == 5 && nowT - inst.phaseAt >= 5.5)
             {
                 finishWardenTutorial(conn, pid, false);
             }
             continue;
         }
     }
-    (void)real;
 }
 
 // ============================================================================
@@ -1678,11 +1903,11 @@ bool Game::enterWardenCampaignInstance(const std::string& playerId, const Door& 
         return true;
     }
 
-    // 2. Allow clean exit from 24/7 office instances (Administrative Wing / Watch Office)
+    // 2. Allow clean exit from 24/7 office instances (Administrative Wing / Watch Office / Antechamber)
     if (door.cellId.rfind("inst_warden_office_", 0) == 0)
         return false;
 
-    // 3. Prevent accidental early door escape from Space 3 return hall or private campaign battle instances!
+    // 3. Prevent accidental early door escape from Space 3 return hall or private campaign/bridge/finale scenes!
     if (door.cellId.rfind("inst_warden_", 0) == 0)
     {
         if (auto* c = clientOf(playerId))
@@ -1690,25 +1915,106 @@ bool Game::enterWardenCampaignInstance(const std::string& playerId, const Door& 
         return true;
     }
 
-    // 4. 24/7 Guaranteed Office Meetings: During active Warden beats needing Royal Paw Cedric Rook
-    //    (Act 1.1 / Act 2.3) or Watch Sergeant Bettany Nailley (Act 2.1), open a clean private office
-    //    instance with them on duty in the main hall (never off-shift, offstage, or behind locked partitions!).
+    // 4. 24/7 Guaranteed Party-Shared Private Instances (Bridge Infirmary, Offices, Antechamber, Whitefang Finale)
     if (!targetCell->outdoors)
     {
-        const auto* q = storylines_.find("warden-campaign-" + playerId);
+        const auto* party = parties_.of(playerId);
+        const std::string gKey = party ? party->id : playerId;
+
+        auto findWardenBridgeNeeding = [&]() -> storylines::Storyline* {
+            auto check = [&](const std::string& who) -> storylines::Storyline* {
+                auto* bq = storylines_.find("warden-bridge-" + who);
+                if (bq && bq->state == "running" && wObDone(bq, 0) && !wObDone(bq, 1))
+                    return bq;
+                return nullptr;
+            };
+            if (auto* own = check(playerId)) return own;
+            if (party)
+                for (const auto& m : party->members)
+                    if (auto* other = check(m)) return other;
+            return nullptr;
+        };
+
+        auto findWardenCampaign = [&]() -> storylines::Storyline* {
+            if (auto* own = storylines_.find("warden-campaign-" + playerId); own && own->state == "running")
+                return own;
+            if (party)
+                for (const auto& m : party->members)
+                    if (auto* other = storylines_.find("warden-campaign-" + m); other && other->state == "running")
+                        return other;
+            return nullptr;
+        };
+
+        // 4a. Bridge Stage 2: Private 24/7 Sump Infirmary arrival + Palace Spy Ambush alongside Gorm Plankgate!
+        if (targetCell->id == "rm_the_sump_infirmary")
+        {
+            if (findWardenBridgeNeeding())
+            {
+                const std::string infCell = "inst_warden_bridge_inf_" + gKey;
+                const std::string gormId = "inst_warden_gorm_" + gKey;
+                if (!world_.cell(infCell))
+                {
+                    if (!world_.cloneIndoorInstance("rm_the_sump_infirmary", infCell))
+                        return false;
+                    const Entity* liveG = world_.entity("rm_gorm_plankgate");
+                    const auto* ic = world_.cell(infCell);
+                    Vec2 gSpot = ic ? Vec2{ic->width * 0.70, ic->height * 0.30} : Vec2{11.5, 4.0};
+                    Vec2 wt{};
+                    if (world_.findWalkableNear(infCell, gSpot, wt)) gSpot = wt;
+                    auto& g = world_.addInstanceNpc(gormId, "Gorm Plankgate", infCell, gSpot, 2.2,
+                                                    liveG ? Appearance(*liveG->appearance) : wardenWolfLook("rm_gorm_plankgate", true, "male"));
+                    g.age = liveG ? liveG->age : 51;
+                    g.strength = 48;
+                    g.fightingSkill = 48;
+                    g.leaderId = playerId;
+                }
+                Vec2 spawn = door.arrival, wt{};
+                if (world_.findWalkableNear(infCell, spawn, wt)) spawn = wt;
+                world_.cancelTravel(playerId);
+                world_.teleport(playerId, infCell, spawn.x, spawn.y);
+                if (auto* p = world_.entity(playerId))
+                {
+                    wEnsureBattleReady(world_, *p, playerId);
+                    p->velocity = {};
+                    p->path.clear();
+                    p->facing = -1.5708;
+                }
+
+                TutorialInstance inst;
+                inst.origin = "w_bridge_gorm";
+                inst.title = "The First Mandate of the Silver Hem";
+                inst.cellId = infCell;
+                inst.returnCell = "rm_the_sump_infirmary";
+                inst.returnPos = spawn;
+                inst.step = 28;
+                inst.subPhase = 0; // Gorm visibly walks over before speaking!
+                inst.totalSteps = 1;
+                inst.phaseAt = world_.time();
+                inst.playerLocked = true;
+                inst.partnerId = gormId;
+                tutorialTriggerFade(inst, "in", "THE COASTAL EYE", "The Sump Infirmary", 1000);
+                tutorials_[playerId] = std::move(inst);
+                updateMovementModes();
+                if (auto* c = clientOf(playerId)) sendSnapshot(c);
+                return true;
+            }
+        }
+
+        const auto* q = findWardenCampaign();
         const int act = (q && q->state == "running") ? currentWardenAct(q) : 0;
 
+        // 4b. Act 1.1 / Act 2.3: 24/7 Administrative Wing with Royal Paw Cedric Rook
         const bool needCedric = (targetCell->id == "r2_the_administrative_wing") &&
                                 ((act == 1 && !wObDone(q, 0)) || (act == 2 && wObDone(q, 2) && !wObDone(q, 3)));
         if (needCedric)
         {
             const Entity* liveC = world_.entity("rmx_cedric_rook");
-            const std::string offCell = "inst_warden_office_cedric_" + playerId;
+            const std::string offCell = "inst_warden_office_cedric_" + gKey;
             if (srcCell->id != offCell)
             {
                 if (!world_.cell(offCell) && !world_.cloneIndoorInstance("r2_the_administrative_wing", offCell))
                     return false;
-                const std::string cid = "inst_warden_cedric_" + playerId;
+                const std::string cid = "inst_warden_cedric_" + gKey;
                 if (!world_.entity(cid))
                 {
                     const auto* ic = world_.cell(offCell);
@@ -1732,16 +2038,17 @@ bool Game::enterWardenCampaignInstance(const std::string& playerId, const Door& 
             }
         }
 
+        // 4c. Act 2.1: 24/7 Watch Office with Watch Sergeant Bettany Nailley
         const bool needBettany = (targetCell->id == "r2_the_keep") && (act == 2 && !wObDone(q, 0));
         if (needBettany)
         {
             const Entity* liveB = world_.entity("rm_bettany_nailley");
-            const std::string offCell = "inst_warden_office_bettany_" + playerId;
+            const std::string offCell = "inst_warden_office_bettany_" + gKey;
             if (srcCell->id != offCell)
             {
                 if (!world_.cell(offCell) && !world_.cloneIndoorInstance("r2_the_keep", offCell))
                     return false;
-                const std::string bid = "inst_warden_bettany_off_" + playerId;
+                const std::string bid = "inst_warden_bettany_off_" + gKey;
                 if (!world_.entity(bid))
                 {
                     const auto* ic = world_.cell(offCell);
@@ -1763,6 +2070,127 @@ bool Game::enterWardenCampaignInstance(const std::string& playerId, const Door& 
                     return true;
                 }
             }
+        }
+
+        // 4d. Act 4.1 Path B: 24/7 Antechamber with Prince Alden Harrowgate (never absent during Festivals!)
+        const bool needAlden = (targetCell->id == "r2_the_antechamber") && (act == 4 && !wObDone(q, 0));
+        if (needAlden)
+        {
+            const Entity* liveAl = world_.entity("rm_crown_heir_alden");
+            const std::string offCell = "inst_warden_office_alden_" + gKey;
+            if (srcCell->id != offCell)
+            {
+                if (!world_.cell(offCell) && !world_.cloneIndoorInstance("r2_the_antechamber", offCell))
+                    return false;
+                const std::string aid = "inst_warden_alden_" + gKey;
+                if (!world_.entity(aid))
+                {
+                    const auto* ic = world_.cell(offCell);
+                    Vec2 aSpot = ic ? Vec2{ic->width * 0.5, ic->height * 0.42} : Vec2{12.0, 8.0};
+                    Vec2 wt{};
+                    if (world_.findWalkableNear(offCell, aSpot, wt)) aSpot = wt;
+                    Appearance aLook = liveAl ? Appearance(*liveAl->appearance) : wardenWolfLook("rm_crown_heir_alden", false, "male");
+                    auto& e = world_.addInstanceNpc(aid, "Prince Alden Harrowgate", offCell, aSpot, 1.57, aLook);
+                    e.age = liveAl ? liveAl->age : 29;
+                    e.description = liveAl ? liveAl->description : "The Crown Heir pacing beneath royal tapestries as Palace alarm bells ring.";
+                    e.activity = "listening to Palace alarms";
+                }
+                world_.cancelTravel(playerId);
+                if (world_.teleport(playerId, offCell, door.arrival.x, door.arrival.y).ok)
+                {
+                    if (auto* p = world_.entity(playerId)) { p->velocity = {}; p->path.clear(); }
+                    updateMovementModes();
+                    if (auto* c = clientOf(playerId)) sendSnapshot(c);
+                    return true;
+                }
+            }
+        }
+
+        // 4e. Act 4.2 Finale: 24/7 Private Whitefang Outpost Hall with Aldric + Kip + Bettany!
+        const bool needFinale = (targetCell->id == "warden_outpost_hall") && (act == 4 && wObDone(q, 1) && !wObDone(q, 2));
+        if (needFinale)
+        {
+            const std::string finCell = "inst_warden_finale_" + gKey;
+            const std::string aldId = "inst_warden_fin_aldric_" + gKey;
+            const std::string kipId = "inst_warden_fin_kip_" + gKey;
+            const std::string betId = "inst_warden_fin_bettany_" + gKey;
+            if (!world_.cell(finCell))
+            {
+                if (!world_.cloneIndoorInstance("warden_outpost_hall", finCell))
+                    return false;
+                const auto* ic = world_.cell(finCell);
+                const double fw = ic ? double(ic->width) : 14.0;
+                const double fh = ic ? double(ic->height) : 20.0;
+                Vec2 aSpot{fw * 0.56, fh * 0.42}, kSpot{fw * 0.40, fh * 0.46}, bSpot{fw * 0.68, fh * 0.52}, wt{};
+                if (world_.findWalkableNear(finCell, aSpot, wt)) aSpot = wt;
+                if (world_.findWalkableNear(finCell, kSpot, wt)) kSpot = wt;
+                if (world_.findWalkableNear(finCell, bSpot, wt)) bSpot = wt;
+                const Entity* lA = world_.entity("rm_warden_marshal");
+                const Entity* lB = world_.entity("rm_bettany_nailley");
+                auto& a = world_.addInstanceNpc(aldId, "Marshal Aldric Frosthem", finCell, aSpot, 1.57,
+                                                lA ? Appearance(*lA->appearance) : wardenWolfLook("rm_warden_marshal", true, "male"));
+                a.age = lA ? lA->age : 46; a.wardenOrder = true;
+                auto& k = world_.addInstanceNpc(kipId, "Kip Brackenpelt", finCell, kSpot, 1.2,
+                                                wardenWolfLook("warden_kip_brackenpelt", false, "male"));
+                k.age = 15; k.description = "A wiry russet youth wearing a fresh Warden apprentice ribbon by the hearth.";
+                auto& b = world_.addInstanceNpc(betId, "Watch Sergeant Bettany Nailley", finCell, bSpot, 2.0,
+                                                lB ? Appearance(*lB->appearance) : wardenWolfLook("rm_bettany_nailley", false, "female"));
+                b.age = lB ? lB->age : 26;
+            }
+            const auto* ic = world_.cell(finCell);
+            Vec2 pSpot = ic ? Vec2{ic->width * 0.50, ic->height * 0.62} : Vec2{7.0, 12.0};
+            Vec2 wt{};
+            if (world_.findWalkableNear(finCell, pSpot, wt)) pSpot = wt;
+            world_.cancelTravel(playerId);
+            world_.teleport(playerId, finCell, pSpot.x, pSpot.y);
+            if (auto* p = world_.entity(playerId)) { p->velocity = {}; p->path.clear(); p->facing = -1.5708; }
+
+            const std::string path = wChoice(q, "act4_path", "pups");
+            const std::string creed = wChoice(q, "warden_creed");
+            const std::string mav = wChoice(q, "opening_maverick");
+            const std::string cave = wChoice(q, "act3_sea_cave");
+            const std::string pLine = path == "pups"
+                ? "/satisfied You shattered the undercroft bolts, pulled every caged pup into the night, and STILL crushed Rook at Northgate. Ridgemere calls you Shield of the Quickened."
+                : "/satisfied You laid Rook's treason straight before Prince Alden, saved the Throne without civil war, and broke his guard ring at Northgate. The Houses name you Sword of the Black-and-Silver.";
+            const std::string cEcho = creed == "shield"
+                ? " You swore your cloak was a shield—and proved it in fire and rain."
+                : creed == "blade"
+                    ? " You swore the hem was a blade when hesitation ruins lives—and struck clean."
+                    : " You listened first and let the truth corner a Royal Paw in his own hall.";
+            const std::string mEcho = mav == "interrogate"
+                ? " All from one torn carriage chit you stripped off a catcher in the snow."
+                : mav == "mercy"
+                    ? " Ever since you brought Kip in unchained, this city knew what a real Warden looks like."
+                    : mav == "strict"
+                        ? " From Kip's Charter escort to Rook's arrest, you held the law straight when everyone else bent."
+                        : "";
+            const std::string caveEcho = cave == "warned"
+                ? " Even the Sump skiffs stayed clear of captives once you warned them off."
+                : "";
+
+            TutorialInstance inst;
+            inst.origin = "w_4_2_marshal";
+            inst.title = "Act IV: The Black-and-Silver Reckoning";
+            inst.cellId = finCell;
+            inst.returnCell = "warden_outpost_hall";
+            inst.returnPos = door.arrival;
+            inst.step = 28;
+            inst.subPhase = 0;
+            inst.totalSteps = 1;
+            inst.phaseAt = world_.time();
+            inst.playerLocked = true;
+            inst.verrickId = aldId;
+            inst.partnerId = kipId;
+            inst.alertGuardId = betId;
+            tutorialTriggerFade(inst, "in", "THE BLACK-AND-SILVER RECKONING", "Whitefang Warden Outpost", 1200);
+            tutorialShowCutscene(
+                inst, "w_4_fin_aldric", "Marshal Aldric Frosthem", aldId,
+                pLine + cEcho + mEcho + caveEcho,
+                {});
+            tutorials_[playerId] = std::move(inst);
+            updateMovementModes();
+            if (auto* c = clientOf(playerId)) sendSnapshot(c);
+            return true;
         }
     }
 
@@ -1812,6 +2240,7 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
     const bool isGorm = wIsGormNpc(npc, npcId);
     const bool isCedric = wIsCedricNpc(npc, npcId);
     const bool isBettany = wIsBettanyNpc(npc, npcId);
+    const bool isAlden = wIsAldenNpc(npc, npcId);
     const std::string qId = "warden-campaign-" + playerId;
     auto* q = storylines_.find(qId);
     const int act = (q && q->state == "running") ? currentWardenAct(q) : 0;
@@ -1823,30 +2252,22 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
     {
         if (isGorm && !wObDone(bq, 1))
         {
-            const std::string creed = wChoice(bq, "warden_creed");
-            const std::string mav = wChoice(bq, "opening_maverick");
-            const std::string stance = wChoice(bq, "opening_stance");
-            const std::string note1 = mav == "interrogate"
-                ? "/amused Word travels fast down from the peaks—Marshal Aldric already sent a courier about that royal carriage chit you pulled off the pass catchers. "
-                : mav == "mercy"
-                    ? "/satisfied Word reached the Sump before you did—you brought that russet youth up to Whitefang unchained and whole. Good heart under the silver hem. "
-                    : mav == "strict"
-                        ? "/stern Word reached the Sump before you did—clean Charter work up in the snow pass. "
-                        : "/normal Word from Whitefang travels fast, Warden. ";
-            const std::string note2 = stance == "suspicious"
-                ? "/doubt You're right not to trust Palace lavender. "
-                : stance == "unilateral"
-                    ? "/concern Keep your temper leashed inside the walls until we hold signed ink—Ridgemere's Houses bite back. "
-                    : creed == "shadow"
-                        ? "/satisfied Good instincts—watch quietly first. "
-                        : "/normal Walk straight through the front door first and let them think you're green. ";
-            startWardenScene(
-                c, playerId, "w_bridge_gorm", "The First Mandate of the Silver Hem",
-                "Gorm Plankgate", npcId,
-                note1 + note2 + "/stern Marshal Aldric's sealed coastal orders are already on my desk: Ridgemere's Quickened birth count fell to zero this quarter. Royal Paw Cedric Rook in The Administrative Wing offered full census files—meet him, read between every line, and find where those pups went.",
-                {"\"Understood, Gorm. I'll meet Royal Paw Cedric Rook in The Administrative Wing.\""},
-                false, npcId);
-            return true;
+            if (!wObDone(bq, 0))
+            {
+                startWardenScene(
+                    c, playerId, "w_bridge_gorm_wait", "The First Mandate of the Silver Hem",
+                    "Gorm Plankgate", npcId,
+                    "/concern Before we pull the shutters, check the fresh night-wagon ruts up at Northgate Bridge & Palisade—I want your nose on that poppy-smoke first.",
+                    {},
+                    false, npcId);
+                return true;
+            }
+            Door fakeDoor;
+            fakeDoor.cellId = "w_ridgemere_0_1";
+            fakeDoor.targetCell = "rm_the_sump_infirmary";
+            fakeDoor.arrival = {5.5, 8.5};
+            if (enterWardenCampaignInstance(playerId, fakeDoor))
+                return true;
         }
     }
 
@@ -1864,7 +2285,7 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
             startWardenScene(
                 c, playerId, "w_start_act1", "The Warden Order",
                 npc->name, npcId,
-                "/stern Quickened birth reports across Ridgemere fell to zero this quarter—mathematically impossible in a city that size. /normal Royal Paw Cedric Rook in The Administrative Wing offered to open his missing-wolf census files. Will you take the Black-and-Silver mandate and investigate?",
+                "/stern Quickened birth reports across Ridgemere fell to zero this quarter—mathematically impossible in a city that size. /normal Royal Paw Cedric Rook in The Administrative Wing offered his missing-wolf census files. Will you take the Black-and-Silver mandate?",
                 {"\"Pin my seal, Marshal. I'll meet Royal Paw Cedric Rook at once.\"",
                  "\"Not right now—I'm here on other business.\""},
                 false, npcId);
@@ -1883,14 +2304,14 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
             const std::string mav = wChoice(q, "opening_maverick");
             const std::string openLine = stance == "unilateral"
                 ? "/amused A Warden striding straight into The Administrative Wing with mountain snow still on your cloak—how refreshingly direct. "
-                : "/happy Ah, the Warden Order's envoy from Whitefang! Welcome to The Administrative Wing—please, examine our parish rolls freely. ";
+                : "/happy Ah, the Warden Order's envoy from Whitefang! Welcome to The Administrative Wing—examine our parish rolls freely. ";
             const std::string extraOpt = (mav == "interrogate")
                 ? "\"Save the tea, Cedric. Why did unbadged catchers in Whitefang Pass carry a silver-stamped Palace carriage chit?\""
                 : "\"Zero Quickened births across all of Ridgemere in three months? Somebody is cooking your rolls.\"";
             startWardenScene(
                 c, playerId, "w_1_1_cedric", "Act I: The Helpful Bureaucrat",
                 npc->name, npcId,
-                openLine + "/normal As you can see, our ledgers show no registered Quickened births this quarter—though an honest Warden might check a nasty fire rumor down in Sunfields near The Ditch-Buried Bell Clapper. Rough Sump smugglers have been prowling the farms.",
+                openLine + "/normal Our ledgers show no registered Quickened births this quarter—though you might check a nasty fire rumor down in Sunfields near The Ditch-Buried Bell Clapper.",
                 {extraOpt,
                  "\"Appreciate the prompt ledgers, Royal Paw. I'll head out to Sunfields and check the ash myself.\""},
                 false, npcId);
@@ -1901,7 +2322,7 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
             startWardenScene(
                 c, playerId, "w_1_3_verrick", "Act I: The False Trail",
                 npc->name, npcId,
-                "/surprise Easy—keep that silver hem off my mahogany bar! /anxious Alright, alright! My runners left that Bog-Oak Strongbox by the swamp, sure—but the Sump Syndicate NEVER keeps Quickened pups! A masked client in a lavender-scented royal carriage paid double gold for a snatch and took the cub straight out of our paws!",
+                "/surprise Easy—keep that silver hem off my mahogany bar! /anxious My runners left that Bog-Oak Strongbox by the swamp, sure—but the Sump Syndicate NEVER keeps Quickened pups! A masked client in a lavender-scented royal carriage paid double silver for a snatch and took the pup straight out of our paws!",
                 {"\"Drop names, Verrick, or the Warden Order tears The Knucklebones down to the pilings!\"",
                  "\"Give me the carriage route and I'll leave your tavern off my official report.\""},
                 false, npcId);
@@ -1918,22 +2339,28 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
         {
             const std::string creed = wChoice(q, "warden_creed");
             const std::string creedNod = creed == "shield"
-                ? "/satisfied Word from Whitefang says you wear that cloak as a shield—that's the only kind of Warden I'll share night duty with. "
-                : "/stern I don't love Upper Accord stepping into Ridgemere Watch business—but missing pups make my fur stand on end. ";
+                ? "/satisfied Word from Whitefang says you wear that cloak as a shield—that's the only kind of Warden I'll share night duty with."
+                : creed == "shadow"
+                    ? "/amused Word says you listen before swinging—good, because half the Palace watchmen are listening too."
+                    : "/stern I don't love Upper Accord stepping into Watch business—but missing pups make my fur stand on end.";
             startWardenScene(
                 c, playerId, "w_2_1_bettany", "Act II: The Midnight Wagons",
                 npc->name, npcId,
-                creedNod + "/normal Three nights running, closed lime-wagons have rolled out past The Bleached Caravan Ribs on the southern road—no Watch tally, no toll stamp, and orders from above telling my constables to look away. Inspect those wheel-ruts first, then follow the lime scent west.",
-                {"\"Keep it strictly between us, Sergeant. I'll check The Bleached Caravan Ribs tonight.\""},
+                creedNod + " /concern Pull the door shut, Warden—what I'm about to give you isn't in the Watch register.",
+                {},
                 false, npcId);
             return true;
         }
         if (isCedric && wObDone(q, 2) && !wObDone(q, 3))
         {
+            const std::string prevC = wChoice(q, "act1_cedric");
+            const std::string cEcho = prevC == "pressed"
+                ? "/doubt You accused me of cooking the census rolls once already—now look what your persistence turned up! "
+                : "/surprise You came back so quickly—with a Palace Logistics Seal pulled from a poppy-soaked lime cart?! ";
             startWardenScene(
                 c, playerId, "w_2_3_cedric", "Act II: The Vanishing Act",
                 npc->name, npcId,
-                "/surprise A Palace Logistics Seal? Found beside an overturned lime cart reeking of poppy-sedative?! /concern By the Bright One—this is worse than smugglers. A rogue noble cabal has been forging my quartermaster stamps and stockpiling sedated captives up at The Highmere Hermitage in the Whitefangs! Head there at once before they bolt!",
+                cEcho + "/concern By the Bright One—a rogue noble cabal must be forging my quartermaster stamps and stockpiling sedated captives up at The Highmere Hermitage! Ride there before they bolt!",
                 {"\"Funny how every trail points away from your desk, Cedric. I'll see Highmere for myself.\"",
                  "\"If there's a cabal at Highmere Hermitage, I'll crack it open before dawn.\""},
                 false, npcId);
@@ -1950,14 +2377,13 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
         {
             const std::string vPick = wChoice(q, "act1_verrick");
             const std::string vNote = vPick == "threatened"
-                ? "/amused Verrick still has splinters under his claws from how you leaned on his bar—and now the mighty silver hem needs a lock-picker! "
-                : "/amused Verrick said a Warden who keeps clean deals might come knocking once Cedric Rook bolted the Palace gates. ";
+                ? "/amused Verrick still has splinters under his claws from how you leaned on his bar—and now the mighty silver hem needs a lock-picker!"
+                : "/amused Verrick said a Warden who keeps clean deals might come knocking once Cedric Rook bolted the Palace gates.";
             startWardenScene(
                 c, playerId, "w_3_1_kestrel", "Act III: The Unlikely Bargain",
                 npc->name, npcId,
-                vNote + "/normal Cedric Rook put corrupted mercenaries on every Palace stairway—you won't cross the threshold in daylight. I hold the pre-fire sewer blueprints leading straight under The Administrative Wing's bronze floor-grate. My price is three clean jobs: clear rival Wharf enforcers at The Sump Cellar Pits, lift a corrupt magistrate's blackmail ledger at The Heights Bell-Step, and look away at The Smugglers' Sea-Cave.",
-                {"\"Three jobs for the Palace undercroft keys. Deal—and double-cross me at your peril, Kestrel.\"",
-                 "\"Fine. Tell your runners I'll start at The Sump Cellar Pits.\""},
+                vNote + " /normal Rook put bought mercenaries on every Palace stairwell—you won't cross the threshold in daylight.",
+                {},
                 false, npcId);
             return true;
         }
@@ -1969,45 +2395,30 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
     if (act == 4)
     {
         // Path B: Confront the Throne & Royal Paw First via Prince Alden Harrowgate!
-        if (npcId == "rm_crown_heir_alden" && !wObDone(q, 0))
+        if (isAlden && !wObDone(q, 0))
         {
             const std::string stance = wChoice(q, "opening_stance");
             const std::string stNote = stance == "diplomatic"
                 ? "/surprise You're the Warden who walked through our doors by the book—and now you burst into The Antechamber smelling of Sump iron and smoke?! "
-                : "/alarm Guards—wait! Hold your halberds! That's a sworn Warden cloak! ";
+                : "/alert Guards—hold your halberds! That's a sworn Warden cloak! ";
             startWardenScene(
                 c, playerId, "w_4_1_alden", "Act IV: The Warden's Dilemma (Path B)",
                 npc->name, npcId,
-                stNote + "/concern Speak quickly! Alarms are ringing from the stairwells and Royal Paw Cedric Rook just demanded we seal the King's residence against a 'Warden coup'—what proof do you carry?!",
-                {"Slam Cedric Rook's Palace Logistics Seal and Highmere ambush order onto the council table: \"Cedric Rook is caging Quickened pups beneath your floor—grant royal sanction NOW!\"",
-                 "Wait—I should rescue the captive Quickened pups beneath the Administrative Wing first."},
+                stNote + "/concern Speak quickly! Alarms are ringing from the stairwells and Royal Paw Cedric Rook demands we seal the King's halls against a 'Warden coup'—what proof do you carry?!",
+                {"Slam Cedric Rook's Logistics Seal and signed Highmere ambush order onto the council table: \"Rook is caging Quickened pups beneath your floor—grant royal sanction NOW!\"",
+                 "\"Wait—I should rescue the captive Quickened pups beneath the Administrative Wing first.\""},
                 false, npcId);
             return true;
         }
-        // Finale Debrief with Marshal Aldric Frosthem after Battle of the Palace!
+        // Finale Debrief with Marshal Aldric Frosthem -> 24/7 private Whitefang Finale w/ Aldric + Kip + Bettany!
         if (npcId == "rm_warden_marshal" && wObDone(q, 1) && !wObDone(q, 2))
         {
-            const std::string path = wChoice(q, "act4_path", "pups");
-            const std::string creed = wChoice(q, "warden_creed");
-            const std::string mav = wChoice(q, "opening_maverick");
-            const std::string pLine = path == "pups"
-                ? "/satisfied You smashed the undercroft locks first, freed every caged Quickened pup, and STILL broke Cedric Rook's guard ring at Northgate. Ridgemere calls you Shield of the Quickened—and Kip won't stop grinning by the hearth."
-                : "/satisfied You laid Rook's treason straight before Prince Alden, saved the Throne without a civil war, and crushed the Paw's enforcers at Northgate. The Houses name you Sword of the Black-and-Silver—and Sergeant Nailley already unlocked the undercroft cells below.";
-            const std::string cEcho = creed == "shield"
-                ? " You swore on your first night that the silver hem is a shield, and you proved it in fire and rain."
-                : creed == "blade"
-                    ? " You swore the silver hem is a blade when hesitation ruins lives—and you struck clean."
-                    : " You watched, listened, and let the truth corner a Royal Paw in his own palace.";
-            const std::string mEcho = mav == "interrogate"
-                ? " All from one torn carriage chit you thought to pull off a catcher in the snow."
-                : "";
-            startWardenScene(
-                c, playerId, "w_4_2_marshal", "Act IV: The Black-and-Silver Reckoning",
-                npc->name, npcId,
-                pLine + cEcho + mEcho + " /happy Take this Silver-Hemmed Cloak of the Reckoning, Warden. The Whitefang Outpost stands proud tonight.",
-                {"\"For the silver hem and every Quickened pup in the realm, Marshal.\""},
-                false, npcId);
-            return true;
+            Door fakeDoor;
+            fakeDoor.cellId = "w_ridgemere_7_0";
+            fakeDoor.targetCell = "warden_outpost_hall";
+            fakeDoor.arrival = {7.0, 12.0};
+            if (enterWardenCampaignInstance(playerId, fakeDoor))
+                return true;
         }
     }
 
@@ -2016,38 +2427,60 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
     // ------------------------------------------------------------------
     const bool eligibleForDuties = (q != nullptr);
 
-    // Chapter Duty 1: The Maverick's Wake (Gorm offers; Aldric OR Gorm turns in!)
+    // Chapter Duty 1: The Maverick's Wake (Gorm offers; strict turn-in matching player's adit choice!)
     {
         const std::string sqId = "warden-side-maverick-" + playerId;
         auto* sq = storylines_.find(sqId);
         if (sq && sq->state == "running" && wObDone(sq, 0) && !wObDone(sq, 1))
         {
-            if (npcId == "rm_warden_marshal" || isGorm)
+            const std::string how = wChoice(sq, "maverick_how", "peaceful");
+            if (how == "peaceful" && npcId == "rm_warden_marshal")
             {
-                const std::string how = wChoice(sq, "maverick_how", "peaceful");
-                const std::string whoName = isGorm ? std::string("Gorm Plankgate") : npc->name;
-                const std::string line = (npcId == "rm_warden_marshal")
-                    ? (how == "peaceful"
-                           ? "/satisfied Good work in the Ochre adit, Warden. The young wolf's paws are still shaking from collapsing those mine timbers, but our instructors already have him breathing steady. That's how we keep Quickened wolves alive."
-                           : "/stern Strict custody logged. We'll stabilize his Gift under close watch—and pay the Ochre miners' timber tally out of chapter coin.")
-                    : (how == "containment"
-                           ? "/stern Threat containment dossier filed and sealed, Warden. Local miners won't form a lynch mob now that they see black-and-silver paws taking charge."
-                           : "/amused Bringing a panicked youth in gently after an adit cave-in takes steady nerves. I'll send word up to Whitefang that the Ochre shaft is quiet again.");
                 startWardenScene(
                     c, playerId, "w_side_mav_turnin", "Chapter Duty: The Maverick's Wake",
-                    whoName, npcId,
-                    line,
-                    {"\"Duty logged.\""},
+                    npc->name, npcId,
+                    "/satisfied Good work in the Ochre adit, Warden. Young Bram Ashfoot's paws are still shaking from those fallen mine timbers, but our instructors already have him breathing steady—just like Kip.",
+                    {},
+                    false, npcId);
+                return true;
+            }
+            if (how == "containment" && isGorm)
+            {
+                startWardenScene(
+                    c, playerId, "w_side_mav_turnin", "Chapter Duty: The Maverick's Wake",
+                    "Gorm Plankgate", npcId,
+                    "/stern Threat containment dossier logged and sealed, Warden. Local miners won't form a lynch mob now that black-and-silver paws took charge, and Whitefang will send an escort for young Bram by dusk.",
+                    {},
+                    false, npcId);
+                return true;
+            }
+            if (how == "peaceful" && isGorm)
+            {
+                startWardenScene(
+                    c, playerId, "w_side_mav_wrong", "Chapter Duty: The Maverick's Wake",
+                    "Gorm Plankgate", npcId,
+                    "/amused You brought young Bram out peacefully under your spare cloak—escort him straight up to Marshal Aldric at Whitefang Outpost so he gets a proper bunk and hearth.",
+                    {},
+                    false, npcId);
+                return true;
+            }
+            if (how == "containment" && npcId == "rm_warden_marshal")
+            {
+                startWardenScene(
+                    c, playerId, "w_side_mav_wrong", "Chapter Duty: The Maverick's Wake",
+                    npc->name, npcId,
+                    "/normal You logged young Bram under strict Charter containment—file the signed dossier with Gorm Plankgate at The Sump Infirmary so the coastal Watch keeps clear.",
+                    {},
                     false, npcId);
                 return true;
             }
         }
-        if (!sq && eligibleForDuties && isGorm && wChoice(q, "gorm_mav_declined") != "yes")
+        if (!sq && eligibleForDuties && isGorm)
         {
             startWardenScene(
                 c, playerId, "w_side_mav_offer", "Chapter Duty: The Maverick's Wake",
                 "Gorm Plankgate", npcId,
-                "/concern Quiet word from the canyon, Warden. A terrified young unsworn Quickened wolf who kept his birth-Gift hidden since puphood just lost control inside The Abandoned Copper Adit in Ochre Canyon and brought down the timbering. /stern Track his scent inside the adit before angry miners corner him—then bring him in peacefully to Marshal Aldric or file a strict containment report with me.",
+                "/concern Quiet word from Ochre Canyon, Warden. A terrified young unsworn Quickened wolf lost control inside The Abandoned Copper Adit and brought down the timbering. /stern Track him before angry miners corner him—then bring him peacefully to Aldric or file a strict containment report with me.",
                 {"\"Mark Ochre Copper Adit on my map, Gorm. I'll find him.\"",
                  "\"Not right now, Gorm.\""},
                 false, npcId);
@@ -2055,16 +2488,20 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
         }
     }
 
-    // Chapter Duty 2: Census Audits (Maren Sunfield turn-in!)
+    // Chapter Duty 2: Census Audits (Maren Sunfield 2-beat turn-in!)
     {
         const std::string sqId = "warden-side-census-" + playerId;
         auto* sq = storylines_.find(sqId);
         if (sq && sq->state == "running" && wObDone(sq, 0) && !wObDone(sq, 1) && npcId == "rm_factor_maren_sunfield")
         {
+            const bool rookFallen = q && q->state == "completed";
+            const std::string extra = rookFallen
+                ? "/concern Even after Cedric Rook's arrest, half the Sunfields cottages still bolt their shutters at a black-and-silver cloak. "
+                : "/anxious Please, Warden, keep your voice low! Half the Sunfields cottages bolt their shutters at a black-and-silver cloak because they think you're here to drag pups away in chains. ";
             startWardenScene(
                 c, playerId, "w_side_cen_maren", "Chapter Duty: Census Audits",
                 npc->name, npcId,
-                "/anxious A black-and-silver cloak on my orchard road—please, Warden, keep your voice low! Half the Sunfields cottages bolt their shutters at the sight of your hem because they think you're here to drag pups away in chains. /concern What did you find in the old Northgate parish books?",
+                extra + "/doubt What did you find in the old Northgate parish books?",
                 {"\"Nothing to fear, Maren. Our census protects Quickened pups from unlicensed catchers—let's update your village roll calmly over tea.\"",
                  "\"Concord law requires accurate bloodline rolls, Maren. Give me the honest names and my cloak stays off your lanes.\""},
                 false, npcId);
@@ -2072,7 +2509,7 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
         }
     }
 
-    // Chapter Duty 3: Chapter Logistics (Marshal Aldric turn-in!)
+    // Chapter Duty 3: Chapter Logistics (Marshal Aldric 2-beat turn-in!)
     {
         const std::string sqId = "warden-side-logistics-" + playerId;
         auto* sq = storylines_.find(sqId);
@@ -2081,14 +2518,14 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
             startWardenScene(
                 c, playerId, "w_side_log_turnin", "Chapter Duty: Chapter Logistics",
                 npc->name, npcId,
-                "/happy You hauled the alchemical chest and Compound texts straight out of that avalanche drift—not a single phial cracked! /satisfied Every Warden stationed on Whitefang owes you a warm cup tonight.",
-                {"\"Glad the sled's seals held, Marshal.\""},
+                "/happy You fought off ridge frost-poachers AND hauled the Compound alchemical chest out of that avalanche drift—not a single phial cracked!",
+                {},
                 false, npcId);
             return true;
         }
     }
 
-    // Marshal Aldric offers any unstarted Chapter Duties in a single unified menu (declining never blocks either duty or normal talk!)
+    // Marshal Aldric offers any unstarted Chapter Duties in a single unified menu
     if (npcId == "rm_warden_marshal" && eligibleForDuties && !keepersNeedsMarshal && wChoice(q, "marshal_duties_declined") != "yes")
     {
         const bool needCen = !storylines_.find("warden-side-census-" + playerId);
@@ -2102,7 +2539,7 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
             startWardenScene(
                 c, playerId, "w_side_duties_menu", "Whitefang Chapter Duties",
                 npc->name, npcId,
-                "/normal Whitefang has open Chapter Duties waiting whenever you can spare the time between Ridgemere leads—outlying bloodline census audits to calm the farms, and an avalanche-buried supply sled up on the northwest ridge. Which slip will you take?",
+                "/normal Whitefang has open Chapter Duties waiting whenever you have paws to spare—outlying bloodline census audits to calm the farms, and a frost-poached supply sled up on the northwest ridge. Which slip will you take?",
                 std::move(opts),
                 false, npcId);
             return true;
@@ -2113,7 +2550,7 @@ bool Game::tryWardenCampaignTalk(Connection* c, const std::string& playerId, con
 }
 
 // ============================================================================
-// POI Interaction Hook (Space 1 Dispatch Board, Bridge, Acts I-IV, Duties)
+// POI Interaction Hook (Space 1 Brazier & Board, Bridge, Acts I-IV, Duties)
 // ============================================================================
 bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const std::string& action, const std::string& lmId)
 {
@@ -2121,7 +2558,14 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
     if (!isInspect)
         return false;
 
-    // 1. Space 1 Instanced Black-Wax Dispatch Board!
+    // 1a. Space 1 Hands-on Iron Frost-Brazier & Tell Stone calibration!
+    if (auto it = tutorials_.find(playerId); it != tutorials_.end() && it->second.step == 25 && it->second.subPhase == 32)
+    {
+        if (lmId == it->second.extraChoices["brazier_id"])
+            return onWardenTutorialAction(playerId, "giftwork");
+    }
+
+    // 1b. Space 1 Instanced Black-Wax Dispatch Board!
     if (auto it = tutorials_.find(playerId); it != tutorials_.end() && it->second.step == 25 && it->second.subPhase == 4)
     {
         if (lmId == it->second.containerId || lmId == "poi_warden_dispatch_board")
@@ -2136,8 +2580,8 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
             inst.hint.clear();
             tutorialShowCutscene(
                 inst, "w_1_board_read", "Marshal Aldric Frosthem", inst.verrickId,
-                "/normal That's how every Warden hunt begins: coat, Gift family, last sighting, and local witness rumors—never magical pins on a chart. /alert Look at the top slip: a trapper just spotted a terrified young unsworn Quickened wolf running through Whitefang Mountain Pass with two unbadged armed strangers behind him! Step out the Outpost Gate and cut them off!",
-                {"\"On my way into Whitefang Pass, Marshal.\""});
+                "/normal Every Warden hunt begins with coat, Gift family, and witness rumors—never magical arrows. /alert A trapper just spotted a frightened young unsworn Quickened wolf fleeing two armed strangers down Whitefang Pass—step out the Outpost Gate and cut them off!",
+                {});
             updateMovementModes();
             if (c) sendSnapshot(c);
             return true;
@@ -2148,20 +2592,16 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
     if (tutorials_.count(playerId))
         return false;
 
-    // 2. Bridge Quest: Examine live Black-Wax Dispatch Board!
+    // 2. Bridge Quest Stage 1: Inspect Night-Wagon Ruts at Northgate Bridge & Palisade!
     if (auto* bq = storylines_.find("warden-bridge-" + playerId); bq && bq->state == "running")
     {
-        if (lmId == "poi_warden_dispatch_board" && !wObDone(bq, 0))
+        if (lmId == "poi_ridgemere_main_gates" && !wObDone(bq, 0))
         {
-            wMarkObDone(*bq, 0, playerId, now());
-            if (!bq->steps.empty())
-                bq->steps[0].marker = wardenCellMarker("rm_the_sump_infirmary", "Report to Gorm Plankgate (The Sump Infirmary, Ridgemere)", 16.0);
-            storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
             startWardenScene(
-                c, playerId, "w_bridge_board", "The First Mandate of the Silver Hem",
-                "Black-Wax Dispatch Board", "",
-                "Heavy slate weights pin open Maverick dossiers across the scarred oak table—whenever you stand inside Whitefang Outpost, live Maverick dossiers appear right below your map for claiming. A fresh black-wax courier note addressed to you reads: 'Descend to Ridgemere's Sump Infirmary and report to Gorm Plankgate, our coastal Eye.'",
-                {"Pocket the dispatch note and head down to Ridgemere."},
+                c, playerId, "w_bridge_gates", "The First Mandate of the Silver Hem",
+                "", "",
+                "Fresh iron-rimmed wheel ruts cut deep beside Northgate's southern curb, dusted with white quicklime and crushed poppy-petals—far too late for honest market carts.",
+                {},
                 true);
             return true;
         }
@@ -2178,9 +2618,9 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
         {
             startWardenScene(
                 c, playerId, "w_1_2_hearth", "Act I: The Ash-Stained Hearth",
-                "The Ditch-Buried Bell Clapper", "",
-                "Beneath the overturned bronze bell-clapper, the earth still smells sharp with scorched cedar, blistered iron chain-links, and the unmistakable ozone snap of a frightened young Quickened wolf fighting back against abductors. Muddy pawprints lead east toward The Bog-Oak Strongbox on the swamp edge.",
-                {"Bag an ash sample and follow the tracks toward The Bog-Oak Strongbox."},
+                "", "",
+                "Beneath the overturned bronze bell-clapper, the earth still smells sharp with scorched cedar, blistered iron chain-links, and the ozone snap of a terrified young Quickened wolf fighting back against abductors. Muddy tracks lead east toward The Bog-Oak Strongbox.",
+                {},
                 true);
             return true;
         }
@@ -2190,9 +2630,9 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
         {
             startWardenScene(
                 c, playerId, "w_1_3_swamp", "Act I: The False Trail",
-                "The Bog-Oak Strongbox", "",
-                "Prying open the mire-stained strongbox reveals a Sump Syndicate tally-slate stamped with Knucklebones chalk—and a broken brass vial smelling of the same sweet poppy-sedative from Whitefang Pass! Verrick Coalwhisker at The Knucklebones has answers to give.",
-                {"Take the Syndicate tally-slate and confront Verrick Coalwhisker at The Knucklebones."},
+                "", "",
+                "Prying open the mire-stained strongbox reveals a Sump Syndicate tally-slate stamped with Knucklebones chalk—and a broken brass vial smelling of the same poppy-sedative from Whitefang Pass! Verrick Coalwhisker at The Knucklebones owes answers.",
+                {},
                 true);
             return true;
         }
@@ -2202,9 +2642,9 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
         {
             startWardenScene(
                 c, playerId, "w_2_1_road", "Act II: The Midnight Wagons",
-                "The Bleached Caravan Ribs", "",
+                "", "",
                 "Heavy iron-rimmed wagon ruts cut deep into the southern clay—fresher than dawn, dusted with white quicklime and faint poppy-smoke. The tracks veer west along the trade road toward The Overturned Lime Cart.",
-                {"Trace the quicklime ruts west toward The Overturned Lime Cart."},
+                {},
                 true);
             return true;
         }
@@ -2214,9 +2654,9 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
         {
             startWardenScene(
                 c, playerId, "w_2_2_sedative", "Act II: The Scent of Sedative",
-                "The Overturned Lime Cart", "",
-                "Beneath split pine crates reeking of sweet poppy-sedative, tiny clawed scratch-marks score the inside of the slats where small sedated paws tried to dig free. Wedged beneath the cracked axle lies a heavy brass Palace Logistics Seal—freshly dropped and unmistakably stamped by the Royal Paw's own quartermaster office!",
-                {"Pocket the Palace Logistics Seal and confront Royal Paw Cedric Rook in The Administrative Wing."},
+                "", "",
+                "Beneath split pine crates reeking of sweet poppy-sedative, tiny clawed scratch-marks score the slats where small sedated paws tried to dig free. Wedged under the cracked axle gleams a heavy brass Palace Logistics Seal—stamped by the Royal Paw's own quartermaster office!",
+                {},
                 true);
             return true;
         }
@@ -2305,11 +2745,11 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
             inst.partnerId = bettanyId;
             inst.guardIds = {x1, x2, x3};
             tutorialTriggerFade(inst, "in", "THE HIGHMERE KILL-BOX", "Highmere Hermitage", 1200);
-            tutorialTriggerSound(inst, "doorKnock", true, 18.0, 9.5);
+            tutorialTriggerSound(inst, "chainRattle", true, 18.0, 9.5);
             tutorialShowCutscene(
                 inst, "w_2_3_ambush", "Watch Sergeant Bettany Nailley", bettanyId,
-                "/alarm Down—LAMP OIL! Heavy crossbows on the ridge! /anger Rook pulled every Watch patrol off Highmere Road an hour ago—there's no rogue noble cabal up here! Cedric Rook himself sent you into an anti-Warden kill-box! Back to back, Warden—let's break them!",
-                {"Unleash your Quickened Gift alongside Sergeant Bettany Nailley!"});
+                "/alert Down—LAMP OIL! Heavy crossbows on the ridge! /anger Rook pulled every Watch patrol off Highmere Road an hour ago—Cedric Rook himself sent you into a kill-box! Back to back, Warden!",
+                {});
             tutorials_[playerId] = std::move(inst);
             updateMovementModes();
             if (c) sendSnapshot(c);
@@ -2398,8 +2838,8 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
             tutorialTriggerFade(inst, "in", "THE SUMP CELLAR PITS", "Price I of the Bargain", 1000);
             tutorialShowCutscene(
                 inst, "w_3_2_wharf_open", "Kestrel Cinderpaw", kesId,
-                "/amused There they are—outside wharf muscle trying to muscle onto Syndicate piers while the Watch is busy kissing Cedric Rook's paws. /stern Clear them out with me, Warden, and that's one-third of your Palace blueprints earned!",
-                {"Fight the Rival Wharf Enforcers alongside Kestrel Cinderpaw!"});
+                "/amused Outside wharf muscle trying to claim Syndicate piers while Rook keeps the Watch busy. /stern Clear them out with me, Warden—that's one-third of your Palace blueprints earned!",
+                {});
             tutorials_[playerId] = std::move(inst);
             updateMovementModes();
             if (c) sendSnapshot(c);
@@ -2411,10 +2851,10 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
         {
             startWardenScene(
                 c, playerId, "w_3_2_magistrate", "Act III: Price II — The Blackmail Ledger",
-                "The Heights Bell-Step", "",
-                "Tucked inside the brass rim beneath the bell-post sits a leather-bound magistrate's blackmail ledger—names, payoffs, and dockside bribes inked cleanly. No blood spilled, no sentry alerted. What do you do with the pages before dropping them for Kestrel?",
+                "", "",
+                "Tucked inside the brass rim beneath the bell-post sits a leather-bound magistrate's blackmail ledger—names, payoffs, and dockside bribes inked cleanly. What do you do before dropping it for Kestrel?",
                 {"Drop the intact ledger straight for Kestrel's runners—keep the bargain clean.",
-                 "Memorize the worst magistrate names for Sergeant Bettany Nailley before dropping the book for Kestrel."},
+                 "Memorize the worst magistrate names for Sergeant Bettany Nailley before dropping the book."},
                 true);
             return true;
         }
@@ -2424,22 +2864,22 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
         {
             startWardenScene(
                 c, playerId, "w_3_2_contraband", "Act III: Price III — The Smugglers' Sea-Cave",
-                "The Smugglers' Sea-Cave", "",
-                "Two muffled Syndicate skiffs glide silently out of the sea-cave mouth beneath a curtain of coastal fog, lanterns shuttered. A lookout dips his shuttered lantern twice toward your silver-hemmed cloak on the bluff.",
+                "", "",
+                "Two muffled Syndicate skiffs glide silently out of the sea-cave mouth beneath coastal fog, lanterns shuttered. A lookout dips his hooded lamp twice toward your silver-hemmed cloak on the bluff.",
                 {"Give a sharp warning nod: \"No captives, no poppy-smoke—just cargo. Pay your debt and vanish.\"",
                  "Keep your cloak silent in the sea-mist and let the skiffs slip past untouched."},
                 true);
             return true;
         }
 
-        // Act III: 3.3 Beneath the Throne — Search Palace Undercroft Grate!
+        // Act III: 3.3 Beneath the Throne — Search Palace Undercroft Grate (2 crisp beats + bellToll!)
         if (act == 3 && lmId == "poi_palace_undercroft_grate" && wObDone(q, 2) && wObDone(q, 3) && wObDone(q, 4) && !wObDone(q, 5))
         {
             startWardenScene(
                 c, playerId, "w_3_3_undercroft", "Act III: Beneath the Throne",
-                "The Palace Undercroft Grate", "",
-                "Using Kestrel's blueprint key, you lift the rim latch behind the archive cabinets. Sweet poppy-smoke, cold damp stone, and terrified whimpers drift straight up through the bronze bars—over a dozen young Quickened pups caged below the floor! Suddenly bronze alarm bells shatter the quiet overhead as heavy paws march toward the royal chambers!",
-                {"Make your choice — enter Act IV: The Black-and-Silver Reckoning!"},
+                "", "",
+                "Using Kestrel's blueprint key, you lift the rim latch behind the archive cabinets. Sweet poppy-smoke, cold stone, and frightened young whimpers rise straight through the bronze bars—over a dozen Quickened pups caged below the floor!",
+                {},
                 true);
             return true;
         }
@@ -2449,15 +2889,15 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
         {
             startWardenScene(
                 c, playerId, "w_4_1_pups", "Act IV: The Warden's Dilemma (Path A)",
-                "The Palace Undercroft Grate", "",
-                "The alarm bells thunder above, but frightened young cries rise right beneath your paws. You can shatter the undercroft bolts right now and pull every captive Quickened pup out through Kestrel's sewer tunnel with Bettany Nailley—leaving Cedric Rook to strike at the Throne above—OR leave the grate and sprint into The Antechamber to warn Prince Alden first.",
+                "", "",
+                "Alarm bells thunder above, yet frightened young cries rise right beneath your paws. You can shatter the undercroft bolts now and pull every captive pup out through Kestrel's tunnel—OR sprint west to The Antechamber to warn Prince Alden first.",
                 {"Path A — Shield of the Quickened: Shatter the holding locks and rescue the captive Quickened pups first!",
                  "Wait—sprint to Prince Alden in The Antechamber instead (Path B)."},
                 true);
             return true;
         }
 
-        // Act IV: 4.2a The Battle of the Palace (Northgate Bridge & Palisade -> Private Multi-Ally Instance!)
+        // Act IV: 4.2a The Battle of the Palace (Unique Northgate Palisade Map + Mechanical Payoffs!)
         if (act == 4 && lmId == "poi_ridgemere_main_gates" && wObDone(q, 0) && !wObDone(q, 1))
         {
             const auto* party = parties_.of(playerId);
@@ -2466,13 +2906,16 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
             if (!world_.cell(btCell))
             {
                 world_.createInstanceCell(
-                    btCell, "Northgate Bridge & Palisade — Battle of the Palace", buildStoneCourtyardMap(),
+                    btCell, "Northgate Bridge & Palisade — Battle of the Palace", buildNorthgatePalisadeMap(),
                     true, Weather::Rain, 1.2, 0.85,
-                    "Storm rain hammers the stone flagstones beneath Northgate Palisade as blue alchemical fire flares between the towers.");
+                    "Storm rain hammers Northgate's twin stone gatehouse bastions as blue alchemical fire flares between the bridge arches.");
             }
 
+            const std::string path = wChoice(q, "act4_path", "pups");
+            const bool bettanyCopy = wChoice(q, "act3_ledger") == "bettany_copy";
             const std::string bettanyId = "inst_warden_final_bettany_" + gKey;
             const std::string aldricId = "inst_warden_final_aldric_" + gKey;
+            const std::string royalId = "inst_warden_final_royal_" + gKey;
             const std::string rookId = "inst_warden_final_rook_" + gKey;
             const std::string f1Id = "inst_warden_final_fire1_" + gKey;
             const std::string f2Id = "inst_warden_final_fire2_" + gKey;
@@ -2481,10 +2924,12 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
             const Entity* liveAld = world_.entity("rm_warden_marshal");
             const Entity* liveRook = world_.entity("rmx_cedric_rook");
 
-            Vec2 pSpot{17.0, 14.5}, bSpot{15.2, 14.2}, aSpot{18.8, 14.2}, rSpot{17.0, 11.0}, g1Spot{15.0, 11.4}, g2Spot{19.0, 11.4}, wt{};
+            Vec2 pSpot{19.0, 15.5}, bSpot{16.8, 15.2}, aSpot{21.2, 15.2}, roySpot{19.0, 17.0};
+            Vec2 rSpot{19.0, 11.2}, g1Spot{16.5, 11.6}, g2Spot{21.5, 11.6}, wt{};
             if (world_.findWalkableNear(btCell, pSpot, wt)) pSpot = wt;
             if (world_.findWalkableNear(btCell, bSpot, wt)) bSpot = wt;
             if (world_.findWalkableNear(btCell, aSpot, wt)) aSpot = wt;
+            if (world_.findWalkableNear(btCell, roySpot, wt)) roySpot = wt;
             if (world_.findWalkableNear(btCell, rSpot, wt)) rSpot = wt;
             if (world_.findWalkableNear(btCell, g1Spot, wt)) g1Spot = wt;
             if (world_.findWalkableNear(btCell, g2Spot, wt)) g2Spot = wt;
@@ -2510,6 +2955,16 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
                 a.wardenOrder = true;
                 a.leaderId = playerId;
             }
+            // Path B Mechanical Payoff: Prince Alden's Royal Guard Captain joins the Northgate charge (4v3)!
+            if (path == "king" && !world_.entity(royalId))
+            {
+                auto& rg = world_.addInstanceNpc(royalId, "Royal Guard Captain", btCell, roySpot, -1.57,
+                                                 wardenWolfLook("palace_royal_capt", false, "male"));
+                rg.age = 37;
+                rg.strength = 52;
+                rg.fightingSkill = 52;
+                rg.leaderId = playerId;
+            }
             if (!world_.entity(rookId))
             {
                 Appearance rLook = liveRook ? Appearance(*liveRook->appearance)
@@ -2532,7 +2987,8 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
                     g.age = 34 + i * 2;
                     g.strength = 30;
                     g.fightingSkill = 30;
-                    g.hurt = 36.0;
+                    // Act 3.2 Price II Payoff: Bettany's Watch tip pre-weakens the Iron-Net Guard!
+                    g.hurt = (i == 1 && bettanyCopy) ? 58.0 : 36.0;
                     g.stamina = 60.0;
                 }
             }
@@ -2549,10 +3005,9 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
                 pl->path.clear();
             }
 
-            const std::string path = wChoice(q, "act4_path", "pups");
             const std::string rookTaunt = path == "pups"
-                ? "/anger You broke my undercroft cages and turned those little monsters loose into the city?! /cruel Ridgemere would have bowed to a trained Quickened guard—burn every silver-hemmed traitor where they stand!"
-                : "/anger You ran whining to Prince Alden with my quartermaster seals?! /cruel Too late—if the Throne won't build a Quickened shield for Ridgemere, I'll take the gates by force! Light the fire-pots!";
+                ? "/anger You broke my undercroft cages and turned those pups loose into the city?! /cruel Ridgemere would have bowed to a trained Quickened guard—burn every silver-hemmed traitor where they stand!"
+                : "/anger You ran to Prince Alden with my seals—and brought Royal Guards to my own gate?! /cruel Too late! Light the alchemical fire-pots and hold the bridge!";
 
             TutorialInstance inst;
             inst.origin = "w_4_2_battle";
@@ -2567,13 +3022,15 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
             inst.playerLocked = true;
             inst.partnerId = bettanyId;
             inst.verrickId = aldricId;
+            if (path == "king")
+                inst.alertGuardId = royalId;
             inst.guardIds = {rookId, f1Id, f2Id};
             tutorialTriggerFade(inst, "in", "THE BATTLE OF THE PALACE", "Northgate Bridge & Palisade", 1200);
-            tutorialTriggerSound(inst, "doorRattle", true, 17.0, 9.0);
+            tutorialTriggerSound(inst, "bellToll", true, 19.0, 9.0);
             tutorialShowCutscene(
                 inst, "w_4_2_open", "Royal Paw Cedric Rook", rookId,
                 rookTaunt,
-                {"Stand shoulder to shoulder with Marshal Aldric and Sergeant Nailley — end Cedric Rook's conspiracy!"});
+                {});
             tutorials_[playerId] = std::move(inst);
             updateMovementModes();
             if (c) sendSnapshot(c);
@@ -2586,13 +3043,32 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
     {
         if (lmId == "poi_ochre_copper_adit" && !wObDone(sq1, 0))
         {
+            // Spawn live terrified Quickened youth Bram Ashfoot so this is a real NPC scene!
+            auto* pl = world_.entity(playerId);
+            const std::string bramId = "inst_warden_bram_" + playerId;
+            if (pl && !world_.entity(bramId))
+            {
+                Vec2 bSpot{pl->position.x + 1.8, pl->position.y - 0.6}, wt{};
+                if (world_.findWalkableNear(pl->cellId, bSpot, wt)) bSpot = wt;
+                auto& br = world_.addInstanceNpc(bramId, "Bram Ashfoot", pl->cellId, bSpot, 3.14159,
+                                                 wardenWolfLook("warden_bram_ashfoot", false, "male"));
+                br.age = 16;
+                br.description = "A soot-streaked young wolf huddled behind a cracked ore cart, fur bristling with uncontrolled ozone.";
+            }
+            const auto* cq = storylines_.find(qId);
+            const std::string mav = wChoice(cq, "opening_maverick");
+            const std::string opt0 = mav == "mercy"
+                ? "Lower your stance just like you did for Kip: drape your spare cloak over Bram and escort him peacefully to Aldric."
+                : "Speak calmly, drape your spare cloak over Bram's shoulders, and escort him peacefully to Marshal Aldric.";
             startWardenScene(
                 c, playerId, "w_side_mav_adit", "Chapter Duty: The Maverick's Wake",
-                "The Abandoned Copper Adit", "",
-                "Fresh pine-splinters and ozone hang heavy in the collapsed mine mouth. Pressed deep behind a cracked ore cart shivers a young unsworn Quickened wolf—born with his Gift, hidden by frightened kin since puphood, eyes wide with panic after a sudden tremor brought down the beam. How will you bring him in?",
-                {"Speak calmly, drape your spare cloak over his shoulders, and escort him peacefully to Marshal Aldric Frosthem.",
-                 "Restrain him cleanly by Concord statute and file a strict threat-containment report with Gorm Plankgate."},
-                true);
+                "Bram Ashfoot", bramId,
+                "/fear Stay back—the beam just snapped when I tried to hold it in! /anxious I was born Quickened and hid it since puphood—please, the canyon miners are outside with picks!",
+                {opt0,
+                 "Restrain Bram cleanly by Concord statute and file a strict threat-containment report with Gorm Plankgate."},
+                false, bramId);
+            if (auto it = tutorials_.find(playerId); it != tutorials_.end())
+                it->second.guardIds = {bramId};
             return true;
         }
     }
@@ -2603,30 +3079,57 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
         {
             startWardenScene(
                 c, playerId, "w_side_cen_orchard", "Chapter Duty: Census Audits",
-                "The Walled Apple Orchard", "",
-                "Inside the dry stone apple-house sit decades of neat parish birth registers—showing steady, ordinary Quickened bloodlines across the outer farms until every recent page suddenly stopped being forwarded to Whitefang. Speak calmly with Maren Sunfield to complete the census without stirring panic.",
-                {"Note the parish dates and head out to speak calmly with Maren Sunfield."},
+                "", "",
+                "Inside the dry stone apple-house sit decades of neat parish birth registers—steady Quickened bloodlines across the outer farms until every recent page abruptly stopped reaching Whitefang. Speak calmly with Maren Sunfield next.",
+                {},
                 true);
             return true;
         }
     }
 
+    // SQ3: Chapter Logistics — NOW WITH A LIVE 1v2 FROST-POACHER AMBUSH AT THE AVALANCHE SLED!
     if (auto* sq3 = storylines_.find("warden-side-logistics-" + playerId); sq3 && sq3->state == "running")
     {
         if (lmId == "poi_nw_avalanche_sled" && !wObDone(sq3, 0))
         {
-            startWardenScene(
-                c, playerId, "w_side_log_sled", "Chapter Duty: Chapter Logistics",
-                "The Avalanche Mail-Sled", "",
-                "Digging through packed wind-crust beside the splintered ash runners uncovers the intact ironbound alchemical chest and wax-wrapped Compound codices—cold, dry, and stamped with Upper Accord black wax. Carry the salvaged chest back up to Marshal Aldric Frosthem at Whitefang Outpost.",
-                {"Hoist the salvaged alchemical chest for Marshal Aldric Frosthem."},
-                true);
-            return true;
+            auto* pl = world_.entity(playerId);
+            if (pl)
+            {
+                const std::string p1Id = "inst_warden_poacher1_" + playerId;
+                const std::string p2Id = "inst_warden_poacher2_" + playerId;
+                Vec2 s1{pl->position.x + 1.8, pl->position.y - 0.5}, s2{pl->position.x + 1.8, pl->position.y + 1.2}, wt{};
+                if (!world_.entity(p1Id))
+                {
+                    if (world_.findWalkableNear(pl->cellId, s1, wt)) s1 = wt;
+                    auto& g = world_.addInstanceNpc(p1Id, "Whitefang Frost-Poacher", pl->cellId, s1, 3.14159,
+                                                    wardenWolfLook(p1Id, false, "male"));
+                    g.age = 33; g.hurt = 62.0; g.strength = 22; g.fightingSkill = 18; g.stamina = 42.0;
+                }
+                if (!world_.entity(p2Id))
+                {
+                    if (world_.findWalkableNear(pl->cellId, s2, wt)) s2 = wt;
+                    auto& g = world_.addInstanceNpc(p2Id, "Ridge Scavenger", pl->cellId, s2, 3.14159,
+                                                    wardenWolfLook(p2Id, false, "female"));
+                    g.age = 28; g.hurt = 68.0; g.strength = 20; g.fightingSkill = 16; g.stamina = 38.0;
+                }
+                startWardenScene(
+                    c, playerId, "w_side_log_sled", "Chapter Duty: Chapter Logistics",
+                    "Whitefang Frost-Poacher", p1Id,
+                    "/anger Back off the snowdrift, black-cloak! That ironbound alchemical chest is salvage under mountain law—we pry it open, you walk away!",
+                    {},
+                    false, p1Id);
+                if (auto it = tutorials_.find(playerId); it != tutorials_.end())
+                {
+                    it->second.subPhase = 1;
+                    it->second.guardIds = {p1Id, p2Id};
+                    tutorialTriggerSound(it->second, "doorRattle", true, s1.x, s1.y);
+                }
+                return true;
+            }
         }
     }
 
     // Examining live poi_warden_dispatch_board once Act I has started offers any unstarted Chapter Duties in one menu!
-    // (Leaves smell_poi / search_poi / listen_poi free for normal board prose.)
     if (lmId == "poi_warden_dispatch_board" && action == "examine_poi" && storylines_.find(qId))
     {
         const bool needCen = !storylines_.find("warden-side-census-" + playerId);
@@ -2639,8 +3142,8 @@ bool Game::onWardenCampaignPoi(Connection* c, const std::string& playerId, const
             opts.push_back("Leave the slips pinned for now.");
             startWardenScene(
                 c, playerId, "w_side_duties_menu", "Black-Wax Dispatch Board",
-                "Black-Wax Dispatch Board", "",
-                "Pinned beside the live Maverick dossiers sit open Chapter Duty slips from Whitefang Outpost: outlying bloodline census audits to calm the farms without stirring panic, and a buried northern courier sled holding alchemical supplies. Which duty will you claim?",
+                "", "",
+                "Pinned beside the live Maverick dossiers sit open Chapter Duty slips from Whitefang Outpost: outlying bloodline census audits to calm the farms, and a frost-poached courier sled holding Compound alchemical supplies. Which duty will you claim?",
                 std::move(opts),
                 true);
             return true;
@@ -2664,37 +3167,179 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
     if (!inst.cutChoices.empty() && (index < 0 || index >= int(inst.cutChoices.size())))
         return true;
 
-    const auto closeScene = [&]() {
+    const double nowT = world_.time();
+    const auto closeScene = [&](bool keepNpcs = false) {
+        const auto gids = inst.guardIds;
+        const std::string pid2 = inst.partnerId;
+        const std::string vid2 = inst.verrickId;
+        const std::string aid2 = inst.alertGuardId;
+        const std::string oldCell = inst.cellId;
+        const std::string retCell = inst.returnCell;
+        const Vec2 retPos = inst.returnPos;
         tutorials_.erase(playerId);
+        if (!keepNpcs && oldCell.rfind("inst_warden_", 0) != 0)
+        {
+            for (const auto& g : gids)
+                if (g.rfind("inst_warden_", 0) == 0)
+                    world_.removeInstanceNpc(g);
+        }
+        if (!keepNpcs && oldCell.rfind("inst_warden_", 0) == 0 && !retCell.empty() && retCell != oldCell)
+        {
+            Vec2 land = retPos, wt{};
+            if (world_.findWalkableNear(retCell, land, wt)) land = wt;
+            world_.teleport(playerId, retCell, land.x, land.y);
+            bool anyLeft = false;
+            for (const Entity* e : world_.entitiesIn(oldCell))
+                if (e && !e->npc) { anyLeft = true; break; }
+            if (!anyLeft)
+            {
+                for (const std::string& nid : {pid2, vid2, aid2})
+                    if (nid.rfind("inst_warden_", 0) == 0)
+                    {
+                        parties_.releaseCompanion(nid);
+                        world_.removeInstanceNpc(nid);
+                    }
+                for (const auto& g : gids)
+                    if (g.rfind("inst_warden_", 0) == 0)
+                        world_.removeInstanceNpc(g);
+                world_.removeInstanceCell(oldCell);
+            }
+        }
         updateMovementModes();
         if (c) sendSnapshot(c);
     };
 
-    // Bridge Dispatch Board
-    if (origin == "w_bridge_board")
+    // Bridge Stage 1: Northgate Wagon Ruts (2 crisp beats!)
+    if (origin == "w_bridge_gates")
+    {
+        if (inst.subPhase == 0)
+        {
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_bridge_gates_1", "", "",
+                "Crushed beneath the stone lip glints a smear of palace lavender wax—the same perfume Tamsin smelled in Whitefang Pass. The wheel ruts turn south toward the Sump; report to Gorm Plankgate inside The Sump Infirmary.",
+                {}, true);
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (auto* bq = storylines_.find("warden-bridge-" + playerId))
+        {
+            wMarkObDone(*bq, 0, playerId, now());
+            if (!bq->steps.empty())
+                bq->steps[0].marker = wardenCellMarker("rm_the_sump_infirmary", "Report to Gorm Plankgate (The Sump Infirmary, Ridgemere)", 16.0);
+            storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+        }
+        closeScene();
+        if (c) system(c, "Journal updated: Night-wagon trail logged! Enter The Sump Infirmary to meet Gorm Plankgate.");
+        return true;
+    }
+
+    if (origin == "w_bridge_gorm_wait" || origin == "w_side_mav_wrong")
     {
         closeScene();
         return true;
     }
 
-    // Bridge Gorm -> Complete Bridge & Launch Act I right here in Ridgemere!
+    // Bridge Stage 2: Private Sump Infirmary debrief + Palace Spy 2v2 Ambush alongside Gorm Plankgate!
     if (origin == "w_bridge_gorm")
     {
-        if (auto* bq = storylines_.find("warden-bridge-" + playerId))
+        if (inst.subPhase == 1)
         {
-            wMarkObDone(*bq, 0, playerId, now());
-            wMarkObDone(*bq, 1, playerId, now());
-            if (!bq->steps.empty()) bq->steps[0].marker = {};
-            bq->state = "completed";
-            bq->lastActivity = now();
-            storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+            inst.subPhase = 15;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_bridge_gorm_1", "Gorm Plankgate", inst.partnerId,
+                "/stern Ridgemere's Quickened birth tally fell to zero this quarter, and those Northgate wagon ruts prove they're hauling captives right under the city's nose. /doubt Who do you smell behind this—Palace officials or Sump smugglers?",
+                {"\"Palace lavender doesn't grow in the Sump—somebody with a royal seal is paying for those wagons.\"",
+                 "\"Sump muscle did the lifting, and somebody upstairs bought the silence. I'll shake both ends.\""});
+            if (c) sendSnapshot(c);
+            return true;
         }
-        awardWardenReward(c, playerId, 10, "Completed Whitefang Outpost first mandate.", 20,
-                          "sealing_wax", "warden_seal", "Black-Wax Outpost Seal");
-        recordDeed("award", {playerId}, {}, world_.entity(playerId) ? world_.entity(playerId)->cellId : "",
-                   "story", "answered the First Mandate of the Silver Hem", fame::weightOf("notable"));
-        closeScene();
-        startWardenCampaignAct(c, playerId, 1, true);
+        if (inst.subPhase == 15)
+        {
+            if (auto* bq = storylines_.find("warden-bridge-" + playerId))
+            {
+                wSetChoice(*bq, "bridge_read", index == 0 ? "palace" : "sump");
+                storylines_.touch();
+            }
+            // Sudden alley shutter slam + Palace Spy & Sump Cutthroat ambush!
+            auto* pl = world_.entity(playerId);
+            Vec2 base = pl ? pl->position : Vec2{6.0, 8.0};
+            const std::string s1Id = "inst_warden_brspy1_" + playerId;
+            const std::string s2Id = "inst_warden_brspy2_" + playerId;
+            Vec2 g1{base.x - 1.5, base.y - 1.4}, g2{base.x + 1.5, base.y - 1.4}, wt{};
+            if (!world_.entity(s1Id))
+            {
+                if (world_.findWalkableNear(inst.cellId, g1, wt)) g1 = wt;
+                auto& f = world_.addInstanceNpc(s1Id, "Palace Spy-Runner", inst.cellId, g1, 1.57,
+                                                wardenWolfLook(s1Id, false, "male"));
+                f.age = 31; f.hurt = 35.0; f.strength = 30; f.fightingSkill = 26;
+            }
+            if (!world_.entity(s2Id))
+            {
+                if (world_.findWalkableNear(inst.cellId, g2, wt)) g2 = wt;
+                auto& f = world_.addInstanceNpc(s2Id, "Sump Cutthroat", inst.cellId, g2, 1.57,
+                                                wardenWolfLook(s2Id, false, "female"));
+                f.age = 27; f.hurt = 40.0; f.strength = 28; f.fightingSkill = 24;
+            }
+            inst.guardIds = {s1Id, s2Id};
+            inst.subPhase = 18;
+            inst.phaseAt = nowT;
+            tutorialTriggerSound(inst, "doorKnock", true, g1.x, g1.y);
+            tutorialShowCutscene(
+                inst, "w_bridge_ambush", "Palace Spy-Runner", s1Id,
+                "/anger Shut that infirmary shutter—the silver hem followed the ruts straight here! /cruel Leave neither of them breathing!",
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 18)
+        {
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
+            inst.subPhase = 2; // Combat watcher in wardenCampaignTick!
+            inst.phaseAt = nowT;
+            if (auto* pl = world_.entity(playerId))
+                wEnsureBattleReady(world_, *pl, playerId);
+            if (auto* gm = world_.entity(inst.partnerId))
+                gm->leaderId = playerId;
+            std::vector<std::string> extra(inst.guardIds.begin() + 1, inst.guardIds.end());
+            const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extra);
+            if (!res.ok)
+            {
+                for (const auto& gid : inst.guardIds)
+                    if (auto* g = world_.entity(gid)) { g->hurt = 100.0; g->downedLeft = 30.0; }
+            }
+            updateMovementModes();
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 3)
+        {
+            if (index == 1)
+            {
+                closeScene();
+                if (c) system(c, "Gorm nods quietly. Re-enter The Sump Infirmary whenever you're ready to accept your Ridgemere mandate.");
+                return true;
+            }
+            if (auto* bq = storylines_.find("warden-bridge-" + playerId))
+            {
+                wMarkObDone(*bq, 0, playerId, now());
+                wMarkObDone(*bq, 1, playerId, now());
+                if (!bq->steps.empty()) bq->steps[0].marker = {};
+                bq->state = "completed";
+                bq->lastActivity = now();
+                storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+            }
+            awardWardenReward(c, playerId, 10, "Completed Whitefang Outpost first mandate.", 20,
+                              "sealing_wax", "warden_seal", "Black-Wax Outpost Seal");
+            recordDeed("award", {playerId}, {}, world_.entity(playerId) ? world_.entity(playerId)->cellId : "",
+                       "story", "answered the First Mandate of the Silver Hem", fame::weightOf("notable"));
+            closeScene();
+            startWardenCampaignAct(c, playerId, 1, true);
+            return true;
+        }
         return true;
     }
 
@@ -2710,18 +3355,30 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
     // Act I Replies
     if (origin == "w_1_1_cedric")
     {
+        if (inst.subPhase == 0)
+        {
+            if (auto* q = storylines_.find("warden-campaign-" + playerId))
+                wSetChoice(*q, "act1_cedric", index == 0 ? "pressed" : "polite");
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            const std::string reply = index == 0
+                ? "/doubt Strong words beneath a Royal Paw's ceiling, Warden. /amused Take your silver nose out to Sunfields and smell The Ditch-Buried Bell Clapper—you'll find Sump smugglers, not Palace ink."
+                : "/satisfied A civil Envoy—how refreshing! /normal Start at The Ditch-Buried Bell Clapper in Sunfields; rough Sump smugglers have been prowling those farms after dark.";
+            tutorialShowCutscene(
+                inst, "w_1_1_cedric_1", "Cedric Rook", inst.partnerId,
+                reply,
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
         if (auto* q = storylines_.find("warden-campaign-" + playerId))
         {
-            wSetChoice(*q, "act1_cedric", index == 0 ? "pressed" : "polite");
             wMarkObDone(*q, 0, playerId, now());
             refreshWardenCampaignMarker(*q);
             storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
         }
         closeScene();
-        if (c)
-            system(c, index == 0
-                          ? "Cedric Rook's smile never reaches his eyes as he insists the rolls are immaculate. Head out to Sunfields and smell The Ditch-Buried Bell Clapper."
-                          : "Cedric Rook bows smoothly behind his polished desk. Head out to Sunfields and smell The Ditch-Buried Bell Clapper.");
+        if (c) system(c, "Journal updated: Head out to Sunfields and inspect The Ditch-Buried Bell Clapper.");
         return true;
     }
     if (origin == "w_1_2_hearth")
@@ -2748,9 +3405,24 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
     }
     if (origin == "w_1_3_verrick")
     {
+        if (inst.subPhase == 0)
+        {
+            if (auto* q = storylines_.find("warden-campaign-" + playerId))
+                wSetChoice(*q, "act1_verrick", index == 0 ? "threatened" : "bargained");
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            const std::string reply = index == 0
+                ? "/fear Alright, alright—claws off the oak! /anxious Masked driver, lavender wax, rolled straight south past the Watch gates while someone upstairs ordered the patrols deaf. Go ask Sergeant Bettany Nailley!"
+                : "/satisfied Smart Warden—clean deal, clean ears. /normal That masked carriage left tracks down the southern trade road past nightfall; Watch Sergeant Bettany Nailley's patrols were ordered to look away.";
+            tutorialShowCutscene(
+                inst, "w_1_3_verrick_1", "Verrick Coalwhisker", inst.partnerId,
+                reply,
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
         if (auto* q = storylines_.find("warden-campaign-" + playerId))
         {
-            wSetChoice(*q, "act1_verrick", index == 0 ? "threatened" : "bargained");
             wMarkObDone(*q, 3, playerId, now());
             storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
         }
@@ -2764,6 +3436,17 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
     // Act II Replies
     if (origin == "w_2_1_bettany")
     {
+        if (inst.subPhase == 0)
+        {
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_2_1_bettany_1", "Watch Sergeant Bettany Nailley", inst.partnerId,
+                "/stern Three nights running, closed lime-wagons rolled out past The Bleached Caravan Ribs on the southern road—no toll stamp, and orders from above telling my constables to look away. /normal Check those wheel-ruts first, then trace the lime scent west.",
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
         if (auto* q = storylines_.find("warden-campaign-" + playerId))
         {
             wMarkObDone(*q, 0, playerId, now());
@@ -2797,9 +3480,24 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
     }
     if (origin == "w_2_3_cedric")
     {
+        if (inst.subPhase == 0)
+        {
+            if (auto* q = storylines_.find("warden-campaign-" + playerId))
+                wSetChoice(*q, "act2_cedric", index == 0 ? "skeptical" : "direct");
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            const std::string reply = index == 0
+                ? "/amused Doubt me all you like once you've rescued the captives, Warden. /stern Ride north to Highmere Hermitage tonight—my own quartermaster seals are at stake!"
+                : "/satisfied That's the decisiveness Ridgemere needs! /normal Take the ridge road straight to Highmere Hermitage before those forgers slip across the border.";
+            tutorialShowCutscene(
+                inst, "w_2_3_cedric_1", "Cedric Rook", inst.partnerId,
+                reply,
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
         if (auto* q = storylines_.find("warden-campaign-" + playerId))
         {
-            wSetChoice(*q, "act2_cedric", index == 0 ? "skeptical" : "direct");
             wMarkObDone(*q, 3, playerId, now());
             refreshWardenCampaignMarker(*q);
             storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
@@ -2809,32 +3507,83 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
     }
     if (origin == "w_2_3_killbox")
     {
-        // Launch Highmere Kill-Box 2v3 combat!
-        tutorialClearCutscene(inst);
-        inst.playerLocked = false;
-        inst.subPhase = 2;
-        inst.phaseAt = world_.time();
-        if (auto* pl = world_.entity(playerId))
-            wEnsureBattleReady(world_, *pl, playerId);
-        if (!inst.guardIds.empty())
+        if (inst.subPhase == 1)
         {
-            std::vector<std::string> extra(inst.guardIds.begin() + 1, inst.guardIds.end());
-            const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extra);
-            if (!res.ok)
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
+            inst.subPhase = 2;
+            inst.phaseAt = nowT;
+            if (auto* pl = world_.entity(playerId))
+                wEnsureBattleReady(world_, *pl, playerId);
+            if (!inst.guardIds.empty())
             {
-                if (c) system(c, "Your Quickened counter-surge scatters the ridge ambush (" + res.message + ")!");
-                for (const auto& gid : inst.guardIds)
-                    if (auto* g = world_.entity(gid)) { g->hurt = 100.0; g->downedLeft = 30.0; }
+                std::vector<std::string> extra(inst.guardIds.begin() + 1, inst.guardIds.end());
+                const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extra);
+                if (!res.ok)
+                {
+                    for (const auto& gid : inst.guardIds)
+                        if (auto* g = world_.entity(gid)) { g->hurt = 100.0; g->downedLeft = 30.0; }
+                }
             }
+            updateMovementModes();
+            if (c) sendSnapshot(c);
+            return true;
         }
-        updateMovementModes();
-        if (c) sendSnapshot(c);
+        if (inst.subPhase == 3)
+        {
+            // Post-battle Beat 2: Bettany reacts to act2_cedric and points to Kestrel!
+            const auto* q = storylines_.find("warden-campaign-" + playerId);
+            const bool wasSkep = q && wChoice(q, "act2_cedric") == "skeptical";
+            const std::string betLine = wasSkep
+                ? "/satisfied You smelled Rook's lie across his own desk—good thing I shadowed you up here! /stern He just bolted every Palace gate with bought mercenaries. Swallow Warden pride and talk to Kestrel Cinderpaw at The Knucklebones—she knows the sewer ways under his floor."
+                : "/concern He played us both straight into an oil-slicked ridge—thank the Bright One we walked out! /stern Rook just bolted every Palace gate with bought mercenaries. Meet Kestrel Cinderpaw at The Knucklebones; she holds the only back door under his floor.";
+            inst.subPhase = 35;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_2_3_post_bet", "Watch Sergeant Bettany Nailley", inst.partnerId,
+                betLine,
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 35)
+        {
+            if (auto* q = storylines_.find("warden-campaign-" + playerId))
+            {
+                wMarkObDone(*q, 5, playerId, now());
+                storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+            }
+            awardWardenReward(c, playerId, 10, "Survived the Royal Paw's kill-box and unmasked him.", 35);
+            recordDeed("award", {playerId}, {}, inst.returnCell, "story",
+                       "survived an anti-Warden siege-crossbow ambush at Highmere and exposed Royal Paw Cedric Rook",
+                       fame::weightOf("notable"));
+            closeScene();
+            startWardenCampaignAct(c, playerId, 3, true);
+            return true;
+        }
         return true;
     }
 
     // Act III Replies
     if (origin == "w_3_1_kestrel")
     {
+        if (inst.subPhase == 0)
+        {
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_3_1_kestrel_1", "Kestrel Cinderpaw", inst.partnerId,
+                "/satisfied I hold pre-fire sewer blueprints straight under The Administrative Wing's bronze floor-grate. /normal My price is three jobs: flush rival enforcers at The Sump Cellar Pits, lift a magistrate's blackmail ledger at Heights Bell-Step, and look away at The Smugglers' Sea-Cave.",
+                {"\"Three jobs for the Palace undercroft keys. Deal—double-cross me at your peril, Kestrel.\"",
+                 "\"Hold on—I need a moment before making a deal with the Syndicate.\""});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (index == 1)
+        {
+            closeScene();
+            return true;
+        }
         if (auto* q = storylines_.find("warden-campaign-" + playerId))
         {
             wMarkObDone(*q, 0, playerId, now());
@@ -2846,26 +3595,40 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
     }
     if (origin == "w_3_2_wharf")
     {
-        // Launch Sump Cellar Pits 2v2 fight alongside Kestrel!
-        tutorialClearCutscene(inst);
-        inst.playerLocked = false;
-        inst.subPhase = 2;
-        inst.phaseAt = world_.time();
-        if (auto* pl = world_.entity(playerId))
-            wEnsureBattleReady(world_, *pl, playerId);
-        if (!inst.guardIds.empty())
+        if (inst.subPhase == 1)
         {
-            std::vector<std::string> extra(inst.guardIds.begin() + 1, inst.guardIds.end());
-            const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extra);
-            if (!res.ok)
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
+            inst.subPhase = 2;
+            inst.phaseAt = nowT;
+            if (auto* pl = world_.entity(playerId))
+                wEnsureBattleReady(world_, *pl, playerId);
+            if (!inst.guardIds.empty())
             {
-                if (c) system(c, "Your Quickened surge drives the rival enforcers off the piers (" + res.message + ")!");
-                for (const auto& gid : inst.guardIds)
-                    if (auto* g = world_.entity(gid)) { g->hurt = 100.0; g->downedLeft = 30.0; }
+                std::vector<std::string> extra(inst.guardIds.begin() + 1, inst.guardIds.end());
+                const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extra);
+                if (!res.ok)
+                {
+                    for (const auto& gid : inst.guardIds)
+                        if (auto* g = world_.entity(gid)) { g->hurt = 100.0; g->downedLeft = 30.0; }
+                }
             }
+            updateMovementModes();
+            if (c) sendSnapshot(c);
+            return true;
         }
-        updateMovementModes();
-        if (c) sendSnapshot(c);
+        if (inst.subPhase == 3)
+        {
+            if (auto* q = storylines_.find("warden-campaign-" + playerId))
+            {
+                wMarkObDone(*q, 2, playerId, now());
+                refreshWardenCampaignMarker(*q);
+                storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+            }
+            closeScene();
+            if (c) system(c, "PRICE I PAID: Next, lift the blackmail ledger at Heights Bell-Step and handle The Smugglers' Sea-Cave.");
+            return true;
+        }
         return true;
     }
     if (origin == "w_3_2_magistrate")
@@ -2878,13 +3641,29 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
             storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
         }
         closeScene();
+        if (c && index == 1)
+            system(c, "You quietly memorize the corrupt magistrates' names for Sergeant Bettany Nailley before dropping the ledger for Kestrel.");
         return true;
     }
     if (origin == "w_3_2_contraband")
     {
+        if (inst.subPhase == 0)
+        {
+            if (auto* q = storylines_.find("warden-campaign-" + playerId))
+                wSetChoice(*q, "act3_sea_cave", index == 0 ? "warned" : "silent");
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_3_2_contraband_1", "", "",
+                index == 0
+                    ? "The lookout flashes his shuttered lantern three quick times in acknowledgment—word heard, cargo only—and the skiffs vanish into the white sea-fog. All three Syndicate prices are paid."
+                    : "The muffled oars dip once in silent gratitude as the skiffs slip beyond the headland. All three Syndicate prices are paid; head to The Palace Undercroft Grate.",
+                {}, true);
+            if (c) sendSnapshot(c);
+            return true;
+        }
         if (auto* q = storylines_.find("warden-campaign-" + playerId))
         {
-            wSetChoice(*q, "act3_sea_cave", index == 0 ? "warned" : "silent");
             wMarkObDone(*q, 4, playerId, now());
             refreshWardenCampaignMarker(*q);
             storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
@@ -2894,6 +3673,19 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
     }
     if (origin == "w_3_3_undercroft")
     {
+        if (inst.subPhase == 0)
+        {
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            if (const auto* pl = world_.entity(playerId))
+                tutorialTriggerSound(inst, "bellToll", true, pl->position.x, pl->position.y);
+            tutorialShowCutscene(
+                inst, "w_3_3_undercroft_1", "", "",
+                "Suddenly bronze alarm bells shatter the Palace quiet overhead! Heavy paws thunder toward the royal chambers—you must choose whether to smash these locks first for the pups OR sprint to warn Prince Alden in The Antechamber!",
+                {}, true);
+            if (c) sendSnapshot(c);
+            return true;
+        }
         if (auto* q = storylines_.find("warden-campaign-" + playerId))
         {
             wMarkObDone(*q, 5, playerId, now());
@@ -2909,86 +3701,184 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
     // Act IV Replies
     if (origin == "w_4_1_pups")
     {
-        if (index == 0)
+        if (inst.subPhase == 0)
         {
-            if (auto* q = storylines_.find("warden-campaign-" + playerId))
+            if (index == 1)
             {
-                wSetChoice(*q, "act4_path", "pups");
-                wMarkObDone(*q, 0, playerId, now());
-                refreshWardenCampaignMarker(*q);
-                storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+                if (auto* q = storylines_.find("warden-campaign-" + playerId); q && !q->steps.empty())
+                {
+                    q->steps[0].marker = wardenCellMarker("r2_the_antechamber", "4.1 Path B: Warn Prince Alden Harrowgate (The Antechamber)", 16.0);
+                    storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+                }
+                closeScene();
+                if (c) system(c, "You step away from the grate—head west into The Antechamber to warn Prince Alden Harrowgate (Path B).");
+                return true;
             }
-            awardWardenReward(c, playerId, 0, "", 0, "", "", "", "Shield of the Quickened");
-            if (c)
-                system(c, "PATH A — SHIELD OF THE QUICKENED: You shatter the undercroft bolts and usher every captive Fire, Earth, Water, and Seer pup through Kestrel's tunnel into Sergeant Nailley's care! Now sprint to Northgate Bridge & Palisade to crush Cedric Rook's anti-Warden guard ring!");
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            if (const auto* pl = world_.entity(playerId))
+                tutorialTriggerSound(inst, "stoneSlide", true, pl->position.x, pl->position.y);
+            tutorialShowCutscene(
+                inst, "w_4_1_pups_1", "", "",
+                "Iron bolts snap wide under your Quickened surge! One by one, wide-eyed Fire, Earth, Water, and Seer pups scramble up into Sergeant Bettany Nailley's waiting tunnel escort—free of Rook's poppy cages. Now sprint to Northgate Bridge before Rook seals the city!",
+                {}, true);
+            if (c) sendSnapshot(c);
+            return true;
         }
-        else
+        if (auto* q = storylines_.find("warden-campaign-" + playerId))
         {
-            if (auto* q = storylines_.find("warden-campaign-" + playerId); q && !q->steps.empty())
-            {
-                q->steps[0].marker = wardenCellMarker("r2_the_antechamber", "4.1 Path B: Warn Prince Alden Harrowgate (The Antechamber)", 16.0);
-                storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
-            }
-            if (c)
-                system(c, "You step away from the grate—head west into The Antechamber to warn Prince Alden Harrowgate (Path B), or return here to rescue the pups first (Path A).");
+            wSetChoice(*q, "act4_path", "pups");
+            wMarkObDone(*q, 0, playerId, now());
+            refreshWardenCampaignMarker(*q);
+            storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
         }
+        // Standing parity with Path B (+8 warden_order)!
+        awardWardenReward(c, playerId, 8, "Shattered the Palace undercroft bolts and rescued every captive Quickened pup.", 0,
+                          "", "", "", "Shield of the Quickened", "warden_order");
         closeScene();
+        if (c) system(c, "PATH A — SHIELD OF THE QUICKENED: Every captive pup is safe! Sprint to Northgate Bridge & Palisade to crush Cedric Rook!");
         return true;
     }
     if (origin == "w_4_1_alden")
     {
-        if (index == 0)
+        if (inst.subPhase == 0)
         {
-            if (auto* q = storylines_.find("warden-campaign-" + playerId))
+            if (index == 1)
             {
-                wSetChoice(*q, "act4_path", "king");
-                wMarkObDone(*q, 0, playerId, now());
-                refreshWardenCampaignMarker(*q);
-                storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+                if (auto* q = storylines_.find("warden-campaign-" + playerId); q && !q->steps.empty())
+                {
+                    q->steps[0].marker = wardenLandmarkMarker("poi_palace_undercroft_grate", "4.1 Path A: Rescue Captive Pups (Palace Undercroft Grate)", 16.0);
+                    storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+                }
+                closeScene();
+                if (c) system(c, "You hold back from The Antechamber—head to The Palace Undercroft Grate to rescue the pups first (Path A).");
+                return true;
             }
-            awardWardenReward(c, playerId, 8, "Exposed Royal Paw Cedric Rook directly to the Throne.", 0, "", "", "", "Sword of the Black-and-Silver", "council_of_houses");
-            if (c)
-                system(c, "PATH B — SWORD OF THE BLACK-AND-SILVER: Prince Alden slams the Royal Seal onto your arrest warrant, halting the coup cold! Cedric Rook's panicked elite guard flees toward Northgate Bridge & Palisade—cut them off before they escape!");
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            tutorialTriggerSound(inst, "stoneSlide", true, 12.0, 8.0);
+            tutorialShowCutscene(
+                inst, "w_4_1_alden_1", "Prince Alden Harrowgate", inst.partnerId,
+                "/anger Cedric Rook's own wax on a Highmere kill-order?! /stern Take this Royal Sanction warrant—my Royal Guard Captain rides with you to Northgate Bridge right now while Watch constables open the undercroft below!",
+                {});
+            if (c) sendSnapshot(c);
+            return true;
         }
-        else
+        if (auto* q = storylines_.find("warden-campaign-" + playerId))
         {
-            if (auto* q = storylines_.find("warden-campaign-" + playerId); q && !q->steps.empty())
-            {
-                q->steps[0].marker = wardenLandmarkMarker("poi_palace_undercroft_grate", "4.1 Path A: Rescue Captive Pups (Palace Undercroft Grate)", 16.0);
-                storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
-            }
-            if (c)
-                system(c, "You hold back from the Antechamber—head into The Administrative Wing to rescue the captive Quickened pups at the Palace Undercroft Grate (Path A), or speak to Prince Alden again (Path B).");
+            wSetChoice(*q, "act4_path", "king");
+            wMarkObDone(*q, 0, playerId, now());
+            refreshWardenCampaignMarker(*q);
+            storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
         }
+        awardWardenReward(c, playerId, 8, "Exposed Royal Paw Cedric Rook directly to the Throne.", 0,
+                          "", "", "", "Sword of the Black-and-Silver", "council_of_houses");
         closeScene();
+        if (c) system(c, "PATH B — SWORD OF THE BLACK-AND-SILVER: Prince Alden signed your warrant and dispatched his Royal Guard Captain! Cut Rook off at Northgate Bridge & Palisade!");
         return true;
     }
     if (origin == "w_4_2_battle")
     {
-        // Launch climactic Battle of the Palace 3v3 (You + Bettany + Aldric vs Cedric Rook + 2 Fire-Throwers)!
-        tutorialClearCutscene(inst);
-        inst.playerLocked = false;
-        inst.subPhase = 2;
-        inst.phaseAt = world_.time();
-        if (auto* pl = world_.entity(playerId))
-            wEnsureBattleReady(world_, *pl, playerId);
-        if (!inst.guardIds.empty())
+        if (inst.subPhase == 1)
         {
-            std::vector<std::string> extra(inst.guardIds.begin() + 1, inst.guardIds.end());
-            const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extra);
-            if (!res.ok)
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
+            inst.subPhase = 2;
+            inst.phaseAt = nowT;
+            if (auto* pl = world_.entity(playerId))
+                wEnsureBattleReady(world_, *pl, playerId);
+            if (!inst.guardIds.empty())
             {
-                if (c) system(c, "Your combined Warden charge shatters Cedric Rook's guard ring (" + res.message + ")!");
-                for (const auto& gid : inst.guardIds)
-                    if (auto* g = world_.entity(gid)) { g->hurt = 100.0; g->downedLeft = 30.0; }
+                std::vector<std::string> extra(inst.guardIds.begin() + 1, inst.guardIds.end());
+                const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extra);
+                if (!res.ok)
+                {
+                    for (const auto& gid : inst.guardIds)
+                        if (auto* g = world_.entity(gid)) { g->hurt = 100.0; g->downedLeft = 30.0; }
+                }
             }
+            updateMovementModes();
+            if (c) sendSnapshot(c);
+            return true;
         }
-        updateMovementModes();
-        if (c) sendSnapshot(c);
+        if (inst.subPhase == 3)
+        {
+            // Post-battle Beat 2: Sergeant Bettany snaps irons across Rook's forelegs!
+            const auto* q = storylines_.find("warden-campaign-" + playerId);
+            const bool copy = q && wChoice(q, "act3_ledger") == "bettany_copy";
+            const std::string betLine = copy
+                ? "/satisfied Irons locked—and those magistrate names you copied at the Bell-Step already broke his bought legal shield! /happy Half his guards laid down their nets before the first volley!"
+                : "/satisfied Iron cuffs locked tight across a Royal Paw's forelegs—never thought I'd live to see it! /normal The Palace gates are ours again, Warden.";
+            inst.subPhase = 32;
+            inst.phaseAt = nowT;
+            tutorialTriggerSound(inst, "chainRattle", true, 19.0, 11.2);
+            tutorialShowCutscene(
+                inst, "w_4_2_post_bet", "Watch Sergeant Bettany Nailley", inst.partnerId,
+                betLine,
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 32)
+        {
+            // Post-battle Beat 3: Marshal Aldric summons you up to Whitefang Outpost!
+            inst.subPhase = 34;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_4_2_post_ald", "Marshal Aldric Frosthem", inst.verrickId,
+                "/happy Clean steel and steadier restraint, Warden. /normal Come back up to Whitefang Outpost Hall—Kip and the whole Chapter are waiting by the hearth to close the Reckoning properly.",
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 34)
+        {
+            if (auto* q = storylines_.find("warden-campaign-" + playerId))
+            {
+                wMarkObDone(*q, 1, playerId, now());
+                refreshWardenCampaignMarker(*q);
+                storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+            }
+            closeScene();
+            if (c) system(c, "VICTORY AT NORTHGATE: Royal Paw Cedric Rook is in irons! Return to Whitefang Outpost Hall to close the Reckoning.");
+            return true;
+        }
         return true;
     }
     if (origin == "w_4_2_marshal")
     {
+        if (inst.subPhase == 0)
+        {
+            // Finale Beat 2: Kip Brackenpelt actually speaks by the hearth!
+            const auto* q = storylines_.find("warden-campaign-" + playerId);
+            const std::string path = wChoice(q, "act4_path", "pups");
+            const std::string mav = wChoice(q, "opening_maverick");
+            const std::string kipLine = path == "pups"
+                ? "/happy Half the pups you pulled out of that undercroft are already asking if they can wear silver-hemmed cloaks like yours! /satisfied Thank you for never leaving us in the dark, Warden."
+                : (mav == "mercy"
+                       ? "/happy Sergeant Nailley unlocked the undercroft cells an hour ago—every single pup is safe! /satisfied You showed me what a real Warden looks like in the snow, and now the whole city sees it too."
+                       : "/happy Every single pup from the Palace undercroft is safe and warm! /normal You kept your oath when a Royal Paw broke his—thank you, Warden.");
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_4_fin_kip", "Kip Brackenpelt", inst.partnerId,
+                kipLine,
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 1)
+        {
+            // Finale Beat 3: Bettany & Aldric present the Silver-Hemmed Signet of Whitefang + 100c!
+            inst.subPhase = 2;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_4_fin_signet", "Marshal Aldric Frosthem", inst.verrickId,
+                "/happy Ridgemere's Quickened birth rolls are honest again, and Sergeant Nailley has the Watch standing steady beside our hem. /satisfied Take this Silver-Hemmed Signet of Whitefang and a hundred copper stipend—the Outpost stands proud tonight.",
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
         if (auto* q = storylines_.find("warden-campaign-" + playerId))
         {
             wMarkObDone(*q, 2, playerId, now());
@@ -2997,14 +3887,14 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
             q->lastActivity = now();
             storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
         }
-        awardWardenReward(c, playerId, 10, "Ended the Royal Paw's Quickened-pup conspiracy in Ridgemere.", 50,
-                          "warden_cloak", "warden_reckoning_cloak", "Silver-Hemmed Cloak of the Reckoning");
+        awardWardenReward(c, playerId, 10, "Ended the Royal Paw's Quickened-pup conspiracy in Ridgemere.", 100,
+                          "silver_tail_ring", "warden_signet", "Silver-Hemmed Signet of Whitefang");
         recordDeed("award", {playerId}, {}, world_.entity(playerId) ? world_.entity(playerId)->cellId : "",
                    "story", "broke Royal Paw Cedric Rook's Palace conspiracy and settled the Black-and-Silver Reckoning",
                    fame::weightOf("notable"));
         closeScene();
         if (c)
-            system(c, "CAMPAIGN COMPLETE: The Black-and-Silver Reckoning! Ridgemere's Quickened pups are safe, Royal Paw Cedric Rook is in irons, and the Silver-Hemmed Cloak of the Reckoning is yours.");
+            system(c, "CAMPAIGN COMPLETE: The Black-and-Silver Reckoning! Ridgemere's Quickened pups are safe, Cedric Rook is in irons, and the Silver-Hemmed Signet of Whitefang + 100 copper are yours.");
         return true;
     }
 
@@ -3062,7 +3952,7 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
             s.templateId = "camp-warden-order";
             s.owner = playerId;
             s.title = "Chapter Duty: Chapter Logistics";
-            s.premise = "Recover rare alchemical supplies and ancient texts from a snowbound sled and deliver them up to Whitefang Outpost.";
+            s.premise = "Fight off frost-poachers looting an avalanche-buried supply sled and deliver the Compound alchemical chest up to Whitefang Outpost.";
             s.state = "running";
             s.began = now();
             s.lastActivity = s.began;
@@ -3070,9 +3960,9 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
             s.tracking.insert(playerId);
             storylines::Step st;
             st.title = "Chapter Duty: Chapter Logistics";
-            st.text = "Search The Avalanche Mail-Sled in the northwest Whitefangs, then deliver the alchemical chest to Marshal Aldric Frosthem.";
-            st.marker = wardenLandmarkMarker("poi_nw_avalanche_sled", "Search The Avalanche Mail-Sled (NW Whitefangs)", 18.0);
-            storylines::Objective ob0; ob0.kind = "told"; ob0.line = "Search The Avalanche Mail-Sled in the northwest Whitefangs.";
+            st.text = "Drive frost-poachers off The Avalanche Mail-Sled in the northwest Whitefangs, then deliver the alchemical chest to Marshal Aldric Frosthem.";
+            st.marker = wardenLandmarkMarker("poi_nw_avalanche_sled", "Recover The Avalanche Mail-Sled (NW Whitefangs)", 18.0);
+            storylines::Objective ob0; ob0.kind = "told"; ob0.line = "Drive off frost-poachers and recover the alchemical chest at The Avalanche Mail-Sled.";
             storylines::Objective ob1; ob1.kind = "told"; ob1.line = "Deliver the salvaged alchemical chest to Marshal Aldric Frosthem at Whitefang Outpost.";
             st.objectives.push_back(std::move(ob0));
             st.objectives.push_back(std::move(ob1));
@@ -3082,7 +3972,7 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
             storylines_.touch();
             journalViews_.erase(playerId);
             record(StoryBook);
-            if (c) system(c, "NEW CHAPTER DUTY: Chapter Logistics — Search The Avalanche Mail-Sled in the northwest Whitefangs.");
+            if (c) system(c, "NEW CHAPTER DUTY: Chapter Logistics — Recover The Avalanche Mail-Sled in the northwest Whitefangs.");
         }
         else if (fromMarshal)
         {
@@ -3111,7 +4001,7 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
             s.templateId = "camp-warden-order";
             s.owner = playerId;
             s.title = "Chapter Duty: The Maverick's Wake";
-            s.premise = "A terrified young unsworn Quickened wolf lost control of his Gift inside The Abandoned Copper Adit in Ochre Canyon. Track his scent and decide how to bring him in.";
+            s.premise = "A terrified young unsworn Quickened wolf (Bram Ashfoot) lost control inside The Abandoned Copper Adit in Ochre Canyon. Track him and decide how to bring him in.";
             s.state = "running";
             s.began = now();
             s.lastActivity = s.began;
@@ -3119,10 +4009,10 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
             s.tracking.insert(playerId);
             storylines::Step st;
             st.title = "Chapter Duty: The Maverick's Wake";
-            st.text = "Smell or examine The Abandoned Copper Adit in Ochre Canyon to locate the panicked young Quickened wolf, then report to Marshal Aldric Frosthem or Gorm Plankgate.";
-            st.marker = wardenLandmarkMarker("poi_ochre_copper_adit", "Smell The Abandoned Copper Adit (Ochre Canyon)", 18.0);
-            storylines::Objective ob0; ob0.kind = "told"; ob0.line = "Smell or examine The Abandoned Copper Adit in Ochre Canyon.";
-            storylines::Objective ob1; ob1.kind = "told"; ob1.line = "Bring him in peacefully via Marshal Aldric Frosthem OR file a strict report with Gorm Plankgate.";
+            st.text = "Find young Bram Ashfoot at The Abandoned Copper Adit in Ochre Canyon, then escort him peacefully to Marshal Aldric Frosthem OR file a strict containment report with Gorm Plankgate.";
+            st.marker = wardenLandmarkMarker("poi_ochre_copper_adit", "Find Bram Ashfoot at The Abandoned Copper Adit (Ochre Canyon)", 18.0);
+            storylines::Objective ob0; ob0.kind = "told"; ob0.line = "Confront young Bram Ashfoot at The Abandoned Copper Adit in Ochre Canyon.";
+            storylines::Objective ob1; ob1.kind = "told"; ob1.line = "Escort him peacefully to Marshal Aldric OR file a containment report with Gorm Plankgate.";
             st.objectives.push_back(std::move(ob0));
             st.objectives.push_back(std::move(ob1));
             s.steps.push_back(std::move(st));
@@ -3131,32 +4021,38 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
             storylines_.touch();
             journalViews_.erase(playerId);
             record(StoryBook);
-            if (c)
-                system(c, "NEW CHAPTER DUTY: The Maverick's Wake — Track the panicked young Quickened wolf at The Abandoned Copper Adit in Ochre Canyon.");
-        }
-        else
-        {
-            if (auto* q = storylines_.find("warden-campaign-" + playerId))
-            {
-                wSetChoice(*q, "gorm_mav_declined", "yes");
-                storylines_.touch();
-                record(StoryBook);
-            }
+            if (c) system(c, "NEW CHAPTER DUTY: The Maverick's Wake — Find Bram Ashfoot at The Abandoned Copper Adit in Ochre Canyon.");
         }
         closeScene();
         return true;
     }
     if (origin == "w_side_mav_adit")
     {
-        if (auto* sq = storylines_.find("warden-side-maverick-" + playerId))
+        if (inst.subPhase == 0)
         {
             const std::string how = (index == 0) ? "peaceful" : "containment";
-            wSetChoice(*sq, "maverick_how", how);
+            if (auto* sq = storylines_.find("warden-side-maverick-" + playerId))
+                wSetChoice(*sq, "maverick_how", how);
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            const std::string bramReact = how == "peaceful"
+                ? "/surprise Your own cloak—really? /sad Alright... I'll walk straight up to Whitefang with you. Just keep the canyon miners back."
+                : "/anxious I won't fight the iron, Warden—just don't leave me to the pick-mob outside. File your paper with the coastal Eye and get me out of this shaft.";
+            tutorialShowCutscene(
+                inst, "w_side_mav_adit_1", "Bram Ashfoot", inst.partnerId,
+                bramReact,
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (auto* sq = storylines_.find("warden-side-maverick-" + playerId))
+        {
+            const std::string how = wChoice(sq, "maverick_how", "peaceful");
             wMarkObDone(*sq, 0, playerId, now());
             if (!sq->steps.empty())
             {
                 sq->steps[0].marker = (how == "peaceful")
-                    ? wardenNpcMarker("rm_warden_marshal", "Escort the young wolf to Marshal Aldric Frosthem (Whitefang)", 16.0)
+                    ? wardenNpcMarker("rm_warden_marshal", "Escort Bram Ashfoot to Marshal Aldric Frosthem (Whitefang)", 16.0)
                     : wardenCellMarker("rm_the_sump_infirmary", "File containment report with Gorm Plankgate (Sump Infirmary)", 16.0);
             }
             storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
@@ -3174,53 +4070,13 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
             sq->lastActivity = now();
             storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
         }
-        awardWardenReward(c, playerId, 6, "Handled the Ochre Canyon Maverick incident.", 25);
+        awardWardenReward(c, playerId, 6, "Handled the Ochre Canyon Maverick incident.", 35,
+                          "", "", "", "Voice of the Silver Hem");
         closeScene();
-        if (c) system(c, "CHAPTER DUTY COMPLETE: The Maverick's Wake (+6 Warden Order standing, +25 copper).");
+        if (c) system(c, "CHAPTER DUTY COMPLETE: The Maverick's Wake! Earned title 'Voice of the Silver Hem', +6 standing, and +35 copper.");
         return true;
     }
 
-    if (origin == "w_side_cen_offer")
-    {
-        closeScene();
-        if (index == 0)
-        {
-            const std::string sqId = "warden-side-census-" + playerId;
-            storylines::Storyline s;
-            s.id = sqId;
-            s.kind = "personal";
-            s.source = "storykeeper";
-            s.templateId = "camp-warden-order";
-            s.owner = playerId;
-            s.title = "Chapter Duty: Census Audits";
-            s.premise = "Verify suspected Quickened bloodlines outside Northgate while calming locals who fear the black-and-silver cloak.";
-            s.state = "running";
-            s.began = now();
-            s.lastActivity = s.began;
-            s.participants[playerId] = {s.began, -1};
-            s.tracking.insert(playerId);
-            storylines::Step st;
-            st.title = "Chapter Duty: Census Audits";
-            st.text = "Examine The Walled Apple Orchard outside Northgate, then speak calmly with Maren Sunfield.";
-            st.marker = wardenLandmarkMarker("poi_northgate_orchard", "Examine The Walled Apple Orchard (Northgate)", 18.0);
-            storylines::Objective ob0; ob0.kind = "told"; ob0.line = "Examine The Walled Apple Orchard outside Northgate.";
-            storylines::Objective ob1; ob1.kind = "told"; ob1.line = "Speak calmly with Maren Sunfield to complete the bloodline census.";
-            st.objectives.push_back(std::move(ob0));
-            st.objectives.push_back(std::move(ob1));
-            s.steps.push_back(std::move(st));
-            s.choices = json::Value::object();
-            storylines_.add(std::move(s));
-            storylines_.touch();
-            journalViews_.erase(playerId);
-            record(StoryBook);
-            if (c)
-            {
-                system(c, "NEW CHAPTER DUTY: Census Audits — Examine The Walled Apple Orchard outside Northgate.");
-                sendSnapshot(c);
-            }
-        }
-        return true;
-    }
     if (origin == "w_side_cen_orchard")
     {
         if (auto* sq = storylines_.find("warden-side-census-" + playerId))
@@ -3235,76 +4091,87 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
     }
     if (origin == "w_side_cen_maren")
     {
+        if (inst.subPhase == 0)
+        {
+            const std::string tone = (index == 0) ? "reassuring" : "formal";
+            if (auto* sq = storylines_.find("warden-side-census-" + playerId))
+                wSetChoice(*sq, "census_tone", tone);
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            const std::string mReply = tone == "reassuring"
+                ? "/happy Over tea, then! /satisfied Half the mothers on this lane will sleep easier knowing the silver hem hunts catchers, not farm pups—here are the true parish pages, unhidden."
+                : "/concern Formal as an Upper Accord notary—very well. /normal Take the complete orchard roll, Warden, and keep your word about leaving our lanes quiet.";
+            tutorialShowCutscene(
+                inst, "w_side_cen_maren_1", "Maren Sunfield", inst.partnerId,
+                mReply,
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
         if (auto* sq = storylines_.find("warden-side-census-" + playerId))
         {
-            wSetChoice(*sq, "census_tone", index == 0 ? "reassuring" : "formal");
             wMarkObDone(*sq, 1, playerId, now());
             if (!sq->steps.empty()) sq->steps[0].marker = {};
             sq->state = "completed";
             sq->lastActivity = now();
             storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
         }
-        awardWardenReward(c, playerId, 5, "Completed outlying Quickened bloodline census audits.", 20);
+        awardWardenReward(c, playerId, 5, "Completed outlying Quickened bloodline census audits.", 30,
+                          "", "", "", "Keeper of the True Roll");
         closeScene();
-        if (c) system(c, "CHAPTER DUTY COMPLETE: Census Audits (+5 Warden Order standing, +20 copper).");
+        if (c) system(c, "CHAPTER DUTY COMPLETE: Census Audits! Earned title 'Keeper of the True Roll', +5 standing, and +30 copper.");
         return true;
     }
 
-    if (origin == "w_side_log_offer")
-    {
-        closeScene();
-        if (index == 0)
-        {
-            const std::string sqId = "warden-side-logistics-" + playerId;
-            storylines::Storyline s;
-            s.id = sqId;
-            s.kind = "personal";
-            s.source = "storykeeper";
-            s.templateId = "camp-warden-order";
-            s.owner = playerId;
-            s.title = "Chapter Duty: Chapter Logistics";
-            s.premise = "Recover rare alchemical supplies and ancient texts from a snowbound sled and deliver them up to Whitefang Outpost.";
-            s.state = "running";
-            s.began = now();
-            s.lastActivity = s.began;
-            s.participants[playerId] = {s.began, -1};
-            s.tracking.insert(playerId);
-            storylines::Step st;
-            st.title = "Chapter Duty: Chapter Logistics";
-            st.text = "Search The Avalanche Mail-Sled in the northwest Whitefangs, then deliver the alchemical chest to Marshal Aldric Frosthem.";
-            st.marker = wardenLandmarkMarker("poi_nw_avalanche_sled", "Search The Avalanche Mail-Sled (NW Whitefangs)", 18.0);
-            storylines::Objective ob0; ob0.kind = "told"; ob0.line = "Search The Avalanche Mail-Sled in the northwest Whitefangs.";
-            storylines::Objective ob1; ob1.kind = "told"; ob1.line = "Deliver the salvaged alchemical chest to Marshal Aldric Frosthem at Whitefang Outpost.";
-            st.objectives.push_back(std::move(ob0));
-            st.objectives.push_back(std::move(ob1));
-            s.steps.push_back(std::move(st));
-            s.choices = json::Value::object();
-            storylines_.add(std::move(s));
-            storylines_.touch();
-            journalViews_.erase(playerId);
-            record(StoryBook);
-            if (c)
-            {
-                system(c, "NEW CHAPTER DUTY: Chapter Logistics — Search The Avalanche Mail-Sled in the northwest Whitefangs.");
-                sendSnapshot(c);
-            }
-        }
-        return true;
-    }
     if (origin == "w_side_log_sled")
     {
-        if (auto* sq = storylines_.find("warden-side-logistics-" + playerId))
+        if (inst.subPhase == 1)
         {
-            wMarkObDone(*sq, 0, playerId, now());
-            if (!sq->steps.empty())
-                sq->steps[0].marker = wardenNpcMarker("rm_warden_marshal", "Deliver alchemical chest to Marshal Aldric Frosthem (Whitefang)", 16.0);
-            storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
+            inst.subPhase = 2;
+            inst.phaseAt = nowT;
+            if (auto* pl = world_.entity(playerId))
+                wEnsureBattleReady(world_, *pl, playerId);
+            std::vector<std::string> extra(inst.guardIds.begin() + 1, inst.guardIds.end());
+            const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extra);
+            if (!res.ok)
+            {
+                for (const auto& gid : inst.guardIds)
+                    if (auto* g = world_.entity(gid)) { g->hurt = 100.0; g->downedLeft = 30.0; }
+            }
+            updateMovementModes();
+            if (c) sendSnapshot(c);
+            return true;
         }
-        closeScene();
+        if (inst.subPhase == 3)
+        {
+            if (auto* sq = storylines_.find("warden-side-logistics-" + playerId))
+            {
+                wMarkObDone(*sq, 0, playerId, now());
+                if (!sq->steps.empty())
+                    sq->steps[0].marker = wardenNpcMarker("rm_warden_marshal", "Deliver alchemical chest to Marshal Aldric Frosthem (Whitefang)", 16.0);
+                storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+            }
+            closeScene();
+            if (c) system(c, "Journal updated: Frost-poachers routed and Compound alchemical chest recovered! Deliver it to Marshal Aldric Frosthem.");
+            return true;
+        }
         return true;
     }
     if (origin == "w_side_log_turnin")
     {
+        if (inst.subPhase == 0)
+        {
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "w_side_log_turnin_1", "Marshal Aldric Frosthem", inst.partnerId,
+                "/satisfied Those winter tinctures and Compound codices will keep Whitefang running through the deep freeze. Take forty-five copper and wear the ridge title proudly, Frost-Runner.",
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
         if (auto* sq = storylines_.find("warden-side-logistics-" + playerId))
         {
             wMarkObDone(*sq, 1, playerId, now());
@@ -3313,9 +4180,10 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
             sq->lastActivity = now();
             storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
         }
-        awardWardenReward(c, playerId, 5, "Delivered critical alchemical supplies up to Whitefang Outpost.", 20);
+        awardWardenReward(c, playerId, 5, "Delivered critical alchemical supplies up to Whitefang Outpost.", 45,
+                          "", "", "", "Frost-Runner of Whitefang");
         closeScene();
-        if (c) system(c, "CHAPTER DUTY COMPLETE: Chapter Logistics (+5 Warden Order standing, +20 copper).");
+        if (c) system(c, "CHAPTER DUTY COMPLETE: Chapter Logistics! Earned title 'Frost-Runner of Whitefang', +5 standing, and +45 copper.");
         return true;
     }
 
@@ -3323,13 +4191,34 @@ bool Game::onWardenCampaignReply(Connection* c, const std::string& playerId, int
 }
 
 // ============================================================================
-// Private Campaign Battle Resolution Tick (step == 28)
+// Private Campaign Battle Resolution, Choreography & Instance Cleanup (step == 28)
 // ============================================================================
-void Game::wardenCampaignTick(double /*real*/)
+void Game::wardenCampaignTick(double real)
 {
+    // 1. Always sweep empty private Warden instances FIRST (prevents any instance cell memory leak!)
+    std::vector<std::string> emptyInst;
+    for (const auto& [cid, cell] : world_.cells())
+    {
+        if (cid.rfind("inst_warden_office_", 0) != 0 &&
+            cid.rfind("inst_warden_bridge_", 0) != 0 &&
+            cid.rfind("inst_warden_finale_", 0) != 0 &&
+            cid.rfind("inst_warden_highmere_", 0) != 0 &&
+            cid.rfind("inst_warden_wharf_", 0) != 0 &&
+            cid.rfind("inst_warden_palace_battle_", 0) != 0)
+            continue;
+        bool occ = false;
+        for (const Entity* e : world_.entitiesIn(cid))
+            if (e && !e->npc) { occ = true; break; }
+        if (!occ)
+            emptyInst.push_back(cid);
+    }
+    for (const auto& cid : emptyInst)
+        world_.removeInstanceCell(cid);
+
+    const double nowT = world_.time();
     std::vector<std::string> pids;
     for (const auto& [pid, inst] : tutorials_)
-        if (inst.step == 28 && inst.subPhase == 2)
+        if (inst.step == 28 && (inst.subPhase == 0 || inst.subPhase == 2))
             pids.push_back(pid);
 
     for (const auto& pid : pids)
@@ -3344,26 +4233,75 @@ void Game::wardenCampaignTick(double /*real*/)
             continue;
         if (player->cellId != inst.cellId)
         {
+            const auto gids = inst.guardIds;
+            const std::string oldCell = inst.cellId;
             tutorials_.erase(pid);
+            if (oldCell.rfind("inst_warden_", 0) != 0)
+                for (const auto& g : gids)
+                    if (g.rfind("inst_warden_", 0) == 0)
+                        world_.removeInstanceNpc(g);
             continue;
         }
-        if (world_.inBattle(pid) || world_.time() - inst.phaseAt < 0.7)
+
+        // Bridge Stage 2: Gorm Plankgate physically walks up to greet you inside The Sump Infirmary!
+        if (inst.origin == "w_bridge_gorm" && inst.subPhase == 0)
+        {
+            if (auto* gm = world_.entity(inst.partnerId))
+            {
+                Vec2 goal{player->position.x + 1.4, player->position.y - 1.4};
+                wStepToward(*gm, goal, 2.2, real);
+                player->facing = std::atan2(gm->position.y - player->position.y, gm->position.x - player->position.x);
+            }
+            if (nowT - inst.phaseAt >= 1.3)
+            {
+                if (auto* gm = world_.entity(inst.partnerId))
+                {
+                    gm->velocity = {};
+                    gm->facing = std::atan2(player->position.y - gm->position.y, player->position.x - gm->position.x);
+                }
+                const auto* bq = storylines_.find("warden-bridge-" + pid);
+                const std::string creed = wChoice(bq, "warden_creed");
+                const std::string mav = wChoice(bq, "opening_maverick");
+                const std::string stance = wChoice(bq, "opening_stance");
+                const std::string note1 = mav == "interrogate"
+                    ? "/amused Word travels fast—Aldric sent word about that royal carriage chit you stripped off the pass catchers. "
+                    : mav == "mercy"
+                        ? "/satisfied Word reached the Sump before you did—bringing Kip up to Whitefang unchained took heart. "
+                        : mav == "strict"
+                            ? "/stern Clean Charter work up in the snow pass, Warden. "
+                            : "/normal Word from Whitefang travels fast, Warden. ";
+                const std::string note2 = stance == "suspicious"
+                    ? "/doubt You're right not to trust Palace lavender."
+                    : stance == "unilateral"
+                        ? "/concern Keep your claws sheathed inside these walls until we hold signed ink."
+                        : creed == "shadow"
+                            ? "/satisfied Ears first—good instincts for Ridgemere."
+                            : "/normal Pull the latch behind you—we aren't alone in this alley.";
+                inst.subPhase = 1;
+                inst.phaseAt = nowT;
+                tutorialShowCutscene(
+                    inst, "w_bridge_gorm_0", "Gorm Plankgate", inst.partnerId,
+                    note1 + note2,
+                    {});
+                if (conn) sendSnapshot(conn);
+            }
+            continue;
+        }
+
+        if (inst.subPhase != 2)
+            continue;
+        if (world_.inBattle(pid) || nowT - inst.phaseAt < 0.9)
             continue;
 
-        const bool routed = !wAllFoesDown(world_, inst.guardIds, inst.cellId) &&
-                            player->downedLeft <= 0.0 && player->hurt < 95.0 &&
-                            std::all_of(inst.guardIds.begin(), inst.guardIds.end(), [&](const std::string& gid) {
-                                const auto* g = world_.entity(gid);
-                                return !g || g->cellId != inst.cellId || g->downedLeft > 0.0 || g->hurt >= 65.0;
-                            });
-        const bool won = wAllFoesDown(world_, inst.guardIds, inst.cellId) || routed;
-        if (!won)
+        const bool allDown = wAllFoesDown(world_, inst.guardIds, inst.cellId);
+        const bool playerLost = !allDown && (player->downedLeft > 0.0 || player->hurt >= 99.0);
+        if (playerLost)
         {
-            // Clean scripted retry (covers defeat, flee, or draw with zero soft-lock!)
+            // Clean scripted retry with zero soft-lock!
             wEnsureBattleReady(world_, *player, pid);
             player->downedLeft = 0.0;
             wRepositionFoesNear(world_, *player, inst.guardIds);
-            for (const std::string& allyId : {inst.partnerId, inst.verrickId})
+            for (const std::string& allyId : {inst.partnerId, inst.verrickId, inst.alertGuardId})
             {
                 if (!allyId.empty())
                     if (auto* a = world_.entity(allyId))
@@ -3377,13 +4315,13 @@ void Game::wardenCampaignTick(double /*real*/)
             for (const auto& gid : inst.guardIds)
                 if (auto* g = world_.entity(gid))
                 {
-                    g->hurt = std::max(g->hurt, 50.0);
+                    g->hurt = std::max(g->hurt, 68.0);
                     g->downedLeft = 0.0;
-                    g->stamina = 48.0;
+                    g->stamina = 34.0;
                 }
-            inst.phaseAt = world_.time();
+            inst.phaseAt = nowT;
             if (conn)
-                system(conn, "Your ally pulls you clear of the volley so you can rally—mana restored, ready to counterattack!");
+                system(conn, "You catch your breath behind cover—mana restored, ready to counterattack!");
             if (!inst.guardIds.empty())
             {
                 std::vector<std::string> extra(inst.guardIds.begin() + 1, inst.guardIds.end());
@@ -3398,76 +4336,64 @@ void Game::wardenCampaignTick(double /*real*/)
             continue;
         }
 
-        // Victory! Tear down private battle instance cleanly (only deleting shared NPCs when last player leaves!)
-        const std::string origin = inst.origin;
-        const std::string oldCell = inst.cellId;
-        const std::string retCell = inst.returnCell;
-        const Vec2 retPos = inst.returnPos;
-        const std::string pId = inst.partnerId;
-        const std::string vId = inst.verrickId;
-        const auto gIds = inst.guardIds;
-
-        tutorials_.erase(pid);
+        // Victory! Keep foes downed and show the dramatic post-battle cutscene INSIDE the scene BEFORE closing!
+        for (const auto& gid : inst.guardIds)
+            if (auto* g = world_.entity(gid)) { g->downedLeft = 999.0; g->state = "downed"; g->posture = "lying"; g->hurt = 100.0; }
         world_.endTutorialBattle(pid);
         wEnsureBattleReady(world_, *player, pid);
         player->downedLeft = 0.0;
-        Vec2 land = retPos, wt{};
-        if (world_.findWalkableNear(retCell, land, wt)) land = wt;
-        world_.teleport(pid, retCell, land.x, land.y);
+        inst.playerLocked = true;
+        inst.subPhase = 3;
+        inst.phaseAt = nowT;
 
-        bool anyLeft = false;
-        if (oldCell.rfind("inst_warden_", 0) == 0 && world_.cell(oldCell))
+        if (inst.origin == "w_bridge_gorm")
         {
-            for (const Entity* e : world_.entitiesIn(oldCell))
-                if (e && !e->npc) { anyLeft = true; break; }
-            if (!anyLeft)
-            {
-                if (!pId.empty()) { parties_.releaseCompanion(pId); world_.removeInstanceNpc(pId); }
-                if (!vId.empty()) { parties_.releaseCompanion(vId); world_.removeInstanceNpc(vId); }
-                for (const auto& g : gIds) world_.removeInstanceNpc(g);
-                world_.removeInstanceCell(oldCell);
-            }
+            tutorialShowCutscene(
+                inst, "w_bridge_won", "Gorm Plankgate", inst.partnerId,
+                "/happy That answers who's nervous—Palace spies don't kick in Sump shutters for nothing! /stern Take Marshal Aldric's Black-Wax Outpost Seal and meet Royal Paw Cedric Rook in The Administrative Wing. Ready to open the Ridgemere investigation?",
+                {"Accept the Black-Wax Mandate and begin Act I: The Quiet Disappearances.",
+                 "\"Give me a moment before taking the mandate.\""});
         }
-
-        if (origin == "w_2_3_killbox")
+        else if (inst.origin == "w_2_3_killbox")
         {
-            if (auto* q = storylines_.find("warden-campaign-" + pid))
-            {
-                wMarkObDone(*q, 5, pid, now());
-                storylines_.touch(); journalViews_.erase(pid); record(StoryBook);
-            }
-            awardWardenReward(conn, pid, 10, "Survived the Royal Paw's kill-box and unmasked him.", 35);
-            recordDeed("award", {pid}, {}, retCell, "story",
-                       "survived an anti-Warden siege-crossbow ambush at Highmere and exposed Royal Paw Cedric Rook",
-                       fame::weightOf("notable"));
-            startWardenCampaignAct(conn, pid, 3, true);
+            tutorialShowCutscene(
+                inst, "w_2_3_post_loot", "", "",
+                "Silence settles over the oil-slicked snow. From the downed Net-Captain's coat you pull a wax-sealed Highmere Ambush Order signed by Royal Paw Cedric Rook's own paw—proof enough to bring down a councilor.",
+                {}, true);
         }
-        else if (origin == "w_3_2_wharf")
+        else if (inst.origin == "w_3_2_wharf")
         {
-            if (auto* q = storylines_.find("warden-campaign-" + pid))
-            {
-                wMarkObDone(*q, 2, pid, now());
-                refreshWardenCampaignMarker(*q);
-                storylines_.touch(); journalViews_.erase(pid); record(StoryBook);
-            }
-            if (conn)
-                system(conn, "PRICE I PAID: Kestrel flashes a grin as the rival wharf enforcers scatter into the fog. Finish the Heights Bell-Step and Smugglers' Sea-Cave jobs to claim the Palace undercroft keys!");
-            updateMovementModes();
-            if (conn) sendSnapshot(conn);
+            const auto* q = storylines_.find("warden-campaign-" + pid);
+            const bool threatened = q && wChoice(q, "act1_verrick") == "threatened";
+            const std::string kPost = threatened
+                ? "/happy Not bad for a silver-hemmed wolf who nearly splintered Verrick's bar! /satisfied Price One is paid—hit the Heights Bell-Step and Smugglers' Sea-Cave next for your Palace blueprints."
+                : "/happy Clean, fast, and half the rival muscle already limping for the pier! /satisfied Price One is paid—hit the Heights Bell-Step and Smugglers' Sea-Cave next for your Palace blueprints.";
+            tutorialShowCutscene(
+                inst, "w_3_2_wharf_post", "Kestrel Cinderpaw", inst.partnerId,
+                kPost,
+                {});
         }
-        else if (origin == "w_4_2_battle")
+        else if (inst.origin == "w_4_2_battle")
         {
-            if (auto* q = storylines_.find("warden-campaign-" + pid))
-            {
-                wMarkObDone(*q, 1, pid, now());
-                refreshWardenCampaignMarker(*q);
-                storylines_.touch(); journalViews_.erase(pid); record(StoryBook);
-            }
-            if (conn)
-                system(conn, "VICTORY AT NORTHGATE: Royal Paw Cedric Rook's anti-Warden guard ring shatters and Watch Sergeant Bettany Nailley snaps irons across Rook's forelegs! Return to Marshal Aldric Frosthem at Whitefang Warden Outpost to close the Reckoning.");
-            updateMovementModes();
-            if (conn) sendSnapshot(conn);
+            const auto* q = storylines_.find("warden-campaign-" + pid);
+            const std::string path = wChoice(q, "act4_path", "pups");
+            const std::string rookDefeat = path == "pups"
+                ? "/desperation You freed them—every last one... /anger Do you have any idea what the Upper Accord will do when Ridgemere stands undefended?! I built a shield—and you broke it!"
+                : "/desperation Prince Alden signed my arrest... on a mountain Warden's word?! /anger You fools will regret chaining the only wolf in this Palace willing to build a true Quickened guard!";
+            tutorialShowCutscene(
+                inst, "w_4_2_post_rook", "Royal Paw Cedric Rook", inst.guardIds.empty() ? "" : inst.guardIds[0],
+                rookDefeat,
+                {});
         }
+        else if (inst.origin == "w_side_log_sled")
+        {
+            tutorialShowCutscene(
+                inst, "w_side_log_won", "", "",
+                "With the frost-poachers sprawling in the snowdrift, you heave the intact ironbound alchemical chest and wax-wrapped Compound codices free of the splintered sled runners. Carry them straight up to Marshal Aldric at Whitefang Outpost.",
+                {}, true);
+        }
+        updateMovementModes();
+        if (conn) sendSnapshot(conn);
     }
 }
 

@@ -2346,14 +2346,15 @@ export class GameState {
     }
 
     /** Spawn unmistakable visual acoustic ripples directly from a scripted world source (e.g. Watch pounding on a door). */
-    emitScriptedSoundWave(x: number, y: number, kind: 'knock' | 'rattle' = 'knock', count = 3) {
-        const spacing = kind === 'knock' ? 0.34 : 0.18;
+    emitScriptedSoundWave(x: number, y: number, kind: 'knock' | 'rattle' | 'step' | 'bell' = 'knock', count = 3) {
+        const spacing = kind === 'knock' ? 0.34 : kind === 'bell' ? 0.42 : kind === 'step' ? 0.24 : 0.18;
+        const loudness = kind === 'knock' || kind === 'bell' ? 1.0 : kind === 'step' ? 0.48 : 0.72;
         for (let i = 0; i < count; ++i) {
             this.soundWaves.push({
                 x,
                 y,
                 bornAt: this.clock + i * spacing,
-                loudness: kind === 'knock' ? 1.0 : 0.72,
+                loudness,
                 kind,
                 alwaysVisible: true,
             });

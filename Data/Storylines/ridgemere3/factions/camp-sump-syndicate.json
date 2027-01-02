@@ -188,7 +188,7 @@
         },
         {
           "id": "s2_2_bribe",
-          "label": "2.2 Hostile Takeover: Grease the palms of the local contact (Maren Sunfield, Darek Ochre, OR Bailiff Korin Fen).",
+          "label": "2.2 Hostile Takeover: Grease the paws of the local contact (Maren Sunfield, Darek Ochre, OR Bailiff Korin Fen).",
           "on": "conversation",
           "match": {
             "target": {
@@ -928,9 +928,19 @@
         }
       ],
       "if": {
-        "test": "switch",
-        "var": "side_fence",
-        "is": false
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act1",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "side_fence",
+            "is": false
+          }
+        ]
       }
     },
     {
@@ -964,9 +974,19 @@
         }
       ],
       "if": {
-        "test": "switch",
-        "var": "side_debt",
-        "is": false
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act1",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "side_debt",
+            "is": false
+          }
+        ]
       }
     },
     {
@@ -1000,9 +1020,19 @@
         }
       ],
       "if": {
-        "test": "switch",
-        "var": "side_pits",
-        "is": false
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act1",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "side_pits",
+            "is": false
+          }
+        ]
       }
     },
     {
@@ -1148,7 +1178,7 @@
           "day": 2,
           "actor": "player-sump1",
           "target": "rm_factor_maren_sunfield",
-          "cell": "w_ridgemere_7_12"
+          "cell": "w_ridgemere_7_14"
         },
         {
           "id": "e10",

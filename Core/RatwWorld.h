@@ -1422,6 +1422,8 @@ class World
     std::map<std::string, std::set<std::pair<int, int>>> obstacles, shelters;
     // Who may go through a door into a place (Docs/Design/32, 5.2: a Chapter's rented rooms); unset, anyone may.
     std::function<bool(const std::string& who, const std::string& cell)> mayEnter;
+    // Optional per-player door unlock for active personal campaign / bridge / sidequest NPC homes (never unlocks for unrelated players).
+    std::function<bool(const std::string& who, const std::string& targetCell)> allowStoryDoor;
     // Optional intercept right before a player crosses a door (e.g., routing healer clinics into party-shared instances).
     std::function<bool(const std::string& actorId, const Door& door)> beforeDoorTransition;
     // A fighter's turn: move to a tile (crawl one, when Downed), and act: "bite", "tend", "struggle", "flee", "wait".
@@ -2864,7 +2866,7 @@ class World
     int fightPace(const Entity& e) const;           // The pace a fighter moves at: theirs, an NPC's run, or a walk.
 
   private:
-    bool playerDoorLocked(const Door& door) const;
+    bool playerDoorLocked(const Door& door, const std::string& who = {}) const;
     std::set<std::string> storyOpenDoors_;          // (setStoryOpenDoors: both sides of each.)
     std::vector<std::pair<std::string, std::string>> notices_;
     bool noticesMoved_ = false;                     // (Any of notices_ told of something moved: takeNotices.)

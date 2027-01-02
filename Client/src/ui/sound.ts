@@ -413,6 +413,25 @@ const Recipes: Record<string, (s: Sound, ctx: Ctx, at: number) => void> = {
         s.tone(ctx, at, 0.35, 0.12, 784, 784, 'sine', 0.01);
         s.tone(ctx, at + 0.09, 0.45, 0.1, 1175, 1175, 'sine', 0.01);
     },
+    // Scripted world acoustics: muffled footsteps, clinking chains, bronze alarm/abbey bell, stone latch sliding.
+    footstep: (s, ctx, at) => {
+        s.hiss(ctx, at, 0.06, 0.16, 'bandpass', [900, 420], 1.1, 0.006);
+        s.tone(ctx, at + 0.01, 0.07, 0.14, 115, 62, 'sine', 0.004);
+    },
+    chainRattle: (s, ctx, at) => {
+        s.hiss(ctx, at, 0.08, 0.18, 'highpass', [2800, 2200], 1.4, 0.004);
+        s.tone(ctx, at + 0.03, 0.09, 0.12, 1680, 1240, 'triangle', 0.003);
+        s.hiss(ctx, at + 0.11, 0.09, 0.15, 'highpass', [2600, 1900], 1.3, 0.004);
+    },
+    bellToll: (s, ctx, at) => {
+        s.tone(ctx, at, 1.35, 0.24, 220, 218, 'triangle', 0.01);
+        s.tone(ctx, at, 1.1, 0.14, 440, 438, 'sine', 0.01);
+        s.tone(ctx, at + 0.02, 0.75, 0.08, 659.25, 656, 'sine', 0.01);
+    },
+    stoneSlide: (s, ctx, at) => {
+        s.hiss(ctx, at, 0.42, 0.22, 'lowpass', [520, 260], 0.9, 0.04);
+        s.tone(ctx, at + 0.04, 0.34, 0.18, 96, 68, 'triangle', 0.03);
+    },
 };
 
 export const SoundCues = Object.keys(Recipes);

@@ -1758,6 +1758,7 @@ Result World::loadWorld(std::istream& input, const CellReader& readCell, const s
     candidate.rebuildFixtureIndex();
     candidate.talkDialectOf_ = talkDialectOf_;      // (The talk library's, set before the world loads: doc 83.)
     candidate.mayEnter = mayEnter;
+    candidate.allowStoryDoor = allowStoryDoor;
     candidate.beforeDoorTransition = beforeDoorTransition;
     candidate.realClock = realClock;
     candidate.accountOf = accountOf;

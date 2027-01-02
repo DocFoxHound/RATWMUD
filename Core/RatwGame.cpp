@@ -386,11 +386,13 @@ Game::Game(Options options)
 {
     // A Chapter's rented places are locked to all but its members and guests (doc 32, 5.2).
     world_.mayEnter = [this](const std::string& who, const std::string& cell) { return mayEnterPlace(who, cell); };
+    // Allow players on active campaign/bridge/sidequest beats to reach off-shift campaign NPCs at home without night/rain soft-locks.
+    world_.allowStoryDoor = [this](const std::string& who, const std::string& cell) { return allowCampaignHomeDoor(who, cell); };
     // Healer clinics are instanced per player / party so players share clinic scenes cleanly with zero NPC schedule loops.
     world_.beforeDoorTransition = [this](const std::string& who, const Door& d) {
-        return enterHealerInstance(who, d) || enterKnucklebonesReckoning(who, d) ||
-               enterSumpCampaignInstance(who, d) || enterKeepersCampaignInstance(who, d) ||
-               enterWardenCampaignInstance(who, d);
+        return enterKnucklebonesReckoning(who, d) || enterSumpCampaignInstance(who, d) ||
+               enterKeepersCampaignInstance(who, d) || enterWardenCampaignInstance(who, d) ||
+               enterHealerInstance(who, d);
     };
     world_.realClock = [] { return Game::now(); };                                  // (Practice's day: doc 49.)
     // A room scene starts Private in a rented place (doc 51, §5). (Residents' homes too, in the plan; but the world
@@ -406,6 +408,30 @@ Game::Game(Options options)
     };
     setSpeed(options_.speed);
     setSpeedMax(options_.speedMax);
+}
+
+bool Game::allowCampaignHomeDoor(const std::string& playerId, const std::string& targetCell) const
+{
+    auto running = [&](const std::string& id) {
+        const auto* q = storylines_.find(id);
+        return q && q->state == "running";
+    };
+    const bool sumpMain = running("sump-campaign-" + playerId);
+    const bool keepersMain = running("keepers-campaign-" + playerId) || running("keepers-bridge-" + playerId);
+    const bool wardenMain = running("warden-campaign-" + playerId) || running("warden-bridge-" + playerId);
+    if (targetCell == "rm_carrow_house")
+        return sumpMain || running("sump-side-debt-" + playerId);
+    if (targetCell == "r2_rag_end" || targetCell == "rm_gorringe_house")
+        return sumpMain;
+    if (targetCell == "rm_saltwick_house")
+        return sumpMain || running("sump-side-fence-" + playerId) ||
+               running("sump-side-debt-" + playerId) || running("sump-side-pits-" + playerId);
+    if (targetCell == "r2_anchor_yard_house" || targetCell == "r2_anchor_yard_house_up" ||
+        targetCell == "r2_gull_end" || targetCell == "r2_gull_end_top")
+        return keepersMain || running("keepers-side-confessional-" + playerId);
+    if (targetCell == "rm_rook_house_2")
+        return sumpMain || wardenMain;
+    return false;
 }
 
 Game::~Game()
@@ -6041,6 +6067,108 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
                             o.add("strength", pidx == 4 ? 3 : 2);
                             o.add("windborne", true);
                             o.add("label", pidx == 4 ? "strong scent of wet fur, brine, and iron" : "wet fur and harbour brine");
+                            sints.push(o);
+                        }
+                    }
+                }
+            }
+            // Keepers Space 2 Crypt: soot, iron-pry dust, and stale beeswax drifting east toward the broken silver-eyed seal.
+            if (view.self.cellId.rfind("inst_keepers_crypt_", 0) == 0)
+            {
+                static const std::pair<double, double> cryptTrail[] = {
+                    {10.5, 7.5}, {14.5, 7.5}, {18.5, 7.5}
+                };
+                int idx = 0;
+                for (const auto& [px, py] : cryptTrail)
+                {
+                    ++idx;
+                    auto o = Value::object();
+                    o.add("id", "keepers_crypt_scent_" + std::to_string(idx));
+                    o.add("kind", idx == 3 ? "quarry_scent" : "trail_scent");
+                    o.add("x", px);
+                    o.add("y", py);
+                    o.add("strength", idx == 3 ? 3 : 2);
+                    o.add("windborne", true);
+                    o.add("label", idx == 3 ? "freshly pried limestone, lamp-soot, and snapped beeswax" : "stale beeswax and wet iron-pry dust");
+                    sints.push(o);
+                }
+            }
+            // Keepers Bridge: red wax-cord & soot scent trail leading from Records Square to the Heights Bell-Step.
+            if (view.self.cellId == "w_ridgemere_1_1")
+            {
+                if (const auto* bq = storylines_.find("keepers-bridge-" + view.self.id);
+                    bq && bq->state == "running" && !bq->steps.empty() && bq->steps[0].objectives.size() >= 2 &&
+                    bq->steps[0].objectives[0].done() && !bq->steps[0].objectives[1].done())
+                {
+                    static const std::pair<double, double> kBridgeTrail[] = {
+                        {102.5, 132.5}, {110.5, 125.5}, {118.0, 118.0}
+                    };
+                    int idx = 0;
+                    for (const auto& [px, py] : kBridgeTrail)
+                    {
+                        ++idx;
+                        const double d = std::hypot(px - view.self.position.x, py - view.self.position.y);
+                        if (d <= (pulseActive ? 54.0 : 38.0))
+                        {
+                            auto o = Value::object();
+                            o.add("id", "keepers_bridge_scent_" + std::to_string(idx));
+                            o.add("kind", idx == 3 ? "quarry_scent" : "trail_scent");
+                            o.add("x", px);
+                            o.add("y", py);
+                            o.add("strength", idx == 3 ? 3 : 2);
+                            o.add("windborne", true);
+                            o.add("label", idx == 3 ? "melted red sealing-wax, crypt soot, and torn linen" : "damp crypt soot and beeswax");
+                            sints.push(o);
+                        }
+                    }
+                }
+            }
+            // Warden Space 2 Whitefang Pass: frightened Quickened ozone, poppy-sedative, and palace lavender drifting northwest.
+            if (view.self.cellId.rfind("inst_warden_pass_", 0) == 0)
+            {
+                static const std::pair<double, double> passTrail[] = {
+                    {28.5, 16.0}, {21.5, 15.2}, {13.5, 14.5}
+                };
+                int idx = 0;
+                for (const auto& [px, py] : passTrail)
+                {
+                    ++idx;
+                    auto o = Value::object();
+                    o.add("id", "warden_pass_scent_" + std::to_string(idx));
+                    o.add("kind", idx == 3 ? "quarry_scent" : "trail_scent");
+                    o.add("x", px);
+                    o.add("y", py);
+                    o.add("strength", idx == 3 ? 3 : 2);
+                    o.add("windborne", true);
+                    o.add("label", idx == 3 ? "sharp Quickened ozone, sweet poppy-sedative, and palace lavender" : "cold iron-net oil and poppy-smoke on the snow");
+                    sints.push(o);
+                }
+            }
+            // Warden Bridge: poppy-sedative and palace lavender wagon-rut trail approaching Northgate.
+            if (view.self.cellId == "w_ridgemere_1_0")
+            {
+                if (const auto* wq = storylines_.find("warden-bridge-" + view.self.id);
+                    wq && wq->state == "running" && !wq->steps.empty() && !wq->steps[0].objectives.empty() &&
+                    !wq->steps[0].objectives[0].done())
+                {
+                    static const std::pair<double, double> wBridgeTrail[] = {
+                        {104.5, 134.5}, {104.5, 142.0}, {104.5, 149.5}
+                    };
+                    int idx = 0;
+                    for (const auto& [px, py] : wBridgeTrail)
+                    {
+                        ++idx;
+                        const double d = std::hypot(px - view.self.position.x, py - view.self.position.y);
+                        if (d <= (pulseActive ? 54.0 : 38.0))
+                        {
+                            auto o = Value::object();
+                            o.add("id", "warden_bridge_scent_" + std::to_string(idx));
+                            o.add("kind", idx == 3 ? "quarry_scent" : "trail_scent");
+                            o.add("x", px);
+                            o.add("y", py);
+                            o.add("strength", idx == 3 ? 3 : 2);
+                            o.add("windborne", true);
+                            o.add("label", idx == 3 ? "sweet poppy-sedative, quicklime, and palace lavender" : "fresh iron-rimmed wagon oil and poppy-smoke");
                             sints.push(o);
                         }
                     }

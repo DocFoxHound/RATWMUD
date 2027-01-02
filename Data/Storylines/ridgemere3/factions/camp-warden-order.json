@@ -349,7 +349,10 @@
           "on": "foe defeated",
           "match": {
             "target": "royal_paw_ring"
-          }
+          },
+          "after": [
+            "w4_1_choice_pups_or_king"
+          ]
         },
         {
           "id": "w4_2_marshal",
@@ -375,10 +378,10 @@
         {
           "kind": "item.give",
           "player": "$actor",
-          "item": "warden_cloak",
+          "item": "silver_tail_ring",
           "quantity": 1,
-          "tag": "warden_reckoning_cloak",
-          "name": "Silver-Hemmed Cloak of the Reckoning",
+          "tag": "warden_signet",
+          "name": "Silver-Hemmed Signet of Whitefang",
           "keep": true
         },
         {
@@ -621,8 +624,8 @@
             "foe": "paw_crossbow_killbox",
             "name": "Anti-Warden Crossbow Ambush",
             "cell": "w_ridgemere_6_1",
-            "x": 120,
-            "y": 120,
+            "x": 139,
+            "y": 106,
             "strength": "fierce",
             "band": 3,
             "stance": "waits",
@@ -711,8 +714,8 @@
             "foe": "wharf_rival_enforcers",
             "name": "Rival Wharf Enforcers",
             "cell": "w_ridgemere_0_1",
-            "x": 122,
-            "y": 126,
+            "x": 218,
+            "y": 118,
             "strength": "tough",
             "band": 2,
             "stance": "waits",
@@ -805,8 +808,8 @@
             "foe": "royal_paw_ring",
             "name": "Royal Paw's Anti-Warden Guard",
             "cell": "w_ridgemere_1_0",
-            "x": 120,
-            "y": 124,
+            "x": 104,
+            "y": 149,
             "strength": "champion",
             "band": 4,
             "stance": "waits",
@@ -894,8 +897,8 @@
             "foe": "royal_paw_ring",
             "name": "Royal Paw's Anti-Warden Guard",
             "cell": "w_ridgemere_1_0",
-            "x": 120,
-            "y": 124,
+            "x": 104,
+            "y": 149,
             "strength": "champion",
             "band": 4,
             "stance": "waits",
@@ -993,9 +996,19 @@
         }
       ],
       "if": {
-        "test": "switch",
-        "var": "side_maverick",
-        "is": false
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act1",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "side_maverick",
+            "is": false
+          }
+        ]
       }
     },
     {
@@ -1028,9 +1041,19 @@
         }
       ],
       "if": {
-        "test": "switch",
-        "var": "side_census",
-        "is": false
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act1",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "side_census",
+            "is": false
+          }
+        ]
       }
     },
     {
@@ -1063,9 +1086,19 @@
         }
       ],
       "if": {
-        "test": "switch",
-        "var": "side_logistics",
-        "is": false
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act1",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "side_logistics",
+            "is": false
+          }
+        ]
       }
     }
   ],

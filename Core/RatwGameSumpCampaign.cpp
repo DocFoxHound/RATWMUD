@@ -81,6 +81,22 @@ bool walkNpcToward(World& world, Entity& e, Vec2 goal, double speed, double dt)
     return dist <= step + 0.1;
 }
 
+void sRepositionFoesNear(World& world, const Entity& player, const std::vector<std::string>& foeIds)
+{
+    int i = 0;
+    for (const auto& fid : foeIds)
+    {
+        auto* f = world.entity(fid);
+        if (!f) continue;
+        Vec2 want{player.position.x + 2.2, player.position.y + (i == 0 ? -0.6 : 0.9)}, spot{};
+        if (world.findWalkableNear(player.cellId, want, spot))
+            f->position = spot;
+        f->cellId = player.cellId;
+        f->facing = std::atan2(player.position.y - f->position.y, player.position.x - f->position.x);
+        ++i;
+    }
+}
+
 std::string choiceOf(const storylines::Storyline* q, const char* key, const std::string& fallback = {})
 {
     if (!q || !q->choices.isObject())
@@ -196,7 +212,6 @@ void Game::awardSumpReward(Connection* c, const std::string& playerId, int stand
                            const std::string& itemName, const std::string& titleText)
 {
     (void)itemTag;
-    (void)itemName;
     if (standingDelta != 0)
     {
         json::Value p = json::Value::object();
@@ -204,6 +219,12 @@ void Game::awardSumpReward(Connection* c, const std::string& playerId, int stand
         p.add("points", standingDelta);
         p.add("reason", reason);
         applyStoryReward("standing.adjust", playerId, p);
+        if (auto* e = world_.entity(playerId))
+        {
+            e->factionStanding["sump_syndicate"] = std::clamp(e->factionStanding["sump_syndicate"] + double(standingDelta), -100.0, 100.0);
+            characters_[playerId] = *e;
+            record(Character, playerId);
+        }
     }
     if (copperBonus > 0)
     {
@@ -225,8 +246,10 @@ void Game::awardSumpReward(Connection* c, const std::string& playerId, int stand
     {
         if (world_.society().canCreate(playerId, itemId, 1))
         {
-            world_.society().create(playerId, itemId, 1, "sump campaign reward");
+            world_.society().create(playerId, itemId, 1, itemName.empty() ? "sump campaign reward" : itemName);
             record(Economy, playerId);
+            if (c && !itemName.empty())
+                system(c, "Received: " + itemName + ".");
         }
     }
     if (!titleText.empty())
@@ -324,11 +347,11 @@ void Game::startSumpCampaignAct(Connection* c, const std::string& playerId, int 
         q->title = "Sump Syndicate — Act II: Expanding the Territory";
         q->premise = "Promoted to Syndicate Lieutenant, you are muscling the Sump Syndicate out into the outlying towns—until Ridgemere's Royal Paw calls in his protection debt.";
         st.title = "Act II: Expanding the Territory";
-        st.text = "Lead Kestrel Cinderpaw out to " + townName + ", drive out the freelance smugglers working the back roads, grease the palms of " + contactName + " to set up a front business, and answer any summons from the Palace.";
+        st.text = "Lead Kestrel Cinderpaw out to " + townName + ", drive out the freelance smugglers working the back roads, buy the silence of " + contactName + " to set up a front business, and answer any summons from the Palace.";
         st.marker = sumpLandmarkMarker(townPoi, "2.1 Scout expansion turf: " + townName, 36.0);
         addOb("2.1 Picking the Turf: Search " + townName + " to scout the local smuggling ring.");
         addOb("2.2 Hostile Takeover: Defeat the independent turf smugglers alongside Kestrel Cinderpaw.");
-        addOb("2.2 Hostile Takeover: Set up your front and grease the palms of " + contactName + ".");
+        addOb("2.2 Hostile Takeover: Set up your front and buy the silence of " + contactName + ".");
         addOb("2.3 The Royal Paw's Leash: Enter The Administrative Wing to answer Royal Paw Cedric Rook's summons.");
     }
     else if (act == 3)
@@ -404,7 +427,7 @@ void Game::refreshSumpCampaignMarker(storylines::Storyline& q)
         if (!obDone(&q, 0) || !obDone(&q, 1))
             st.marker = sumpLandmarkMarker(townPoi, "2.1-2.2 Hostile Takeover (" + townLabelOf(town) + ")", 32.0);
         else if (!obDone(&q, 2))
-            st.marker = sumpNpcMarker(contactId, "2.2 Grease palms: " + contactName, 20.0);
+            st.marker = sumpNpcMarker(contactId, "2.2 Set up front: " + contactName, 20.0);
         else if (!obDone(&q, 3))
             st.marker = {"w_ridgemere_1_1", "2.3 Answer Royal Paw Cedric Rook (Administrative Wing)", 109.5, 146.5, 12.0};
     }
@@ -518,7 +541,7 @@ bool Game::trySumpCampaignTalk(Connection* c, const std::string& playerId, const
                 "/surprise Oh—you're wearing Knucklebones chalk on your sleeve. /anxious Look, tell Verrick my cart axle snapped twice on the north grade this week. I've barely got enough copper to pay the orchard wagon—can't you give me until Moonday?",
                 {"Lean across her stall: \"Verrick doesn't eat excuses. Pay the protection coin now.\"",
                  canCover ? "Quietly put ten copper of your own onto her slate: \"I'll cover your week, Orla. Just keep your ears open for me.\""
-                          : "Quietly mark her slate paid out of your own cut: \"I'll cover your week, Orla. Just keep your ears open for me.\""},
+                          : "Quietly dock ten copper from your own Syndicate cut: \"I'll cover your week, Orla. Just keep your ears open for me.\""},
                 false, npcId);
             return true;
         }
@@ -565,10 +588,15 @@ bool Game::trySumpCampaignTalk(Connection* c, const std::string& playerId, const
                                                                : "rm_factor_maren_sunfield";
             if (npcId == wantContact)
             {
+                const std::string townPrompt = town == "ochre"
+                    ? "/surprise Word travels fast along the red canyon—I heard someone just ran Vex's toll-fangs out of the rock-shelter. /doubt Let me guess: the Sump Syndicate wants room inside my ore wagons and a blind eye past the canyon gate?"
+                    : town == "fenshore"
+                        ? "/surprise Word travels fast over the peat—I heard someone just sent Mire-Tooth's skiff crew running into the reeds. /doubt Let me guess: the Sump Syndicate wants a dry marsh landing for unmarked crates and my bailiff's stamp looking the other way?"
+                        : "/surprise Word travels fast across the orchards—I heard someone just ran Skarn's raiders off the hillside apiary. /doubt Let me guess: the Sump Syndicate wants a quiet cider-shed for unmarked crates and a blind eye when the tax clerk passes through?";
                 startSumpScene(
                     c, playerId, "sump_2_2_bribe", "Act II: Setting the Front",
                     npc->name, npcId,
-                    "/surprise Word travels fast—I heard someone just ran Skarn's freelance smugglers right off the road. /doubt Let me guess: the Sump Syndicate wants a quiet back shed for unmarked crates and a blind eye when the tax clerk rides through?",
+                    townPrompt,
                     {"Offer a clean monthly cut of the Syndicate's profits to run the front together.",
                      "Flash Verrick's black coin and Dagny's Watch seal: \"Look the other way and nobody's wagons burn.\""},
                     false, npcId);
@@ -578,6 +606,12 @@ bool Game::trySumpCampaignTalk(Connection* c, const std::string& playerId, const
         // Fallback Talk on Cedric Rook if player is already inside live Administrative Wing for Act 2.3:
         if (npcId == "rmx_cedric_rook" && obDone(q, 2) && !obDone(q, 3))
         {
+            Door synthetic;
+            synthetic.cellId = "w_ridgemere_1_1";
+            synthetic.targetCell = "r2_the_administrative_wing";
+            synthetic.arrival = {23.5, 4.5};
+            if (enterSumpCampaignInstance(playerId, synthetic))
+                return true;
             startSumpScene(
                 c, playerId, "sump_2_3_leash", "Act II: The Royal Paw's Leash",
                 npc->name, npcId,
@@ -600,10 +634,13 @@ bool Game::trySumpCampaignTalk(Connection* c, const std::string& playerId, const
     {
         if (npcId == "rm_corra_slagmore" && !obDone(q, 0))
         {
+            const std::string dagNote = choiceOf(q, "dagny") == "setup"
+                ? "/anger First Sergeant Ropeley goes white-muzzled over a planted House ring, now you waltz up to my desk with Syndicate ink on your paws. "
+                : "/stern First Sergeant Ropeley starts turning blind eyes on the south docks, now you waltz up to my desk with Syndicate ink on your paws. ";
             startSumpScene(
                 c, playerId, "sump_3_1_corra", "Act III: The Gaps in the Wall",
                 npc->name, npcId,
-                "/stern You've got nerve walking up to the Watch Commander with Syndicate ink on your paws. /indignant Speak fast before I have two corporals throw you in the holding cells.",
+                dagNote + "/indignant Speak fast before I have two corporals throw you in the holding cells.",
                 {"Slide Royal Paw Cedric Rook's wax-sealed order across: \"Two-hour gap on the south Wharf watch tonight. His seal, not mine.\"",
                  "Lower your voice: \"Cedric Rook is using his seal to pull your patrols off the Wharf. Leave the gap—and keep a copy of his order.\""},
                 false, npcId);
@@ -611,10 +648,16 @@ bool Game::trySumpCampaignTalk(Connection* c, const std::string& playerId, const
         }
         if (npcId == "rm_dagny_rustcot" && obDone(q, 0) && !obDone(q, 1))
         {
+            const std::string spice = choiceOf(q, "spice", "flip");
+            const std::string spiceEcho = spice == "poison"
+                ? "/indignant You're the runner who smelled of night-rot when my spice berths got quarantined—now waving a Palace ribbon?! "
+                : spice == "rough"
+                    ? "/indignant You're the Sump muscle who wrecked a factor's tally-boards right outside my door—now waving a Palace ribbon?! "
+                    : "/indignant Another slick Sump runner turning my berth slips inside out—and now waving a Palace ribbon?! ";
             startSumpScene(
                 c, playerId, "sump_3_1_rustcot", "Act III: Tariff Muscle",
                 npc->name, npcId,
-                "/indignant Another runner waving a Palace ribbon? /stern Half the berths on Timberland Wharf are already backed up to the sea wall—what does the Administrative Wing want now?",
+                spiceEcho + "/stern Half the berths on Timberland Wharf are already backed up to the sea wall. What does the Administrative Wing want now?",
                 {"Drop the Royal Paw's writ on her ledger: \"Double the import tariffs on House Grayrock's wine barges by sundown.\"",
                  "Lean in quietly: \"Sign the tariff hike for Cedric Rook now—and I'll make sure your Wharf clerks get tipped before the storm hits.\""},
                 false, npcId);
@@ -622,11 +665,17 @@ bool Game::trySumpCampaignTalk(Connection* c, const std::string& playerId, const
         }
     }
 
-    // Act IV fallback Talk handlers (if player is already inside live Admin Wing / Knucklebones):
+    // Act IV fallback Talk handlers (route cleanly into private instanced Admin Wing / Knucklebones!):
     if (act == 4)
     {
         if (npcId == "rmx_cedric_rook" && obDone(q, 1) && !obDone(q, 2))
         {
+            Door synthetic;
+            synthetic.cellId = "w_ridgemere_1_1";
+            synthetic.targetCell = "r2_the_administrative_wing";
+            synthetic.arrival = {23.5, 4.5};
+            if (enterSumpCampaignInstance(playerId, synthetic))
+                return true;
             startSumpScene(
                 c, playerId, "sump_4_2_corner", "Act IV: The Cornered Rat",
                 npc->name, npcId,
@@ -643,11 +692,18 @@ bool Game::trySumpCampaignTalk(Connection* c, const std::string& playerId, const
         }
         if (npcId == "rm_sump_broker_verrick" && obDone(q, 2) && !obDone(q, 3))
         {
+            Door synthetic;
+            synthetic.cellId = "w_ridgemere_0_1";
+            synthetic.targetCell = "r2_the_knucklebones";
+            synthetic.arrival = {1.5, 10.5};
+            if (enterSumpCampaignInstance(playerId, synthetic))
+                return true;
             const bool hadPip = findPip != nullptr;
+            const std::string townName = townLabelOf(choiceOf(q, "town", "sunfields"));
             startSumpScene(
                 c, playerId, "sump_4_3_finale", "Act IV: The Free Passage Act",
                 npc->name, npcId,
-                "/happy Look at this parchment—still warm from the Royal Secretary's wax! /satisfied The *Municipal Commerce & Transit Reform Act* passed the council an hour ago. Every single Watch search-and-seizure warrant in the Sump and your outlying town? Dead on the page.",
+                "/happy Look at this parchment—still warm from the Royal Secretary's wax! /satisfied Every single Watch search-and-seizure warrant in the Sump and " + townName + "? Dead on the page.",
                 {hadPip ? "Raise a mug: \"For Pip—and for the Sump.\""
                         : "Raise a mug: \"To the Sump—and our own terms.\"",
                  "\"Cedric Rook thought he held our leash. Now we own the pen.\""},
@@ -668,11 +724,15 @@ bool Game::trySumpCampaignTalk(Connection* c, const std::string& playerId, const
         // Priority 1: Fighting Pits payout turn-in
         if (auto* pq = storylines_.find("sump-side-pits-" + playerId); pq && pq->state == "running" && obDone(pq, 1) && !obDone(pq, 2))
         {
+            const bool rigged = choiceOf(pq, "pit_rig") == "rigged";
+            const std::string pitLine = rigged
+                ? "/amused Brack was swinging at ghosts by the third round—Kestrel's drowsy herb never misses! /satisfied Half the wharf crews lost their purses betting against you. Here's forty-five copper from the pot, Pit-Champion."
+                : "/happy Took Brack down straight in the chalk ring without touching his water-gourd?! /satisfied Half the wharf crews lost their purses betting against you—here's forty-five copper from the pot, Pit-Champion!";
             startSumpScene(
                 c, playerId, "sump_side_pits_payout", "Underworld Job: The Sump Fighting Pits",
                 npc->name, npcId,
-                "/happy The whole Sump's buzzing about what you did in the chalk ring! /satisfied Half the dockhands lost their purses betting against you—here's forty-five copper from the pot, Pit-Champion.",
-                {"Claim your winnings."},
+                pitLine,
+                {},
                 false, npcId);
             return true;
         }
@@ -681,11 +741,15 @@ bool Game::trySumpCampaignTalk(Connection* c, const std::string& playerId, const
         auto* fq = storylines_.find(fqId);
         if (fq && fq->state == "running" && obDone(fq, 0) && !obDone(fq, 1))
         {
+            const bool tookExtra = choiceOf(fq, "fence_how") == "extra";
+            const std::string fenceLine = tookExtra
+                ? "/surprise You lifted the estate lockbox *and* Grayrock's private wine-shipment ledger right under the groundsman's muzzle?! /happy Velvet paws indeed—here's fifty copper and a name the Sump won't forget."
+                : "/happy Not even a scratch on the brass clasp, and the Grayrock groundsman never heard a pawstep! /satisfied Here's thirty-five copper and a name the Sump won't forget.";
             startSumpScene(
                 c, playerId, "sump_side_fence_turnin", "Underworld Job: The Fence's Wishlist",
                 npc->name, npcId,
-                "/happy Not even a scratch on the brass clasp! /satisfied You've got velvet paws, runner. Here's your cut—thirty-five copper and a good word in the Syndicate books.",
-                {"Pocket the thirty-five copper."},
+                fenceLine,
+                {},
                 false, npcId);
             return true;
         }
@@ -778,15 +842,27 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
     auto* q = storylines_.find(qId);
     const int act = q && q->state == "running" ? sumpActOf(q) : 0;
 
-    // Act 1.1: Search/Examine The Heights Bell-Step -> lift the snooty merchant's signet ring!
+    // Act 1.1: Search/Examine The Heights Bell-Step -> live House Factor + 2-beat stealth choice!
     if (act == 1 && lmId == "poi_heights_bell_step" && !obDone(q, 0) && (action == "search_poi" || action == "examine_poi"))
     {
+        auto* player = world_.entity(playerId);
+        const std::string hfId = "inst_sump_heights_factor_" + playerId;
+        if (player && !world_.entity(hfId))
+        {
+            Vec2 fSpot{};
+            if (!world_.findWalkableNear(player->cellId, {player->position.x + 1.5, player->position.y - 0.5}, fSpot))
+                fSpot = player->position;
+            auto& hf = world_.addInstanceNpc(hfId, "House Grayrock Factor", player->cellId, fSpot, 3.14159,
+                                             campaignWolfLook(hfId, false, true, "male"));
+            hf.description = "A velvet-collared House factor sneering down at the bronze bell-post's petition list.";
+        }
         startSumpScene(
             c, playerId, "sump_1_1_ring", "Act I: Street Tax",
-            "", "",
-            "A velvet-collared House factor pauses beside the bronze bell-post to sneer at a petition list. You brush past his shoulder in the drizzle—one clean flick of your claws and his heavy silver signet ring drops silently into your satchel.",
-            {"Slip away toward Market Square to find Orla Rainworth."},
-            true);
+            "House Grayrock Factor", hfId,
+            "/indignant Ridiculous—half these Commons petitions aren't even sealed in proper beeswax! /normal Stand back, Sump-fur, you're dripping rain on my cloak.",
+            {"Brush past his shoulder as the bronze bell hums—lift the silver signet clean off his cuff.",
+             "Bump his ink-satchel so his petitions scatter, then palm the signet ring while he scrambles."},
+            false, hfId);
         return true;
     }
 
@@ -853,9 +929,20 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
             k.leaderId = playerId;
             k.pace = 3;
         }
+        const std::string bossName = town == "ochre" ? "Vex, Canyon Toll-Fang"
+                                   : town == "fenshore" ? "Mire-Tooth, Bog Skiff-Captain"
+                                                        : "Skarn, Orchard Raider";
+        const std::string mateName = town == "ochre" ? "Red-Canyon Lookout"
+                                   : town == "fenshore" ? "Peat-Skiff Oarsman"
+                                                        : "Hillside Cart-Guard";
+        const std::string bossTaunt = town == "ochre"
+            ? "/anger Hold it right there, city-rats! /cruel Think the Sump Syndicate can waltz down Ochre Canyon and steal our toll-rock without bleeding for it?!"
+            : town == "fenshore"
+                ? "/anger Hold it right there, city-rats! /cruel Think the Sump Syndicate can claim our Fenshore landing and push our skiffs out of the reeds?!"
+                : "/anger Hold it right there, city-rats! /cruel Think the Sump Syndicate can waltz into Sunfields and swallow our orchard roads without bleeding for it?!";
         if (!world_.entity(bId))
         {
-            auto& b = world_.addInstanceNpc(bId, "Skarn, Turf Smuggler", cell, bSpot, 3.14159,
+            auto& b = world_.addInstanceNpc(bId, bossName, cell, bSpot, 3.14159,
                                             campaignWolfLook(bId, false, false, "male"));
             b.description = "A scarred freelance smuggler defending his rural stash with a heavy cudgel.";
             b.hurt = 25.0;
@@ -863,9 +950,9 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
         }
         if (!world_.entity(mId))
         {
-            auto& m = world_.addInstanceNpc(mId, "Freelance Smuggler", cell, mSpot, 3.14159,
+            auto& m = world_.addInstanceNpc(mId, mateName, cell, mSpot, 3.14159,
                                             campaignWolfLook(mId, false, false, "male"));
-            m.description = "A wiry road-smuggler backing up Skarn.";
+            m.description = "A wiry local smuggler backing up his boss.";
             m.hurt = 40.0;
             m.pace = 3;
         }
@@ -887,10 +974,10 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
         player->facing = std::atan2(bSpot.y - player->position.y, bSpot.x - player->position.x);
 
         tutorialShowCutscene(
-            inst, "sump_2_2_boss_0", "Skarn, Turf Smuggler", bId,
-            "/anger Hold it right there, city-rats! /cruel Think the Sump Syndicate can waltz out of Ridgemere and swallow our road without bleeding for it?!",
+            inst, "sump_2_2_boss_0", bossName, bId,
+            bossTaunt,
             {"Signal Kestrel and crush them both right here.",
-             "Offer Skarn's crew a cut to fold under the Syndicate banner (thins the fight)."});
+             "Offer his second a clean cut to fold under the Syndicate banner (thins the fight)."});
         tutorials_[playerId] = std::move(inst);
         updateMovementModes();
         if (c)
@@ -915,24 +1002,25 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
         }
         startSumpScene(
             c, playerId, "sump_3_2_cargo", "Act III: The Unspeakable Cargo",
-            "Kestrel Cinderpaw", kId,
-            "/surprise Wait—pull that canvas back. /fear Bright One preserve us... it isn't contraband coin. It's a bound pup—a *Quickened* pup! /anger Cedric Rook is trafficking Quickened young straight to his Palace undercroft and hanging the Warden Order's wrath right over our necks!",
-            {"Skim a wax-stamped copy of Cedric Rook's signed delivery orders before the wagon arrives.",
-             "Secretly rub Warden silver-moss onto the pup's cloak so the Wardens can trace Cedric Rook.",
-             "Seal the crate coldly and say nothing—leave zero trace back to the Sump."},
-            false, kId);
+            "", "",
+            "You peel back the oilcloth beside the ditch-buried bell clapper. Inside the slatted crate—not coin, not wine—lies a shivering young wolf, forelegs and hind paws bound in hemp, smelling sharp with sweet poppy-sedative and unmistakable Quickened ozone.",
+            {},
+            true, kId);
         return true;
     }
 
-    // Act 3.3 I: Records Office corrupt priest letters
+    // Act 3.3 I: Records Office corrupt priest letters (2-beat atmospheric stealth beat!)
     if (act == 3 && lmId == "poi_hq_old_stones" && obDone(q, 2) && !obDone(q, 3))
     {
         startSumpScene(
             c, playerId, "sump_3_3_records", "Act III: Flipping the Board I",
             "", "",
-            "Beneath a stack of barrow rubbings at The Records Office sits a ciphered packet sealed in Royal Secretary wax—private correspondence between Cedric Rook and a corrupt Concord prelate covering up missing tithe funds and quiet transfers into the Palace undercroft.",
-            {"Pocket the corrupt priest letters for the treason dossier."},
+            "Candle-tallow drips onto ancient barrow rubbings as quiet footsteps fade down the Records Office aisle. Beneath a false stack of parchment sits a ciphered packet sealed in Royal Secretary wax—letters between Cedric Rook and a corrupt Concord prelate covering up missing tithe silver.",
+            {"Slip the original packet cleanly into your satchel.",
+             "Copy the seals and leave a decoy blank so Cedric won't notice right away."},
             true);
+        if (auto it = tutorials_.find(playerId); it != tutorials_.end())
+            tutorialTriggerSound(it->second, "doorRattle", false);
         return true;
     }
 
@@ -960,15 +1048,18 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
         return true;
     }
 
-    // Act 3.3 III: Palace Undercroft Grate — embezzlement ledgers
+    // Act 3.3 III: Palace Undercroft Grate — embezzlement ledgers (2-beat tension + audio cue!)
     if (act == 3 && lmId == "poi_palace_undercroft_grate" && obDone(q, 2) && !obDone(q, 5))
     {
         startSumpScene(
             c, playerId, "sump_3_3_vault", "Act III: Flipping the Board III",
             "", "",
-            "Your Knucklebones Master Skeleton Key clicks silently in the bronze cabinet latch beside the undercroft grate. Beneath a false floor sit duplicate Palace Logistics seals and Cedric Rook's real embezzlement ledgers—every stolen House tariff accounted to the penny.",
-            {"Copy the ledgers and slip quietly away from the grate."},
+            "Your Knucklebones Master Skeleton Key clicks softly in the bronze cabinet latch beside the undercroft grate. Beneath a false cedar tray lie duplicate Palace Logistics seals and Cedric Rook's private embezzlement ledgers—while faint, frightened whimpers drift up from the stone cells far below.",
+            {"Copy the embezzlement ledgers and jam the grate latch open a hair for later.",
+             "Copy the embezzlement ledgers cleanly and relock the tray without a sound."},
             true);
+        if (auto it = tutorials_.find(playerId); it != tutorials_.end())
+            tutorialTriggerSound(it->second, "stoneSlide", false);
         return true;
     }
 
@@ -1004,6 +1095,10 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
         if (!world_.findWalkableNear(cell, {player->position.x + 2.8, player->position.y + 1.0}, e2Spot))
             e2Spot = e1Spot;
 
+        const std::string dagHow = choiceOf(q, "dagny", "bribe");
+        const bool dagFights = (dagHow != "setup");
+        const auto* dq = storylines_.find("sump-side-debt-" + playerId);
+        const bool orlaWarned = (choiceOf(q, "orla") == "loyal") || (dq && choiceOf(dq, "debt_how") == "recruit");
         if (!world_.entity(kId))
         {
             auto& k = world_.addInstanceNpc(kId, "Kestrel Cinderpaw", cell, kSpot, 0.0, kLook);
@@ -1015,7 +1110,8 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
         {
             auto& d = world_.addInstanceNpc(dId, "Sergeant Dagny Ropeley", cell, dSpot, 0.0, dLook);
             d.description = "Your compromised Watch sergeant, keeping regular patrols turned away from the courtyard.";
-            d.leaderId = playerId;
+            if (dagFights)
+                d.leaderId = playerId;
             d.pace = 3;
         }
         if (!world_.entity(a1))
@@ -1023,7 +1119,7 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
             auto& e = world_.addInstanceNpc(a1, "Royal Paw's Night-Knife", cell, e1Spot, 3.14159,
                                             campaignWolfLook(a1, false, true, "male"));
             e.description = "An unbadged Palace enforcer carrying oil-soaked rags and a dark iron blade.";
-            e.hurt = 22.0;
+            e.hurt = orlaWarned ? 40.0 : (dagHow == "bribe" ? 30.0 : 22.0);
             e.pace = 3;
         }
         if (!world_.entity(a2))
@@ -1031,13 +1127,12 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
             auto& e = world_.addInstanceNpc(a2, "Palace Arsonist", cell, e2Spot, 3.14159,
                                             campaignWolfLook(a2, false, false, "male"));
             e.description = "A hired arsonist sent by Cedric Rook to burn the Sump Syndicate to ash.";
-            e.hurt = 35.0;
+            e.hurt = orlaWarned ? 50.0 : (dagHow == "bribe" ? 42.0 : 35.0);
             e.pace = 3;
         }
 
-        const bool orlaWarned = choiceOf(q, "orla") == "loyal";
         const std::string warnLine = orlaWarned
-            ? "/alert Orla's runner got word to us just in time! /anger Cedric Rook sent his unbadged Night-Knives with oil flasks to burn the Sump down—good thing Dagny's here holding the street corner!"
+            ? "/alert Orla's runner got word to us ten minutes early! /satisfied We soaked their oil-packs before they even crossed the alley—now finish Cedric Rook's Night-Knives!"
             : "/alert Torches in the alley! /anger Cedric Rook sent his unbadged Night-Knives with oil flasks to burn the Sump down—hold the courtyard with us!";
 
         TutorialInstance inst;
@@ -1057,6 +1152,7 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
         player->velocity = {};
         player->path.clear();
         player->facing = std::atan2(e1Spot.y - player->position.y, e1Spot.x - player->position.x);
+        tutorialTriggerSound(inst, "doorKnock", true, e1Spot.x, e1Spot.y);
         tutorialShowCutscene(inst, "sump_4_1_rally", "Kestrel Cinderpaw", kId, warnLine);
         tutorials_[playerId] = std::move(inst);
         updateMovementModes();
@@ -1065,18 +1161,32 @@ bool Game::onSumpCampaignPoi(Connection* c, const std::string& playerId, const s
         return true;
     }
 
-    // Sidequest 1: The Fence's Wishlist — Grayrock Hedgerow Signal-Cache
+    // Sidequest 1: The Fence's Wishlist — Grayrock Hedgerow Signal-Cache (live groundsman + 2-beat stealth choice!)
     if (lmId == "poi_grayrock_watch_cache")
     {
         const std::string sqId = "sump-side-fence-" + playerId;
         if (auto* sq = storylines_.find(sqId); sq && sq->state == "running" && !obDone(sq, 0))
         {
+            auto* player = world_.entity(playerId);
+            const std::string gId = "inst_sump_grayrock_guard_" + playerId;
+            if (player && !world_.entity(gId))
+            {
+                Vec2 gSpot{};
+                if (!world_.findWalkableNear(player->cellId, {player->position.x + 2.8, player->position.y - 1.2}, gSpot))
+                    gSpot = player->position;
+                auto& g = world_.addInstanceNpc(gId, "Grayrock Estate Groundsman", player->cellId, gSpot, 0.4,
+                                                campaignWolfLook(gId, false, false, "male"));
+                g.description = "A lantern-bearing Grayrock groundsman scanning the cliffside hedgerow.";
+            }
             startSumpScene(
                 c, playerId, "sump_side_fence_loot", "Underworld Job: The Fence's Wishlist",
                 "", "",
-                "Tucked beneath the thorny cliff hedgerow sits a lacquered noble estate lockbox wrapped in oiled linen. You slip the lock cleanly without waking the Grayrock groundskeepers.",
-                {"Stow the lockbox and head back to Karin Ashgate at The Knucklebones."},
-                true);
+                "Lantern-light sweeps across the wet thorns as a Grayrock groundsman paces past the cliff wall. Beneath the roots sits Karin's lacquered estate lockbox—and tucked right beside it, an unlocked pouch holding House Grayrock's private wine-shipment tally.",
+                {"Take only the lacquered lockbox and melt back into the fog cleanly.",
+                 "Risk an extra heartbeat to lift the private wine-shipment ledger as well (+15c bonus)."},
+                true, gId);
+            if (auto it = tutorials_.find(playerId); it != tutorials_.end())
+                tutorialTriggerSound(it->second, "footstep", false);
             return true;
         }
     }
@@ -1418,6 +1528,7 @@ void Game::sumpCampaignTick(double real)
                         world_.reviveTutorialEntity(inst.partnerId, 100.0);
                     for (const auto& gid : inst.guardIds)
                         world_.reviveTutorialEntity(gid, 60.0);
+                    sRepositionFoesNear(world_, *player, inst.guardIds);
                     inst.phaseAt = nowT + 1.5;
                     std::vector<std::string> extras(inst.guardIds.begin() + 1, inst.guardIds.end());
                     const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extras);
@@ -1442,13 +1553,16 @@ void Game::sumpCampaignTick(double real)
                     player->hurt = std::min(player->hurt, 15.0);
                     player->downedLeft = 0.0;
                     player->stamina = 100.0;
+                    player->injuries.clear();
                     inst.playerLocked = true;
                     inst.subPhase = 2;
                     inst.phaseAt = nowT;
+                    const auto* q2 = storylines_.find("sump-campaign-" + playerId);
+                    const std::string tName = townLabelOf(choiceOf(q2, "town", "sunfields"));
                     tutorialShowCutscene(
                         inst, "sump_2_2_won", "Kestrel Cinderpaw", inst.partnerId,
-                        "/happy That settles who owns this road! /satisfied Skarn's crew won't be back. Now go grease the local contact's palms so our crates move quiet—I'll stash the gear.",
-                        {"On it. Let's lock this town down."});
+                        "/happy That settles who runs " + tName + "! /satisfied Those freeloaders won't be back. Now go buy the local contact's silence so our crates move quiet—I'll stash the gear.",
+                        {});
                     updateMovementModes();
                     if (conn)
                         sendSnapshot(conn);
@@ -1458,7 +1572,7 @@ void Game::sumpCampaignTick(double real)
         }
 
         // Act 4.1 Night of Knives courtyard combat watch:
-        if (inst.origin == "sump_4_1_knives" && inst.subPhase == 2)
+        if (inst.origin == "sump_4_1_knives" && inst.subPhase == 3)
         {
             if (elapsed >= 1.2 && !world_.inBattle(playerId))
             {
@@ -1472,6 +1586,7 @@ void Game::sumpCampaignTick(double real)
                         world_.reviveTutorialEntity(inst.crumId, 100.0);
                     for (const auto& gid : inst.guardIds)
                         world_.reviveTutorialEntity(gid, 60.0);
+                    sRepositionFoesNear(world_, *player, inst.guardIds);
                     inst.phaseAt = nowT + 1.5;
                     std::vector<std::string> extras(inst.guardIds.begin() + 1, inst.guardIds.end());
                     const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extras);
@@ -1496,13 +1611,16 @@ void Game::sumpCampaignTick(double real)
                     player->hurt = std::min(player->hurt, 15.0);
                     player->downedLeft = 0.0;
                     player->stamina = 100.0;
+                    player->injuries.clear();
                     inst.playerLocked = true;
-                    inst.subPhase = 3;
+                    inst.subPhase = 4;
                     inst.phaseAt = nowT;
+                    const bool dagHere = !inst.crumId.empty() && world_.entity(inst.crumId) != nullptr;
                     tutorialShowCutscene(
                         inst, "sump_4_1_won", "Kestrel Cinderpaw", inst.partnerId,
-                        "/satisfied Every last oil flask quenched in the mud! /stern Dagny's got the street cleared—take the bound treason dossier straight up to The Administrative Wing and put the velvet noose around Cedric Rook's throat!",
-                        {"Time to corner the Royal Paw."});
+                        dagHere ? "/satisfied Every last oil flask quenched in the mud! /stern Dagny's got the alley blocked off—take the bound treason dossier up to The Administrative Wing and finish Cedric Rook!"
+                                : "/satisfied Every last oil flask quenched in the mud—even without Dagny's badge! /stern Take the bound treason dossier up to The Administrative Wing and put the velvet noose around Cedric Rook's throat!",
+                        {});
                     updateMovementModes();
                     if (conn)
                         sendSnapshot(conn);
@@ -1521,8 +1639,11 @@ void Game::sumpCampaignTick(double real)
                 if (!won)
                 {
                     world_.reviveTutorialEntity(playerId, 100.0);
+                    const auto* sqP = storylines_.find("sump-side-pits-" + playerId);
+                    const bool rigged = sqP && choiceOf(sqP, "pit_rig") == "rigged";
                     if (b)
-                        world_.reviveTutorialEntity(inst.guardIds[0], 60.0);
+                        world_.reviveTutorialEntity(inst.guardIds[0], rigged ? 45.0 : 60.0);
+                    sRepositionFoesNear(world_, *player, inst.guardIds);
                     inst.phaseAt = nowT + 1.5;
                     const auto res = world_.startTutorialBattle(playerId, inst.guardIds[0]);
                     if (!res.ok)
@@ -1543,13 +1664,14 @@ void Game::sumpCampaignTick(double real)
                     player->hurt = std::min(player->hurt, 15.0);
                     player->downedLeft = 0.0;
                     player->stamina = 100.0;
+                    player->injuries.clear();
                     inst.playerLocked = true;
                     inst.subPhase = 2;
                     inst.phaseAt = nowT;
                     tutorialShowCutscene(
                         inst, "sump_pit_won", "", "",
-                        "The chalk ring erupts in cheers as Brack hits the cobbles flat on his back! Dockhands toss copper across the flagstones—head back to Karin Ashgate at The Knucklebones to collect your payout.",
-                        {"Claim the victory and head to The Knucklebones."}, true);
+                        "The chalk ring erupts in cheers as Brack hits the cobbles flat on his back! Wharf crews toss copper across the flagstones—head back to Karin Ashgate at The Knucklebones to collect your payout.",
+                        {}, true);
                     updateMovementModes();
                     if (conn)
                         sendSnapshot(conn);
@@ -1642,9 +1764,17 @@ void Game::sumpCampaignTick(double real)
                     inst.subPhase = 1;
                     inst.phaseAt = nowT;
                     const bool hadPip = storylines_.find("find-pip-" + playerId) != nullptr;
+                    const auto* qs = storylines_.find("sump-campaign-" + playerId);
+                    const std::string tName = townLabelOf(choiceOf(qs, "town", "sunfields"));
+                    const std::string endPath = choiceOf(qs, "sump_ending", "free_passage");
+                    const std::string endLead = endPath == "burn_rook"
+                        ? "/happy Look at this parchment—and the bells just rang for Cedric Rook's arrest! /satisfied The *Municipal Commerce & Transit Reform Act* passed before Corra's guards even snapped irons on him. The Sump and " + tName + " are untouchable!"
+                        : endPath == "shadow_cut"
+                            ? "/happy Look at this parchment—plus a quiet Palace treasury tithe inked straight into your pocket! /satisfied Every Watch search-and-seizure warrant in the Sump and " + tName + "? Dead on the page."
+                            : "/happy Look at this parchment—still warm from the Royal Secretary's wax! /satisfied The *Municipal Commerce & Transit Reform Act* passed the council an hour ago. Every Watch warrant in the Sump and " + tName + "? Dead on the page.";
                     tutorialShowCutscene(
                         inst, "sump_4_3_ver_0", "Verrick Coalwhisker", inst.verrickId,
-                        "/happy Look at this parchment—still warm from the Royal Secretary's wax! /satisfied The *Municipal Commerce & Transit Reform Act* passed the council an hour ago. Every single Watch search-and-seizure warrant in the Sump and your outlying town? Dead on the page.",
+                        endLead,
                         {hadPip ? "Raise a mug: \"For Pip—and for the Sump.\""
                                 : "Raise a mug: \"To the Sump—and our own terms.\"",
                          "\"Cedric Rook thought he held our leash. Now we own the pen.\""});
@@ -1684,6 +1814,10 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
     if (it == tutorials_.end() || it->second.step != 20)
         return false;
     auto& inst = it->second;
+    if (!inst.cutActive)
+        return true;
+    if (index < 0)
+        index = 0;
     const double nowT = world_.time();
     const std::string qId = "sump-campaign-" + playerId;
     auto* q = storylines_.find(qId);
@@ -1707,20 +1841,56 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             sendSnapshot(c);
     };
 
-    // --- Start Act I directly from Verrick ---
+    // --- Start Act I directly from Verrick (2-beat accept reaction!) ---
     if (inst.origin == "sump_start_act1")
     {
+        if (inst.subPhase == 0)
+        {
+            if (index != 0)
+            {
+                finishScene();
+                logEvent("conversation", playerId, "rm_sump_broker_verrick"); // Don't block Watch/Warden/Old Stones/Noble campaigns!
+                return true;
+            }
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "sump_start_act1_yes", "Verrick Coalwhisker", inst.partnerId,
+                "/happy Good. Start up at The Heights Bell-Step—a snooty House factor wears a heavy silver signet ring that belongs in our drawer. Lift it clean, then collect Orla Rainworth's overdue slate in Market Square.",
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
         finishScene();
-        if (index == 0)
-            startSumpCampaignAct(c, playerId, 1, true);
-        else
-            logEvent("conversation", playerId, "rm_sump_broker_verrick"); // Don't block Watch/Warden/Old Stones/Noble campaigns!
+        startSumpCampaignAct(c, playerId, 1, true);
         return true;
     }
 
-    // --- Act 1.1a: Bell-Step Signet Ring ---
+    // --- Act 1.1a: Bell-Step Signet Ring (2-beat stealth choice!) ---
     if (inst.origin == "sump_1_1_ring")
     {
+        if (inst.subPhase == 0)
+        {
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            if (q) setChoice(*q, "ring_how", index == 0 ? "sleight" : "distract");
+            if (index == 0)
+            {
+                tutorialShowCutscene(
+                    inst, "sump_1_1_ring_sleight", "", "",
+                    "The bronze hour-bell hums overhead as you brush his velvet shoulder in the drizzle. One silky flick of your claws and the heavy silver signet drops into your satchel without a single clink.",
+                    {}, true);
+            }
+            else
+            {
+                tutorialShowCutscene(
+                    inst, "sump_1_1_ring_distract", "House Grayrock Factor", inst.partnerId,
+                    "/anger Watch your clumsy paws—my petitions are soaked! /indignant Blast the rain... /normal (While he scrambles for wet parchment, his heavy silver signet slips straight into your satchel.)",
+                    {});
+            }
+            if (c) sendSnapshot(c);
+            return true;
+        }
         if (q)
         {
             markObDone(*q, 0, playerId, now());
@@ -1754,12 +1924,18 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             }
             else
             {
-                if (q) setChoice(*q, "orla", "loyal");
+                if (q)
+                {
+                    setChoice(*q, "orla", "loyal");
+                    const auto* acc = world_.society().account(playerId);
+                    if (!acc || acc->cash < 10)
+                        setChoice(*q, "orla_tab", "owe10");
+                }
                 awardSumpReward(c, playerId, 2, "Secured a loyal Market Square informant for the Syndicate.", -10);
                 tutorialShowCutscene(
                     inst, "sump_1_1_orla_loyal", "Orla Rainworth", inst.partnerId,
                     "/surprise You're covering my week yourself? /happy Bright One bless you—I won't forget it. If I ever hear Watch boots or hired knives moving toward the Sump, you'll be the very first wolf I send word to.",
-                    {"Nod quietly and head for Watch Sergeant Dagny Ropeley."});
+                    {});
             }
             if (c) sendSnapshot(c);
             return true;
@@ -1837,27 +2013,29 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             if (index == 0)
             {
                 if (q) setChoice(*q, "spice", "rough");
+                awardSumpReward(c, playerId, 2, "Intimidated the rival spice factor off Timberland Wharf.", 15);
                 tutorialShowCutscene(
                     inst, "sump_1_3_rough", "Rival Spice Factor", inst.partnerId,
-                    "/fear Stop—don't break the tally-boards! /desperation Fine! Tell Verrick my spice barges are casting off before dawn—we're out of Ridgemere!",
-                    {"Head back to Verrick Coalwhisker at The Knucklebones."});
+                    "/fear Stop—don't break the tally-boards! /desperation Fine—take fifteen copper from my desk tin! My spice barges cast off before dawn—we're out of Ridgemere!",
+                    {});
             }
             else if (index == 1)
             {
                 if (q) setChoice(*q, "spice", "poison");
+                awardSumpReward(c, playerId, 3, "Quietly sabotaged the rival spice berth with night-rot.", 20);
                 tutorialShowCutscene(
                     inst, "sump_1_3_poison", "", "",
-                    "While the factor argues with a dock clerk, you dust his spice manifests and sample sacks with sour night-rot. By morning the Harbourmaster will quarantine his entire hold.",
-                    {"Slip out and report to Verrick Coalwhisker at The Knucklebones."}, true);
+                    "While the factor argues with a dock clerk, you dust his spice manifests and sample sacks with sour night-rot. By morning the Harbourmaster will quarantine his entire hold—and Verrick pays twenty copper extra for quiet work.",
+                    {}, true);
             }
             else
             {
                 if (q) setChoice(*q, "spice", "flip");
-                awardSumpReward(c, playerId, 2, "Double-flipped the Wharf spice contract for double coin.", 40);
+                awardSumpReward(c, playerId, 2, "Double-flipped the Wharf spice contract for double coin.", 35);
                 tutorialShowCutscene(
                     inst, "sump_1_3_flip", "Rival Spice Factor", inst.partnerId,
-                    "/surprise Double the fee to burn *his* berth slips instead? /happy Now *that's* proper Wharf business! Take forty copper—and give Verrick my warmest regards.",
-                    {"Carry the double cut back to Verrick Coalwhisker at The Knucklebones."});
+                    "/surprise Double the fee to burn *his* berth slips instead? /happy Now *that's* proper Wharf business! Take thirty-five copper—and give Verrick my warmest regards.",
+                    {});
             }
             if (c) sendSnapshot(c);
             return true;
@@ -1876,45 +2054,88 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
         return true;
     }
 
-    // --- Act 1.3b: Promotion to Lieutenant & Launch Act II ---
+    // --- Act 1.3b: Promotion to Lieutenant & Launch Act II (2-beat reaction + Kestrel intro!) ---
     if (inst.origin == "sump_1_3_promote")
     {
-        const std::string chosenTown = index == 1 ? "ochre" : (index == 2 ? "fenshore" : "sunfields");
-        if (q)
+        if (inst.subPhase == 0)
         {
-            markObDone(*q, 4, playerId, now());
-            setChoice(*q, "town", chosenTown);
+            const std::string chosenTown = index == 1 ? "ochre" : (index == 2 ? "fenshore" : "sunfields");
+            if (q) setChoice(*q, "town", chosenTown);
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            const std::string townNote = chosenTown == "ochre"
+                ? "/satisfied Ochre Canyon—red ore wagons and loose canyon tolls. Vex's toll-fangs hold the rock-shelter; Kestrel Cinderpaw will meet you on the road and back your claws."
+                : chosenTown == "fenshore"
+                    ? "/satisfied Fenshore—fogged boardwalks and quiet marsh skiffs. Mire-Tooth thinks he owns the landing; Kestrel Cinderpaw will meet you in the reeds and back your claws."
+                    : "/satisfied Sunfields—orchard carts and rich farmstead lanes. Skarn's raiders hole up at the old apiary; Kestrel Cinderpaw will meet you out there and back your claws.";
+            tutorialShowCutscene(
+                inst, "sump_1_3_promote_react", "Verrick Coalwhisker", inst.partnerId,
+                townNote + " /amused Clear them out, buy the local contact's silence, and keep your ears pricked.",
+                {});
+            if (c) sendSnapshot(c);
+            return true;
         }
-        awardSumpReward(c, playerId, 8, "Proved your street-smarts and bought eyes inside the Watch.", 30,
+        const int promoCoin = (q && choiceOf(q, "orla_tab") == "owe10") ? 20 : 30;
+        if (q) markObDone(*q, 4, playerId, now());
+        awardSumpReward(c, playerId, 8, "Proved your street-smarts and bought eyes inside the Watch.", promoCoin,
                         "key", "sump_skeleton_key", "Knucklebones Master Skeleton Key");
         finishScene();
         startSumpCampaignAct(c, playerId, 2, true);
         if (c)
-            system(c, "Act I Complete! Promoted to Syndicate Lieutenant (+30 copper, Knucklebones Master Skeleton Key). Act II: Expanding the Territory has begun!");
+            system(c, "Act I Complete! Promoted to Syndicate Lieutenant (+" + std::to_string(promoCoin) + " copper, Knucklebones Master Skeleton Key). Act II: Expanding the Territory has begun!");
         return true;
     }
 
-    // --- Act 2.2: Hostile Takeover Ambush ---
+    // --- Act 2.2: Hostile Takeover Ambush (with crisp thin-fight reaction beat!) ---
     if (inst.origin == "sump_2_2_ambush")
     {
         if (inst.subPhase == 0)
         {
+            if (index == 1 && inst.guardIds.size() >= 2)
+            {
+                if (q) setChoice(*q, "town_takeover", "split");
+                inst.subPhase = 10; // Reaction beat before removing second smuggler & launching 2v1!
+                inst.phaseAt = nowT;
+                const auto* m = world_.entity(inst.guardIds[1]);
+                tutorialShowCutscene(
+                    inst, "sump_2_2_split_react", m ? m->name : "Local Smuggler", inst.guardIds[1],
+                    "/surprise Syndicate silver and a clean share? /satisfied Forget bleeding for this fool—I'm out! Good luck holding the road by yourself, boss!",
+                    {});
+                if (c) sendSnapshot(c);
+                return true;
+            }
+            if (q) setChoice(*q, "town_takeover", "crush");
             tutorialClearCutscene(inst);
             inst.playerLocked = false;
             inst.subPhase = 1;
             inst.phaseAt = nowT;
-            if (index == 1 && inst.guardIds.size() >= 2)
-            {
-                world_.removeInstanceNpc(inst.guardIds[1]);
-                inst.guardIds.resize(1);
-                if (c)
-                    system(c, "The second smuggler drops his club and backs off into the brush—Skarn snarls and charges anyway!");
-            }
             std::vector<std::string> extras(inst.guardIds.begin() + 1, inst.guardIds.end());
             const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extras);
             if (!res.ok)
             {
-                if (c) system(c, "Skarn's crew backs down into the brush—the territory is yours!");
+                if (c) system(c, "The freelance smugglers back down into the brush—the territory is yours!");
+                if (q) { markObDone(*q, 1, playerId, now()); refreshSumpCampaignMarker(*q); storylines_.touch(); journalViews_.erase(playerId); record(StoryBook); }
+                finishScene();
+                return true;
+            }
+            updateMovementModes();
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 10)
+        {
+            if (inst.guardIds.size() >= 2)
+            {
+                world_.removeInstanceNpc(inst.guardIds[1]);
+                inst.guardIds.resize(1);
+            }
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], {});
+            if (!res.ok)
+            {
                 if (q) { markObDone(*q, 1, playerId, now()); refreshSumpCampaignMarker(*q); storylines_.touch(); journalViews_.erase(playerId); record(StoryBook); }
                 finishScene();
                 return true;
@@ -1935,13 +2156,13 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             }
             finishScene();
             if (c)
-                system(c, "Journal updated: Freelance smugglers driven off! Grease the palms of the local contact marked on your World Map.");
+                system(c, "Journal updated: Freelance smugglers driven off! Buy the silence of the local contact marked on your World Map.");
             return true;
         }
         return true;
     }
 
-    // --- Act 2.2b: Greasing the Local Town Contact ---
+    // --- Act 2.2b: Buying the Local Town Contact (persists town_deal + town-specific voice!) ---
     if (inst.origin == "sump_2_2_bribe")
     {
         if (inst.subPhase == 0)
@@ -1950,19 +2171,20 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             inst.phaseAt = nowT;
             const auto* npcEnt = world_.entity(inst.partnerId);
             const std::string cName = npcEnt ? npcEnt->name : "Town Contact";
+            if (q) setChoice(*q, "town_deal", index == 0 ? "cut" : "threat");
             if (index == 0)
             {
                 tutorialShowCutscene(
                     inst, "sump_2_2_bribe_cut", cName, inst.partnerId,
-                    "/satisfied A steady monthly cut beats dealing with Skarn's cutthroats any day of the week. /normal Your Sump crates have a dry shed here from tonight on—oh, and a Palace courier just dropped this black-ribboned summons for you. Royal Paw Cedric Rook wants you in The Administrative Wing.",
-                    {"Take the Royal Paw's summons and head back to Ridgemere."});
+                    "/satisfied A steady monthly cut beats dealing with back-road cutthroats any day. /normal Your Sump crates have a dry shed here from tonight on—oh, and a Palace courier dropped this black-ribboned summons for you. Royal Paw Cedric Rook wants you in The Administrative Wing.",
+                    {});
             }
             else
             {
                 tutorialShowCutscene(
                     inst, "sump_2_2_bribe_seal", cName, inst.partnerId,
                     "/fear Watch ink *and* a Knucklebones coin? /anxious Alright—keep the noise down and I won't look inside your crates. Wait—before you go, a Palace runner left a sealed summons for the Syndicate's new Lieutenant: Royal Paw Cedric Rook expects you in The Administrative Wing.",
-                    {"Pocket the summons and head to The Administrative Wing."});
+                    {});
             }
             if (c) sendSnapshot(c);
             return true;
@@ -1981,16 +2203,20 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
         return true;
     }
 
-    // --- Act 2.3: The Royal Paw's Leash (Private Instanced Administrative Wing) ---
+    // --- Act 2.3: The Royal Paw's Leash (fixes non-sequitur on index 0 vs 1!) ---
     if (inst.origin == "sump_2_3_leash")
     {
         if (inst.subPhase == 1)
         {
             inst.subPhase = 2;
             inst.phaseAt = nowT;
+            const std::string opener = (index == 0)
+                ? "/amused Direct—I appreciate a wolf who skips the theatrics. "
+                : "/cruel Spare me the street bravado—you're wearing my collar whether you like the iron or not. ";
             tutorialShowCutscene(
                 inst, "sump_2_3_rook_1", "Royal Paw Cedric Rook", inst.crumId,
-                "/cruel Spare me the street bravado. /stern Here are your orders: pressure Watch Commander Corra Slagmore into opening gaps in the south Wharf patrols, lean on Harbourmaster Dagny Rustcot to spike House Grayrock's tariffs, and haul a *sealed cargo* out of Sunfields straight to my Palace gate. Fail, and the Watch hangs every wolf in The Knucklebones before sunrise.");
+                opener + "/stern Here are your orders: pressure Watch Commander Corra Slagmore into opening south Wharf patrol gaps, lean on Harbourmaster Dagny Rustcot to spike Grayrock tariffs, and haul a *sealed cargo* out of Sunfields straight to my Palace gate. Fail, and the Watch hangs every wolf in The Knucklebones before sunrise.",
+                {});
             if (c) sendSnapshot(c);
             return true;
         }
@@ -2001,7 +2227,7 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             tutorialShowCutscene(
                 inst, "sump_2_3_ver_whisper", "Verrick Coalwhisker", inst.verrickId,
                 "/stern Keep your muzzle shut until we're out of earshot, Lieutenant. /amused Cedric thinks he owns us—so we play along, smile nice, and skim every single scrap of treasonous ink that crosses his desk. Then we bury him.",
-                {"Let's play his game—and build a noose for him."});
+                {});
             if (c) sendSnapshot(c);
             return true;
         }
@@ -2112,33 +2338,46 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
         return true;
     }
 
-    // --- Act 3.2: The Unspeakable Cargo (Quickened Pup!) ---
+    // --- Act 3.2: The Unspeakable Cargo (3-beat sensory reveal + choice + Kestrel plan!) ---
     if (inst.origin == "sump_3_2_cargo")
     {
         if (inst.subPhase == 0)
         {
             inst.subPhase = 1;
             inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "sump_3_2_kes_shock", "Kestrel Cinderpaw", inst.partnerId,
+                "/fear Bright One preserve us... it's a bound Quickened pup! /anger Cedric Rook is trafficking Quickened young straight into his Palace undercroft—and hanging the Warden Order's wrath right over our necks!",
+                {"Skim a wax-stamped copy of Cedric Rook's signed delivery orders before the wagon arrives.",
+                 "Secretly rub Warden silver-moss onto the pup's cloak so the Whitefang Wardens can trace Cedric.",
+                 "Seal the crate coldly and say nothing—leave zero trace back to the Sump."});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 1)
+        {
+            inst.subPhase = 2;
+            inst.phaseAt = nowT;
             std::string kesLine;
             if (index == 0)
             {
                 if (q) setChoice(*q, "pup", "orders");
-                kesLine = "/satisfied Smart—a copy of Cedric Rook's own wax-signed delivery orders for a Quickened pup. /stern That alone will put his head on a pike before the Concord. Verrick just gave the green light: we're flipping the board.";
+                kesLine = "/satisfied Smart—a copy of Cedric Rook's own wax-signed delivery orders. That alone will put his neck on a block before the Concord.";
             }
             else if (index == 1)
             {
                 if (q) setChoice(*q, "pup", "warden_scent");
-                kesLine = "/surprise Warden silver-moss rubbed right into the cloak lining? /satisfied If the Whitefang Wardens ever catch a whiff of that pup inside the Palace, Cedric Rook is ash. Verrick's heard enough—it's time to flip the board.";
+                kesLine = "/surprise Warden silver-moss rubbed right into the cloak lining? /satisfied If Whitefang Wardens catch that scent inside the Palace, Cedric Rook is ash.";
             }
             else
             {
                 if (q) setChoice(*q, "pup", "cold");
-                kesLine = "/doubt Ice in your veins, Lieutenant... /stern Even so, Verrick says this crosses every line in the Sump. We're not taking the fall for Cedric Rook's treason—it's time to flip the board.";
+                kesLine = "/doubt Ice in your veins, Lieutenant... /stern Even so, this crosses every line Verrick drew. We are not taking the fall for Cedric Rook's treason.";
             }
             tutorialShowCutscene(
                 inst, "sump_3_2_flip", "Kestrel Cinderpaw", inst.partnerId,
-                kesLine + " /normal Hit three targets in any order: the Records Office for his corrupt priest letters, the Drowned Peat Boardwalk for his personal courier, and the Palace Undercroft Grate for his embezzlement ledgers.",
-                {"Time to bury the Royal Paw."});
+                kesLine + " /stern We flip the board right now: hit the Records Office for his priest letters, the Drowned Peat Boardwalk for his courier, and the Palace Undercroft Grate for his embezzlement ledgers.",
+                {});
             if (c) sendSnapshot(c);
             return true;
         }
@@ -2156,7 +2395,7 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
         return true;
     }
 
-    // --- Act 3.3 II: Marsh Courier (2-beat branching choice!) ---
+    // --- Act 3.3 II: Marsh Courier (deducts real bribe coin when bribing!) ---
     if (inst.origin == "sump_3_3_courier")
     {
         if (inst.subPhase == 0)
@@ -2166,10 +2405,11 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             if (index == 0)
             {
                 if (q) setChoice(*q, "courier", "bribed");
+                awardSumpReward(c, playerId, 0, "Bribed the Palace Marsh Courier to vanish south.", -15);
                 tutorialShowCutscene(
                     inst, "sump_3_3_cour_bribe", "Palace Marsh Courier", inst.partnerId,
-                    "/surprise Syndicate coin—enough to buy passage south out of the fens?! /satisfied Take the whole dispatch pouch. You never saw me, and Cedric Rook never will either.",
-                    {"Take the Royal Secretary's dispatch pouch and move on."});
+                    "/surprise Fifteen Syndicate copper—enough to buy passage south out of the fens?! /satisfied Take the whole dispatch pouch. You never saw me, and Cedric Rook never will either.",
+                    {});
             }
             else
             {
@@ -2177,7 +2417,7 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
                 tutorialShowCutscene(
                     inst, "sump_3_3_cour_confess", "Palace Marsh Courier", inst.partnerId,
                     "/fear Don't throw me in the bog! /desperation Here—the dispatch pouch AND my signed mark naming Cedric Rook on every drop from Fenshore to the Palace! Just let me walk away!",
-                    {"Pocket the pouch and signed confession."});
+                    {});
             }
             if (c) sendSnapshot(c);
             return true;
@@ -2207,9 +2447,34 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
         return true;
     }
 
-    // --- Act 3.3 I & III (Records Office & Undercroft Vault) ---
+    // --- Act 3.3 I & III (Records Office & Undercroft Vault — 2-beat tension!) ---
     if (inst.origin == "sump_3_3_records" || inst.origin == "sump_3_3_vault")
     {
+        if (inst.subPhase == 0)
+        {
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            if (inst.origin == "sump_3_3_records")
+            {
+                if (q) setChoice(*q, "records_how", index == 0 ? "original" : "decoy");
+                tutorialShowCutscene(
+                    inst, "sump_3_3_records_done", "", "",
+                    index == 0 ? "You slide the wax-sealed originals beneath your cloak and slip past the lantern alcove before the archive clerk rounds the stacks."
+                               : "You sketch every seal and signature onto oil-paper and leave a clean decoy stack behind—buying yourself precious hours before Rook realizes his vault is compromised.",
+                    {}, true);
+            }
+            else
+            {
+                if (q) setChoice(*q, "vault_how", index == 0 ? "jammed" : "clean");
+                tutorialShowCutscene(
+                    inst, "sump_3_3_vault_done", "", "",
+                    index == 0 ? "Every stolen tariff column copied—and you wedge a thin brass sliver under the grate latch so the captive pup below won't stay buried forever."
+                               : "Every stolen tariff column copied down to the last copper. You relock the cedar tray without leaving a single claw-scratch behind.",
+                    {}, true);
+            }
+            if (c) sendSnapshot(c);
+            return true;
+        }
         const std::size_t obIdx = inst.origin == "sump_3_3_records" ? 3 : 5;
         bool allThreeDone = false;
         if (q)
@@ -2236,7 +2501,7 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
         return true;
     }
 
-    // --- Act 4.1: Night of Knives courtyard defense (with Dagny Ropeley callback!) ---
+    // --- Act 4.1: Night of Knives courtyard defense (real Dagny + Night-Knife taunt + post-fight Dagny beat!) ---
     if (inst.origin == "sump_4_1_knives")
     {
         if (inst.subPhase == 0)
@@ -2245,22 +2510,39 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             inst.phaseAt = nowT;
             const std::string dagHow = choiceOf(q, "dagny", "bribe");
             const std::string dagLine = dagHow == "bribe"
-                ? "/stern You cleared my dice slate, so I'm paying my end—I steered two Watch patrols up toward Northgate. /anger Now let's crush Cedric's hired torches before they burn the Wharf!"
+                ? "/stern You cleared my dice slate, so I'm paying my end—I steered two Watch patrols up toward Northgate and tipped off their flank! /anger Let's crush Cedric's hired torches!"
                 : dagHow == "blackmail"
                     ? "/anxious Keep my name out of your ledger and I'll keep the honest Watch off this lane. /stern Let's finish these palace thugs fast!"
-                    : "/anger Don't think I forgot that stolen signet ring, gutter-fang—I'm only here because if this alley burns, my neck goes with it! /stern Move!";
+                    : "/anger You framed me with a stolen House ring, gutter-fang—don't expect me to bleed for your alley! /cruel Fight Cedric's knives yourself—I'm gone!";
             tutorialShowCutscene(
                 inst, "sump_4_1_dagny", "Sergeant Dagny Ropeley", inst.crumId,
                 dagLine,
-                {"Hold the courtyard! Put them in the mud!"});
+                {});
             if (c) sendSnapshot(c);
             return true;
         }
         if (inst.subPhase == 1)
         {
+            if (choiceOf(q, "dagny") == "setup" && !inst.crumId.empty())
+            {
+                world_.removeInstanceNpc(inst.crumId);
+                inst.crumId.clear();
+            }
+            inst.subPhase = 2;
+            inst.phaseAt = nowT;
+            const std::string leadId = !inst.guardIds.empty() ? inst.guardIds[0] : std::string{};
+            tutorialShowCutscene(
+                inst, "sump_4_1_taunt", "Royal Paw's Night-Knife", leadId,
+                "/cruel Royal Paw's orders—burn the Sump warehouse to cinders and leave no Syndicate wolf breathing! /anger Torch the crates!",
+                {});
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 2)
+        {
             tutorialClearCutscene(inst);
             inst.playerLocked = false;
-            inst.subPhase = 2;
+            inst.subPhase = 3;
             inst.phaseAt = nowT;
             std::vector<std::string> extras(inst.guardIds.begin() + 1, inst.guardIds.end());
             const auto res = world_.startScriptedBattle(playerId, inst.guardIds[0], extras);
@@ -2274,7 +2556,33 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             if (c) sendSnapshot(c);
             return true;
         }
-        if (inst.subPhase == 3)
+        if (inst.subPhase == 4)
+        {
+            if (!inst.crumId.empty() && world_.entity(inst.crumId))
+            {
+                inst.subPhase = 5;
+                inst.phaseAt = nowT;
+                tutorialShowCutscene(
+                    inst, "sump_4_1_dagny_after", "Sergeant Dagny Ropeley", inst.crumId,
+                    "/stern I'll haul these unbadged torches into the alley before dawn—the Keep won't ask questions. /satisfied Go end Cedric Rook's leash before he finds another knife to hire.",
+                    {});
+                if (c) sendSnapshot(c);
+                return true;
+            }
+            if (q)
+            {
+                markObDone(*q, 1, playerId, now());
+                refreshSumpCampaignMarker(*q);
+                storylines_.touch();
+                journalViews_.erase(playerId);
+                record(StoryBook);
+            }
+            finishScene();
+            if (c)
+                system(c, "Journal updated: The Night of Knives is broken! Enter The Administrative Wing to corner Royal Paw Cedric Rook.");
+            return true;
+        }
+        if (inst.subPhase == 5)
         {
             if (q)
             {
@@ -2292,7 +2600,7 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
         return true;
     }
 
-    // --- Act 4.2: The Cornered Rat (Private Instanced Administrative Wing — reads ALL Act 3 choices!) ---
+    // --- Act 4.2: The Cornered Rat (fixes pronoun, pays off rustcot, adds REAL 3-way Ending Choice!) ---
     if (inst.origin == "sump_4_2_corner")
     {
         if (inst.subPhase == 1)
@@ -2302,17 +2610,21 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             const std::string pup = choiceOf(q, "pup", "orders");
             const std::string cour = choiceOf(q, "courier", "bribed");
             const bool corraCopy = choiceOf(q, "corra") == "warned";
+            const bool rustWarn = choiceOf(q, "rustcot") == "warned";
             const std::string courBit = cour == "confessed" ? "my marsh courier's signed confession" : "my marsh courier's sealed dispatch pouch";
-            const std::string corraBit = corraCopy ? "—and Watch Commander Slagmore has a copy of your Wharf stand-down order locked in her ironbox!" : "!";
+            const std::string corraBit = corraCopy ? "—Watch Commander Slagmore has a copy of my Wharf stand-down order locked in her ironbox" : "";
+            const std::string rustBit = rustWarn ? ", and Harbourmaster Rustcot's clerks already froze my Wharf manifests!" : "!";
             const std::string pupLine = pup == "warden_scent"
-                ? "/fear Wait—Warden silver-moss?! You tagged the pup's cloak for the Whitefang Wardens, and you have " + courBit + corraBit + " /desperation If the Order marches down from the peaks..."
+                ? "/fear Wait—Warden silver-moss?! You tagged the pup's cloak for the Whitefang Wardens, and you hold " + courBit + corraBit + rustBit
                 : pup == "orders"
-                    ? "/fear Those are my signed delivery orders... /desperation My own wax seal on Quickened pup trafficking, corrupt Concord letters, " + courBit + ", and the undercroft ledgers" + corraBit
-                    : "/fear My corrupt priest letters, " + courBit + ", *and* the undercroft embezzlement ledgers" + corraBit + " /desperation The King and the Concord would both hang me before noon!";
+                    ? "/fear Those are my signed delivery orders... /desperation My own wax seal on Quickened pup trafficking, corrupt Concord letters, and " + courBit + corraBit + rustBit
+                    : "/fear My corrupt priest letters, " + courBit + ", *and* the undercroft embezzlement ledgers" + corraBit + rustBit + " /desperation The King and the Concord would both hang me before noon!";
             tutorialShowCutscene(
                 inst, "sump_4_2_rook_crack", "Royal Paw Cedric Rook", inst.crumId,
-                pupLine + " /anxious What do you want?! Coin? A pardon?! Name it!",
-                {"Slide the Municipal Commerce & Transit Reform Act across his desk: \"Sign it into law. Strip Watch search-and-seizure in the Sump and our towns—permanently.\""});
+                pupLine + " /anxious What do you want?! Coin? A pardon?! Name your terms!",
+                {"[FREE PASSAGE] \"Sign the Reform Act—strip Watch warrants from the Sump and our towns, and unlock the undercroft pup's cage tonight.\"",
+                 "[SHADOW TITHE] \"Sign the Reform Act AND carve a permanent personal treasury tithe straight to me and Kestrel.\"",
+                 "[BURN THE PAW] \"Sign the Reform Act first—then I'm still handing copies of your pup-trafficking ledger to Corra Slagmore and the Wardens.\""});
             if (c) sendSnapshot(c);
             return true;
         }
@@ -2320,10 +2632,20 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
         {
             inst.subPhase = 3;
             inst.phaseAt = nowT;
+            const std::string endPath = index == 1 ? "shadow_cut" : (index == 2 ? "burn_rook" : "free_passage");
+            if (q) setChoice(*q, "sump_ending", endPath);
+            const std::string pup = choiceOf(q, "pup", "orders");
+            const std::string rookSign = endPath == "burn_rook"
+                ? "/fear You're going to sink me even AFTER I stamp the Act?! /anger Damn your Syndicate hide—take the parchment! If I go down in irons, half the Heights goes down with me!"
+                : endPath == "shadow_cut"
+                    ? "/sad ...A velvet noose with a golden clasp. /desperation Fine. Take the stamped Act and your quiet treasury draft—just burn the copies before morning."
+                    : (pup == "cold"
+                        ? "/sad ...A velvet noose. /desperation Fine. Take the stamped Act—I'll push it through the council before dusk and slip the undercroft pup out the canal gate. Just burn those copies."
+                        : "/sad ...A velvet noose. /desperation Fine. Take the stamped Act—I'll push it through the council before dusk, free the undercroft pup tonight, and keep the Wardens off my door.");
             tutorialShowCutscene(
                 inst, "sump_4_2_rook_sign", "Royal Paw Cedric Rook", inst.crumId,
-                "/sad ...A velvet noose. /desperation Fine. Take the stamped Act—I'll push it through the council before dusk. Just burn those copies, and keep the Wardens off my door.",
-                {"Take the Free Passage Act and return to Verrick at The Knucklebones."});
+                rookSign,
+                {});
             if (c) sendSnapshot(c);
             return true;
         }
@@ -2358,7 +2680,7 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
         return true;
     }
 
-    // --- Act 4.3: The Free Passage Act Finale (Private Instanced Knucklebones) ---
+    // --- Act 4.3: The Free Passage Act Finale (echoes sump_ending, chosen town, pup fate & Pip!) ---
     if (inst.origin == "sump_4_3_finale")
     {
         if (inst.subPhase == 1)
@@ -2366,33 +2688,41 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             inst.subPhase = 2;
             inst.phaseAt = nowT;
             const bool hadPip = storylines_.find("find-pip-" + playerId) != nullptr;
+            const std::string endPath = choiceOf(q, "sump_ending", "free_passage");
+            const std::string pupNote = endPath == "burn_rook"
+                ? " Watch constables already pulled that Quickened pup safe out of Rook's cellar—and the Wardens won't be kicking down our door. "
+                : (choiceOf(q, "vault_how") == "jammed" || endPath == "free_passage")
+                    ? " Oh, and the little Quickened pup from Sunfields slipped out the canal gate safe before dawn—clean paws all around. "
+                    : " ";
             const std::string kesToast = (hadPip && index == 0)
-                ? "/sad To Pip—he didn't live to see the Sump walk free, /satisfied but from half-drowned in Ridgemere Bay to owning the Royal Paw's pen, you made every last one of them answer for him. The whole Sump drinks on our tab tonight, Architect!"
+                ? "/sad To Pip—he didn't live to see the Sump walk free, /satisfied but from half-drowned in Ridgemere Bay to owning the Royal Paw's pen, you made every last one of them answer for him." + pupNote + "The whole Sump drinks on our tab tonight, Architect!"
                 : hadPip
-                    ? "/happy From half-drowned in Ridgemere Bay to owning the Royal Paw's pen! /satisfied The whole Sump is drinking on the Syndicate's tab tonight, Architect!"
-                    : "/happy From Sump runner to owning the Royal Paw's pen! /satisfied The whole Sump is drinking on the Syndicate's tab tonight, Architect!";
+                    ? "/happy From half-drowned in Ridgemere Bay to owning the Royal Paw's pen!" + pupNote + "/satisfied The whole Sump is drinking on the Syndicate's tab tonight, Architect!"
+                    : "/happy From Sump runner to owning the Royal Paw's pen!" + pupNote + "/satisfied The whole Sump is drinking on the Syndicate's tab tonight, Architect!";
             tutorialShowCutscene(
                 inst, "sump_4_3_kes_toast", "Kestrel Cinderpaw", inst.partnerId,
                 kesToast,
-                {"Take Verrick's signet ring and step back into The Knucklebones."});
+                {});
             if (c) sendSnapshot(c);
             return true;
         }
         if (inst.subPhase == 2)
         {
             const std::string oldInst = inst.cellId;
+            const std::string endPath = choiceOf(q, "sump_ending", "free_passage");
+            const int finalCoin = endPath == "shadow_cut" ? 140 : 100;
             if (q)
             {
                 markObDone(*q, 3, playerId, now());
                 q->steps[0].marker = {};
-                q->steps[0].text = "You broke the Night of Knives, cornered Royal Paw Cedric Rook with his own treason dossier, and forced through the Municipal Commerce & Transit Reform Act. The Sump Syndicate now moves freely across Ridgemere and its outlying territories.";
+                q->steps[0].text = "You broke the Night of Knives, cornered Royal Paw Cedric Rook with his own treason dossier, and forced through the Municipal Commerce & Transit Reform Act. The Sump Syndicate now moves freely across Ridgemere and " + townLabelOf(choiceOf(q, "town", "sunfields")) + ".";
                 q->state = "completed";
                 q->lastActivity = now();
                 storylines_.touch();
                 journalViews_.erase(playerId);
                 record(StoryBook);
             }
-            awardSumpReward(c, playerId, 10, "Forced through the Free Passage Act, breaking the Royal Paw's leash forever.", 100,
+            awardSumpReward(c, playerId, 10, "Forced through the Free Passage Act, breaking the Royal Paw's leash forever.", finalCoin,
                             "silver_tail_ring", "syndicate_velvet_signet", "Velvet Noose Ring of the Sump Syndicate",
                             "Architect of the Free Passage");
             finishScene();
@@ -2409,7 +2739,7 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
                     world_.removeInstanceCell(oldInst);
             }
             if (c)
-                system(c, "CAMPAIGN COMPLETE: The Velvet Noose! Earned title 'Architect of the Free Passage', a Silver Tail Ring, and 100 copper.");
+                system(c, "CAMPAIGN COMPLETE: The Velvet Noose! Earned title 'Architect of the Free Passage', Velvet Noose Ring of the Sump Syndicate, and " + std::to_string(finalCoin) + " copper.");
             return true;
         }
         return true;
@@ -2457,7 +2787,21 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
     }
     if (inst.origin == "sump_side_fence_loot")
     {
-        if (auto* sq = storylines_.find("sump-side-fence-" + playerId); sq && !sq->steps.empty())
+        auto* sq = storylines_.find("sump-side-fence-" + playerId);
+        if (inst.subPhase == 0)
+        {
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            if (sq) setChoice(*sq, "fence_how", index == 1 ? "extra" : "clean");
+            tutorialShowCutscene(
+                inst, "sump_side_fence_done", "", "",
+                index == 1 ? "The groundsman's lantern sweeps inches above your ears as your claws hook BOTH the lacquered lockbox and Grayrock's private wine-shipment ledger. Silent as fog, you melt back down the cliff path."
+                           : "You ease the oiled-linen lockbox clear of the thorns without snapping a twig and melt back down the cliff path while the groundsman passes on.",
+                {}, true);
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (sq && !sq->steps.empty())
         {
             markObDone(*sq, 0, playerId, now());
             sq->steps[0].marker = sumpNpcMarker("rm_karin_ashgate", "Fence lockbox to Karin Ashgate (The Knucklebones)", 12.0);
@@ -2471,7 +2815,10 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
     }
     if (inst.origin == "sump_side_fence_turnin")
     {
-        if (auto* sq = storylines_.find("sump-side-fence-" + playerId); sq && !sq->steps.empty())
+        auto* sq = storylines_.find("sump-side-fence-" + playerId);
+        const bool extra = sq && choiceOf(sq, "fence_how") == "extra";
+        const int pay = extra ? 50 : 35;
+        if (sq && !sq->steps.empty())
         {
             markObDone(*sq, 1, playerId, now());
             sq->steps[0].marker = {};
@@ -2480,9 +2827,10 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             journalViews_.erase(playerId);
             record(StoryBook);
         }
-        awardSumpReward(c, playerId, 5, "Completed a clean noble-estate burglary for the Sump fence.", 35);
+        awardSumpReward(c, playerId, extra ? 7 : 5, "Completed a clean noble-estate burglary for the Sump fence.", pay,
+                        "", "", "", "Night-Paw of the Sump");
         finishScene();
-        if (c) system(c, "Sidequest Complete: The Fence's Wishlist (+35 copper).");
+        if (c) system(c, "Sidequest Complete: The Fence's Wishlist! Earned title 'Night-Paw of the Sump' (+" + std::to_string(pay) + " copper).");
         return true;
     }
 
@@ -2571,7 +2919,11 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
     }
     if (inst.origin == "sump_side_debt_turnin")
     {
-        if (auto* sq = storylines_.find("sump-side-debt-" + playerId); sq && !sq->steps.empty())
+        auto* sq = storylines_.find("sump-side-debt-" + playerId);
+        const std::string how = sq ? choiceOf(sq, "debt_how", "recruit") : "recruit";
+        const int pay = how == "press" ? 40 : (how == "stall" ? 30 : 25);
+        const int stand = how == "recruit" ? 7 : (how == "stall" ? 5 : 4);
+        if (sq && !sq->steps.empty())
         {
             markObDone(*sq, 1, playerId, now());
             sq->steps[0].marker = {};
@@ -2580,13 +2932,13 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
             journalViews_.erase(playerId);
             record(StoryBook);
         }
-        awardSumpReward(c, playerId, 5, "Settled an overdue Sump Syndicate slate.", 30);
+        awardSumpReward(c, playerId, stand, "Settled an overdue Sump Syndicate slate.", pay);
         finishScene();
-        if (c) system(c, "Sidequest Complete: Debt Collection (+30 copper).");
+        if (c) system(c, "Sidequest Complete: Debt Collection (+" + std::to_string(pay) + " copper, +" + std::to_string(stand) + " Sump Syndicate standing).");
         return true;
     }
 
-    // --- Sidequest 3: The Sump Fighting Pits ---
+    // --- Sidequest 3: The Sump Fighting Pits (saves pit_rig + Brack pre-fight reaction!) ---
     if (inst.origin == "sump_side_pits_bout")
     {
         const std::string sqId = "sump-side-pits-" + playerId;
@@ -2625,16 +2977,46 @@ bool Game::onSumpCampaignReply(Connection* c, const std::string& playerId, int i
                 st.objectives.push_back(std::move(o3));
                 fresh.steps.push_back(std::move(st));
                 storylines_.add(std::move(fresh));
+                sq = storylines_.find(sqId);
                 journalViews_.erase(playerId);
                 record(StoryBook);
             }
+            if (sq) setChoice(*sq, "pit_rig", index == 1 ? "rigged" : "fair");
             if (index == 1 && !inst.guardIds.empty())
             {
                 if (auto* b = world_.entity(inst.guardIds[0]))
                     b->hurt = 55.0; // Rigged drowsy water-gourd!
-                if (c)
-                    system(c, "Brack takes a heavy swig from his rigged water-gourd and blinks sluggishly as the bell rings!");
+                inst.subPhase = 10;
+                inst.phaseAt = nowT;
+                tutorialShowCutscene(
+                    inst, "sump_pit_rig_react", "Brack, Sump Pit Brawler", inst.guardIds[0],
+                    "/doubt Ugh—what's wrong with this water-gourd? My eyes feel heavy... /anger Don't matter—I'll still drop you before the bell fades!",
+                    {});
+                if (c) sendSnapshot(c);
+                return true;
             }
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            const auto res = world_.startTutorialBattle(playerId, inst.guardIds[0]);
+            if (!res.ok)
+            {
+                if (auto* sq2 = storylines_.find(sqId); sq2 && !sq2->steps.empty())
+                {
+                    markObDone(*sq2, 1, playerId, now());
+                    sq2->steps[0].marker = sumpNpcMarker("rm_karin_ashgate", "Collect pit payout from Karin Ashgate (The Knucklebones)", 12.0);
+                    storylines_.touch(); journalViews_.erase(playerId); record(StoryBook);
+                }
+                finishScene();
+                return true;
+            }
+            updateMovementModes();
+            if (c) sendSnapshot(c);
+            return true;
+        }
+        if (inst.subPhase == 10)
+        {
             tutorialClearCutscene(inst);
             inst.playerLocked = false;
             inst.subPhase = 1;

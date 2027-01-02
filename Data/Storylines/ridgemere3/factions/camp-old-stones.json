@@ -188,7 +188,7 @@
         },
         {
           "id": "o2_3_broker",
-          "label": "2.3 The Fork in the Robe: Hear Verrick Coalwhisker's quiet offer at The Knucklebones for dirt on Church leadership.",
+          "label": "2.3 The Fork in the Robe: Hear Verrick Coalwhisker's quiet offer at The Knucklebones for dirt on Concord leadership.",
           "on": "conversation",
           "match": {
             "target": "rm_sump_broker_verrick"
@@ -262,7 +262,7 @@
       "title": "Act IV: The Gospel of Fire or Silence",
       "scope": "player",
       "repeat": "once",
-      "summary": "Decide the fate of the world-shattering Codex: seal it with Abbot Lionel (Devout), preach it at Northgate Square (Heretic), or blackmail the Church via Verrick (Shadow Prelate).",
+      "summary": "Decide the fate of the world-shattering Codex: seal it with Abbot Lionel (Devout), preach it at Northgate Square (Heretic), or blackmail the Concord via Verrick (Shadow Prelate).",
       "objectives": [
         {
           "id": "o4_1_decide",
@@ -710,7 +710,7 @@
             "player": "$actor",
             "faction": "council_of_houses",
             "points": 8,
-            "reason": "Upheld Church and Concord stability in Ridgemere.",
+            "reason": "Upheld Concord stability in Ridgemere.",
             "ifRefused": "skip"
           }
         },
@@ -902,7 +902,7 @@
             "player": "$actor",
             "faction": "sump_syndicate",
             "points": 10,
-            "reason": "Turned the unredacted Founding Accord into permanent leverage over the Church.",
+            "reason": "Turned the unredacted Founding Accord into permanent leverage over the Concord.",
             "ifRefused": "skip"
           }
         },
@@ -975,9 +975,19 @@
         }
       ],
       "if": {
-        "test": "switch",
-        "var": "side_confess",
-        "is": false
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act1",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "side_confess",
+            "is": false
+          }
+        ]
       }
     },
     {
@@ -1011,9 +1021,19 @@
         }
       ],
       "if": {
-        "test": "switch",
-        "var": "side_relics",
-        "is": false
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act1",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "side_relics",
+            "is": false
+          }
+        ]
       }
     },
     {
@@ -1101,9 +1121,19 @@
         }
       ],
       "if": {
-        "test": "switch",
-        "var": "side_library",
-        "is": false
+        "test": "all",
+        "conditions": [
+          {
+            "test": "switch",
+            "var": "act1",
+            "is": true
+          },
+          {
+            "test": "switch",
+            "var": "side_library",
+            "is": false
+          }
+        ]
       }
     }
   ],

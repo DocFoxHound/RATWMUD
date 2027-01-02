@@ -994,10 +994,10 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             tutorialShowCutscene(inst, "kb_crum_done", "Crum", inst.crumId,
                                  "/stern You guys have always been too rough. /cruel We're done, I'm cutting it with you two. I'll go with the Syndicate from now on!");
             break;
-        case 13: // Pip: "C'mon old man..."
+        case 13: // Pip: "C'mon old wolf..."
             inst.subPhase = 14;
             tutorialShowCutscene(inst, "kb_pip_oldman", "Pip", inst.partnerId,
-                                 "/concern C'mon old man, you don't need to go through them.");
+                                 "/concern C'mon old wolf, you don't need to go through them.");
             break;
         case 14: // Crum: "Absolutely not! This is the last time you guys-"
             inst.subPhase = 15;
@@ -1229,7 +1229,7 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             {
                 tutorialShowCutscene(
                     inst, "healer_clue_friend", healerName, inst.partnerId,
-                    "/concern Your friend? Wait—a wiry grey-brown wolf, bruised up and soaked to the bone? /normal I didn't tend him myself, but a Wharf boatman stopped in for salve not an hour ago and swore dockhands hauled a limping young runner matching that description off the south pilings by the fish-stalls. /stern Said he wouldn't stay put—limped straight off north toward the Rag Market and the Sump alleys looking for someone. Try the Wharf pilings or ask around the Rag Market.");
+                    "/concern Your friend? Wait—a wiry grey-brown wolf, bruised up and soaked to the bone? /normal I didn't tend him myself, but a Wharf boatman stopped in for salve not an hour ago and swore wharf crews hauled a limping young runner matching that description off the south pilings by the fish-stalls. /stern Said he wouldn't stay put—limped straight off north toward the Rag Market and the Sump alleys looking for someone. Try the Wharf pilings or ask around the Rag Market.");
             }
             else
             {

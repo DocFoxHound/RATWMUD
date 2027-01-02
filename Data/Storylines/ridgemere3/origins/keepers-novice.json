@@ -13,7 +13,7 @@
   "regions": [],
   "tests": [
     {
-      "name": "keepers-novice-full-arc",
+      "name": "keepers-novice-full-arc-elara",
       "cohort": [
         "wolf_gifted_test"
       ],
@@ -91,6 +91,14 @@
         {
           "id": "e10",
           "day": 1,
+          "kind": "poi examined",
+          "actor": "wolf_gifted_test",
+          "target": "poi_heights_bell_step",
+          "cell": "w_ridgemere_1_1"
+        },
+        {
+          "id": "e11",
+          "day": 1,
           "kind": "conversation",
           "actor": "wolf_gifted_test",
           "target": "rm_lionel_ropestack",
@@ -108,6 +116,82 @@
           "wolf_gifted_test": "done"
         }
       }
+    },
+    {
+      "name": "keepers-novice-frank-branch",
+      "cohort": [
+        "wolf_gifted_alt"
+      ],
+      "events": [
+        {
+          "id": "b1",
+          "day": 1,
+          "kind": "origin started",
+          "actor": "wolf_gifted_alt",
+          "cell": "w_ridgemere_0_0",
+          "detail": "gifted_keepers_clerk"
+        },
+        {
+          "id": "b2",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_gifted_alt",
+          "target": "keep_1_elara_motive",
+          "detail": "0"
+        },
+        {
+          "id": "b3",
+          "day": 1,
+          "kind": "gift used",
+          "actor": "wolf_gifted_alt",
+          "cell": "r2_the_cathedral_of_ridgemere",
+          "detail": "sense"
+        },
+        {
+          "id": "b4",
+          "day": 1,
+          "kind": "container looted",
+          "actor": "wolf_gifted_alt",
+          "target": "vestry_chest",
+          "item": "satchel",
+          "cell": "r2_the_cathedral_of_ridgemere"
+        },
+        {
+          "id": "b5",
+          "day": 1,
+          "kind": "party joined",
+          "actor": "wolf_gifted_alt",
+          "target": "rm_agnes_wetley"
+        },
+        {
+          "id": "b6",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_gifted_alt",
+          "target": "keep_2_broken_seal",
+          "detail": "1"
+        },
+        {
+          "id": "b7",
+          "day": 1,
+          "kind": "fight ends",
+          "actor": "wolf_gifted_alt"
+        },
+        {
+          "id": "b8",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_gifted_alt",
+          "target": "keep_3_thorne_grill",
+          "detail": "1"
+        }
+      ],
+      "expect": [
+        "space1_nave",
+        "space2_crypt",
+        "space3_inquisitor",
+        "bridge_lantern"
+      ]
     }
   ],
   "variables": [
@@ -115,7 +199,7 @@
       "id": "gift_channeled",
       "type": "switch",
       "scope": "player",
-      "note": "Player channeled their Gifted work ability onto the Cathedral reliquary chest."
+      "note": "Player channeled their Gifted work ability onto the Swollen Cathedral Reliquary Chest."
     },
     {
       "id": "agnes_in_party",
@@ -128,6 +212,12 @@
       "type": "switch",
       "scope": "player",
       "note": "Player and Sister Agnes defeated the Relic Scavengers in the Cathedral Crypt."
+    },
+    {
+      "id": "bridge_satchel_found",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player traced the fleeing scavenger's scent trail to Heights Bell-Step and recovered the abbey key."
     }
   ],
   "quests": [
@@ -136,29 +226,49 @@
       "title": "A Lantern Inside the Glass",
       "scope": "player",
       "repeat": "once",
-      "summary": "After surviving relic scavengers in the Cathedral crypt and drawing Inquisitor Thorne Ashveil's cold scrutiny, report privately to Archivist Elara Chalkwell at The Records Office and receive your formal Canonization commission from Abbot Lionel Ropestack.",
+      "summary": "After surviving crypt scavengers and drawing Inquisitor Thorne's cold scrutiny, debrief with Archivist Elara at The Records Office, follow the scavenger's trail to Heights Bell-Step, and return to Abbot Lionel for your Canonization commission.",
       "objectives": [
         {
           "id": "elara_debrief",
-          "label": "Speak privately with Archivist Elara Chalkwell at The Records Office about the Cathedral crypt.",
+          "label": "Speak privately with Archivist Elara Chalkwell inside The Records Office about the silver-eyed wax seal.",
           "on": "conversation",
           "match": {
             "target": "rm_archivist_elara"
           }
         },
         {
+          "id": "bellstep_satchel",
+          "label": "Follow the fleeing scavenger's scent trail to Heights Bell-Step and inspect the dropped satchel.",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_heights_bell_step"
+          },
+          "after": [
+            "elara_debrief"
+          ]
+        },
+        {
           "id": "lionel_commission",
-          "label": "Speak with Abbot Lionel Ropestack inside The Cathedral of Ridgemere to receive your Canonization commission.",
+          "label": "Return to Abbot Lionel Ropestack inside The Cathedral of Ridgemere to receive your Canonization commission.",
           "on": "conversation",
           "match": {
             "target": "rm_lionel_ropestack"
           },
           "after": [
-            "elara_debrief"
+            "bellstep_satchel"
           ]
         }
       ],
-      "rewards": []
+      "rewards": [
+        {
+          "kind": "standing.adjust",
+          "player": "$actor",
+          "faction": "old_stones_circle",
+          "points": 10,
+          "reason": "Completed the Keepers novice bridge and accepted the Canonization Commission.",
+          "ifRefused": "skip"
+        }
+      ]
     }
   ],
   "phases": [
@@ -169,6 +279,9 @@
           "id": "start_keepers",
           "audience": "participant",
           "on": "origin started",
+          "match": {
+            "detail": "gifted_keepers_clerk"
+          },
           "actions": [
             {
               "do": "effect",
@@ -211,10 +324,19 @@
             {
               "do": "effect",
               "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Archivist Elara Chalkwell",
+                "text": "/normal Channel your Gift onto that damp Swollen Cathedral Reliquary Chest before the rain ruins the seals."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
                 "kind": "ui.highlight",
                 "player": "$actor",
                 "target": "giftwork_btn",
-                "label": "Open Character and click USE / ATTUNE to channel your Gift on the damp reliquary chest"
+                "label": "Open Character and click USE / ATTUNE on the Swollen Cathedral Reliquary Chest"
               }
             }
           ]
@@ -227,6 +349,23 @@
             {
               "do": "turn on",
               "var": "gift_channeled"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "sound.play",
+                "player": "$actor",
+                "cue": "stoneSlide"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Archivist Elara Chalkwell",
+                "text": "/satisfied Clean work—not a drop of wax scorched. Collect your clerk's satchel from the Vestry Chest and join Sister Agnes."
+              }
             },
             {
               "do": "effect",
@@ -273,13 +412,22 @@
               }
             },
             {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Sister Agnes Wetley",
+                "text": "/fear Wait—did you hear iron scrape below the altar?! Someone's inside the Cathedral Crypt!"
+              }
+            },
+            {
               "do": "enter",
               "phase": "space2_crypt"
             }
           ]
         }
       ],
-      "journal": "Space 1 (Cathedral Nave): Archivist Elara Chalkwell and Sister Agnes Wetley welcome the Gifted novice, observe their Gift Tell, guide them through channeling their Gifted work ability onto the swollen reliquary chest, gather their clerk kit from the Vestry Chest, and invite Agnes into their party.",
+      "journal": "Space 1 (Cathedral Nave): Archivist Elara Chalkwell and Sister Agnes Wetley welcome the Gifted novice, observe the Gift Tell, guide hands-on Giftwork on the Swollen Cathedral Reliquary Chest, gather the clerk kit from the Vestry Chest, and invite Agnes into the party.",
       "effects": [],
       "exits": []
     },
@@ -305,6 +453,15 @@
             {
               "do": "effect",
               "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Hooded Relic Scavenger",
+                "text": "/anger Freeze, clerks—drop that black-wax seal before we crack your lanterns!"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
                 "kind": "ui.highlight",
                 "player": "$actor",
                 "target": "battle_gift_btn",
@@ -323,13 +480,22 @@
               "var": "crypt_scavengers_beaten"
             },
             {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Sister Agnes Wetley",
+                "text": "/surprise Your Gift drove them back into the dark! Grab the scroll-box—let's get back up to the Nave!"
+              }
+            },
+            {
               "do": "enter",
               "phase": "space3_inquisitor"
             }
           ]
         }
       ],
-      "journal": "Space 2 (Cathedral Crypt): The player and Sister Agnes use Smell/Listen to uncover a broken silver-eyed pre-Concord seal, decide how to handle it, and defeat two hooded Relic Scavengers in a guided 2v2 Gifted tactical combat.",
+      "journal": "Space 2 (Cathedral Crypt): The player and Sister Agnes use Smell/Listen to track a patrolling scavenger and uncover a broken silver-eyed pre-Concord seal, decide how to handle it, and defeat two hooded Relic Scavengers in a guided 2v2 Gifted tactical combat.",
       "effects": [],
       "exits": []
     },
@@ -347,11 +513,29 @@
             {
               "do": "effect",
               "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Inquisitor Thorne Ashveil",
+                "text": "/stern Remember this, clerk: a Gifted wolf in Concord robes is a lantern. Keep your flame inside the glass."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "screen.fade",
+                "player": "$actor",
+                "mode": "out",
+                "durationMs": 2200
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
                 "kind": "screen.fade",
                 "player": "$actor",
                 "mode": "title",
                 "title": "RUN AGAINST THE WORLD",
-                "durationMs": 2200
+                "durationMs": 4600
               }
             },
             {
@@ -369,14 +553,57 @@
           ]
         }
       ],
-      "journal": "Space 3 (The Inquisitor's Shadow): Abbot Lionel Ropestack and Concord Inquisitor Thorne Ashveil confront the player in the Cathedral Nave over active Giftwork in the crypt, ending with a title card transition into live Ridgemere and granting the Bridge Quest A Lantern Inside the Glass.",
+      "journal": "Space 3 (The Inquisitor's Shadow): Abbot Lionel Ropestack and Concord Inquisitor Thorne Ashveil confront the player in the Cathedral Nave over active Giftwork in the crypt, ending with a smooth fade-out and title card into live Ridgemere with A Lantern Inside the Glass.",
       "effects": [],
       "exits": []
     },
     {
       "id": "bridge_lantern",
-      "triggers": [],
-      "journal": "Bridge Quest (A Lantern Inside the Glass): Debrief privately with Archivist Elara Chalkwell at The Records Office and receive your Canonization commission from Abbot Lionel Ropestack to launch Act I: Dust and Ribbons.",
+      "triggers": [
+        {
+          "id": "bridge_elara_seen",
+          "audience": "participant",
+          "on": "conversation",
+          "match": {
+            "target": "rm_archivist_elara"
+          },
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Archivist Elara Chalkwell",
+                "text": "/alert A fleeing crypt scavenger dropped a satchel past Heights Bell-Step—track his scent there before reporting to Abbot Lionel."
+              }
+            }
+          ]
+        },
+        {
+          "id": "bridge_bellstep_found",
+          "audience": "participant",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_heights_bell_step"
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "bridge_satchel_found"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "text": "Inside the damp oilcloth satchel rest an iron abbey key and a torn freight note pointing north toward Highmere.",
+                "player": "$actor"
+              }
+            }
+          ]
+        }
+      ],
+      "journal": "Bridge Quest (A Lantern Inside the Glass): Debrief privately with Archivist Elara Chalkwell at The Records Office, trace the fleeing scavenger's scent to Heights Bell-Step, and return to Abbot Lionel Ropestack to launch Act I: Dust and Ribbons.",
       "effects": [],
       "exits": []
     }

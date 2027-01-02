@@ -2264,6 +2264,7 @@ class Game
     bool tryWardenCampaignTalk(Connection* c, const std::string& playerId, const std::string& npcId);
     bool onWardenCampaignPoi(Connection* c, const std::string& playerId, const std::string& action, const std::string& lmId);
     bool enterWardenCampaignInstance(const std::string& playerId, const Door& door);
+    bool allowCampaignHomeDoor(const std::string& playerId, const std::string& targetCell) const;
     void wardenCampaignTick(double real);
     bool onWardenCampaignReply(Connection* c, const std::string& playerId, int index);
     void tutorialSpeak(const std::string& npcId, const std::string& line);

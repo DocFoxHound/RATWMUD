@@ -14,26 +14,37 @@
   "tests": [
     {
       "name": "sump-thief-full-arc",
+      "cohort": [
+        "wolf_test"
+      ],
       "events": [
         {
+          "id": "s1",
+          "day": 1,
           "kind": "origin started",
           "actor": "wolf_test",
           "cell": "w_ridgemere_0_1",
           "detail": "normal_street_thief"
         },
         {
+          "id": "s2",
+          "day": 1,
           "kind": "cutscene reply",
           "actor": "wolf_test",
           "target": "pip_wake_1",
           "detail": "continue"
         },
         {
+          "id": "s3",
+          "day": 1,
           "kind": "cutscene reply",
           "actor": "wolf_test",
           "target": "pip_wake_2",
           "detail": "0"
         },
         {
+          "id": "s4",
+          "day": 1,
           "kind": "container looted",
           "actor": "wolf_test",
           "target": "crate_sump",
@@ -41,72 +52,156 @@
           "cell": "w_ridgemere_0_1"
         },
         {
+          "id": "s5",
+          "day": 1,
           "kind": "modal opened",
           "actor": "wolf_test",
           "detail": "character"
         },
         {
+          "id": "s6",
+          "day": 1,
           "kind": "modal opened",
           "actor": "wolf_test",
           "detail": "status"
         },
         {
+          "id": "s7",
+          "day": 1,
           "kind": "item equipped",
           "actor": "wolf_test",
           "item": "satchel",
           "detail": "chest_left"
         },
         {
+          "id": "s8",
+          "day": 1,
           "kind": "item equipped",
           "actor": "wolf_test",
           "item": "leg_guards",
           "detail": "paws"
         },
         {
+          "id": "s9",
+          "day": 1,
           "kind": "modal closed",
           "actor": "wolf_test",
           "detail": "status"
         },
         {
+          "id": "s10",
+          "day": 1,
           "kind": "party joined",
           "actor": "wolf_test",
           "target": "pip"
         },
         {
+          "id": "s11",
+          "day": 1,
           "kind": "posture changed",
           "actor": "wolf_test",
           "detail": "crouching"
         },
         {
+          "id": "s12",
+          "day": 1,
           "kind": "fight ends",
           "actor": "wolf_test"
         },
         {
+          "id": "s13",
+          "day": 1,
           "kind": "cutscene reply",
           "actor": "wolf_test",
           "target": "crum_cut_ties",
           "detail": "continue"
         },
         {
+          "id": "s14",
+          "day": 1,
           "kind": "wolf downed",
           "actor": "wolf_test"
         },
         {
+          "id": "s14b",
+          "day": 1,
+          "kind": "story phase",
+          "actor": "wolf_test",
+          "detail": "act4_shoreline"
+        },
+        {
+          "id": "s15",
+          "day": 1,
           "kind": "modal closed",
           "actor": "wolf_test",
           "detail": "character"
+        },
+        {
+          "id": "s16",
+          "day": 1,
+          "kind": "enter place",
+          "actor": "wolf_test",
+          "detail": "rm_the_house_of_mending"
+        },
+        {
+          "id": "s17",
+          "day": 1,
+          "kind": "enter place",
+          "actor": "wolf_test",
+          "detail": "w_ridgemere_0_1"
+        },
+        {
+          "id": "s18",
+          "day": 1,
+          "kind": "enter place",
+          "actor": "wolf_test",
+          "detail": "r2_the_knucklebones"
         }
       ],
-      "expect": {
-        "phase": "act4_shoreline",
-        "effects": [
-          "cutscene.say",
-          "ui.highlight",
-          "sound.play",
-          "screen.fade",
-          "quest.start"
-        ]
-      }
+      "expect": [
+        "act1_alley",
+        "act2_sneak_and_chase",
+        "act3_knucklebones",
+        "act4_shoreline",
+        "act5_healer_clue",
+        "act6_wharf_pip_body",
+        "act7_knucklebones_reckoning"
+      ]
+    },
+    {
+      "name": "sump-thief-opt2-branch",
+      "cohort": [
+        "wolf_test_b"
+      ],
+      "events": [
+        {
+          "id": "b1",
+          "day": 1,
+          "kind": "origin started",
+          "actor": "wolf_test_b",
+          "cell": "w_ridgemere_0_1",
+          "detail": "normal_street_thief"
+        },
+        {
+          "id": "b2",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_test_b",
+          "target": "pip_wake_1",
+          "detail": "continue"
+        },
+        {
+          "id": "b3",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_test_b",
+          "target": "pip_wake_2",
+          "detail": "1"
+        }
+      ],
+      "expect": [
+        "act1_alley"
+      ]
     }
   ],
   "variables": [
@@ -731,6 +826,10 @@
                 "quest": "find_pip",
                 "player": "$actor"
               }
+            },
+            {
+              "do": "enter",
+              "phase": "act5_healer_clue"
             }
           ],
           "match": {
@@ -741,16 +840,7 @@
       ],
       "journal": "Slow visual and audio fade-in on the bay shore south of Ridgemere. Player staggers 5s, inspects injuries in Character sheet, keeps half-speed injured status, and picks up Find Pip.",
       "effects": [],
-      "exits": [
-        {
-          "to": "act5_healer_clue",
-          "when": {
-            "test": "switch",
-            "var": "checked_injuries",
-            "is": true
-          }
-        }
-      ]
+      "exits": []
     },
     {
       "id": "act5_healer_clue",
@@ -769,21 +859,16 @@
                 "player": "$actor",
                 "speaker": "Healer",
                 "text": "/surprise Bright One's mercy—come in, come in! Don't stand in the doorway dripping blood and bay-water! /concern What on earth happened to you?!",
-                "choices": [
-                  {
-                    "label": "I fell into some trouble with the wrong crowd...",
-                    "next": "healer_clue"
-                  },
-                  {
-                    "label": "I don't want to talk about it.",
-                    "next": "healer_clue"
-                  }
-                ]
+                "choices": "I fell into some trouble with the wrong crowd...|I don't want to talk about it."
               }
             },
             {
               "do": "turn on",
               "var": "healer_lead"
+            },
+            {
+              "do": "enter",
+              "phase": "act6_wharf_pip_body"
             }
           ],
           "audience": "participant"
@@ -791,16 +876,7 @@
       ],
       "journal": "Entering any Ridgemere healer clinic (day or night, party-shared instance) triggers the startled healer scene, heals injuries free of charge, and marks the south Wharf pilings & warehouse alleys search area on the World Map.",
       "effects": [],
-      "exits": [
-        {
-          "to": "act6_wharf_pip_body",
-          "when": {
-            "test": "switch",
-            "var": "healer_lead",
-            "is": true
-          }
-        }
-      ]
+      "exits": []
     },
     {
       "id": "act6_wharf_pip_body",
@@ -819,21 +895,16 @@
                 "player": "$actor",
                 "speaker": "$actor",
                 "text": "/sad He dragged himself off the pilings... crawled half the way back toward the pub. And Crum's back door was still bolted shut.",
-                "choices": [
-                  {
-                    "label": "Close his eyes. He deserved better than this alley.",
-                    "next": "resolve_crum"
-                  },
-                  {
-                    "label": "Check his satchel—he was still holding onto something.",
-                    "next": "resolve_crum"
-                  }
-                ]
+                "choices": "Close his eyes. He deserved better than this alley.|Check his satchel—he was still holding onto something."
               }
             },
             {
               "do": "turn on",
               "var": "found_pip_dead"
+            },
+            {
+              "do": "enter",
+              "phase": "act7_knucklebones_reckoning"
             }
           ],
           "audience": "participant"
@@ -841,16 +912,7 @@
       ],
       "journal": "Scent trail from the south Wharf pilings leads into the shadowed warehouse dead-end alley where Pip lies dead clutching Crum's snapped brass back-door latch-pin. Journal updates to confront Crum at The Knucklebones.",
       "effects": [],
-      "exits": [
-        {
-          "to": "act7_knucklebones_reckoning",
-          "when": {
-            "test": "switch",
-            "var": "found_pip_dead",
-            "is": true
-          }
-        }
-      ]
+      "exits": []
     },
     {
       "id": "act7_knucklebones_reckoning",
@@ -867,7 +929,8 @@
               "effect": {
                 "kind": "instance.enter",
                 "player": "$actor",
-                "template": "r2_the_knucklebones"
+                "template": "r2_the_knucklebones",
+                "weather": "rain"
               }
             },
             {
@@ -885,25 +948,23 @@
                 "player": "$actor",
                 "speaker": "Crum",
                 "text": "/surprise Wait—who let you in?! /fear ...You?! The Watch swore they threw you both in the bay!",
-                "choices": [
-                  {
-                    "label": "You locked the back door on us, Crum. Pip didn't make it.",
-                    "next": "crum_fight"
-                  },
-                  {
-                    "label": "Turns out bay-water doesn't drown everyone. Where's Pip, Crum?",
-                    "next": "crum_fight"
-                  }
-                ]
+                "choices": "You locked the back door on us, Crum. Pip didn't make it.|Turns out bay-water doesn't drown everyone. Where's Pip, Crum?"
               }
             },
             {
               "do": "effect",
               "effect": {
-                "kind": "battle.start",
-                "player": "$actor",
-                "foe": "crum",
-                "winnable": true
+                "kind": "foe.add",
+                "foe": "crum_reckoning",
+                "name": "Crum",
+                "cell": "r2_the_knucklebones",
+                "x": 6,
+                "y": 10,
+                "strength": "tough",
+                "band": 1,
+                "stance": "waits",
+                "minutes": 30,
+                "description": "The tavern keeper who bolted the back door on you and Pip."
               }
             },
             {
@@ -913,16 +974,7 @@
                 "player": "$actor",
                 "speaker": "Verrick Coalwhisker",
                 "text": "/amused Well. Saves me a rather dull conversation. /satisfied Looks like I suddenly have an empty spot on The Knucklebones' slate—and a lot of Watch badges that need buying. Want the job?",
-                "choices": [
-                  {
-                    "label": "Slide the coin over. Let's make the Watch pay.",
-                    "next": "start_syndicate_act1"
-                  },
-                  {
-                    "label": "I need air first. Keep the coin warm.",
-                    "next": "defer_syndicate"
-                  }
-                ]
+                "choices": "Slide the coin over. Let's make the Watch pay.|I need air first. Keep the coin warm."
               }
             },
             {

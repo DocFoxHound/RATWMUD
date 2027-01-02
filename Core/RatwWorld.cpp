@@ -2555,7 +2555,7 @@ Result World::moveTo(const std::string& id, double x, double y)
     // a wall the route search won't enter. A click past a closed door still only goes as far as it; a locked one is
     // approached, as before.
     for (const Door* door : doorsIn(a->cellId))
-        if (door->portal && !door->locked && (a->npc || !playerDoorLocked(*door)) &&
+        if (door->portal && !door->locked && (a->npc || !playerDoorLocked(*door, a->id)) &&
             !(door->passage && door->boundary) && cell(door->targetCell) &&
             std::floor(x) == std::floor(door->position.x) && std::floor(y) == std::floor(door->position.y) &&
             (!door->open || findPath(*a, goal).empty()))
@@ -2868,10 +2868,12 @@ bool World::privateHome(const Door& d) const
     return home;
 }
 
-bool World::playerDoorLocked(const Door& d) const
+bool World::playerDoorLocked(const Door& d, const std::string& who) const
 {
     // (A door a live story holds open, doc 86: open to wolves while it holds it.)
     if (!storyOpenDoors_.empty() && storyOpenDoors_.count(d.id))
+        return false;
+    if (!who.empty() && allowStoryDoor && allowStoryDoor(who, d.targetCell))
         return false;
     // Wilderness exploration ruins, hideaways, and vaults (exp_int_*) use their own d.locked state, never shop hours.
     if (d.targetCell.rfind("exp_int_", 0) == 0)
@@ -2937,7 +2939,7 @@ Result World::interact(const std::string& id, const std::string& target, const s
         // as an NPC must to see it at all.
         if (d.cellId != a->cellId || (a->npc ? !visiblePoint(*a, d.position) : !onScreen(*a, d.position)))
             return {false, "You cannot see that here.", target};
-        const bool locked = d.locked || (!a->npc && playerDoorLocked(d));
+        const bool locked = d.locked || (!a->npc && playerDoorLocked(d, a->id));
         if (verb == "inspect")
             return {true, d.name + (locked ? " is locked." : d.open ? " is open." : " is closed."), target};
         if (distance(a->position, d.position) > d.reach)
@@ -3046,7 +3048,7 @@ std::vector<std::string> World::actions(const std::string& id, const std::string
             out.push_back("listen");
             if (!d->passage && d->id.find("stairs_") != 0)
                 out.push_back("knock");
-            if (d->locked || (!a->npc && playerDoorLocked(*d)))
+            if (d->locked || (!a->npc && playerDoorLocked(*d, a->id)))
                 return out;
             if (!d->open)
                 out.push_back("open");
@@ -3192,7 +3194,7 @@ void World::integrate(Entity& a, double dt)
         {
             const auto* d = door(pending->second);
             pendingPortals_.erase(pending);
-            if (d && d->portal && d->open && (a.npc || !playerDoorLocked(*d)) && d->cellId == a.cellId &&
+            if (d && d->portal && d->open && (a.npc || !playerDoorLocked(*d, a.id)) && d->cellId == a.cellId &&
                 distance(a.position, d->position) <= d->reach)
                 transition(a, *d);
             return;
@@ -3365,7 +3367,7 @@ bool World::throughDoor(Entity& a, const Cell& c, Vec2 direction, Vec2 proposed,
     for (Door* door : ahead ? *ahead : NoDoors)
     {
         auto& d = *door;
-        if (!d.portal || d.locked || (!a.npc && playerDoorLocked(d)) || (d.passage && d.boundary) ||
+        if (!d.portal || d.locked || (!a.npc && playerDoorLocked(d, a.id)) || (d.passage && d.boundary) ||
             !doorCovers(d, lead) || doorCovers(d, a.position) || !cell(d.targetCell))
             continue;
         if (!d.open)
@@ -7700,7 +7702,7 @@ Snapshot World::snapshot(const std::string& observerId, bool withTiles, bool obs
         if (!(door->passage && door->boundary) && onScreen.holds(door->position.x, door->position.y))
         {
             Door visible = *door;
-            if (!o->npc && playerDoorLocked(*door))
+            if (!o->npc && playerDoorLocked(*door, o->id))
                 visible.locked = true;
             // Target anchors/paired fixture IDs are server topology, not UI data.
             visible.arrival = {};

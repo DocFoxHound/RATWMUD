@@ -495,8 +495,15 @@ export class Hud {
                 this.lastTutSoundKey = soundKey;
                 s.onCue?.(soundCue);
                 if (typeof tut.soundX === 'number' && typeof tut.soundY === 'number') {
-                    s.emitScriptedSoundWave(tut.soundX, tut.soundY, soundCue === 'doorRattle' ? 'rattle' : 'knock',
-                        soundCue === 'doorRattle' ? 2 : 3);
+                    const waveKind = soundCue === 'doorRattle' || soundCue === 'chainRattle' || soundCue === 'stoneSlide'
+                        ? 'rattle'
+                        : soundCue === 'footstep'
+                            ? 'step'
+                            : soundCue === 'bellToll'
+                                ? 'bell'
+                                : 'knock';
+                    const waveCount = waveKind === 'step' ? 1 : waveKind === 'rattle' ? 2 : 3;
+                    s.emitScriptedSoundWave(tut.soundX, tut.soundY, waveKind, waveCount);
                 }
             }
             const tutHighlight = str(tut, 'highlight');

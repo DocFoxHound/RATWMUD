@@ -13,7 +13,7 @@
   "regions": [],
   "tests": [
     {
-      "name": "warden-outpost-full-arc",
+      "name": "warden-outpost-full-arc-interrogate",
       "cohort": [
         "wolf_warden_test"
       ],
@@ -37,13 +37,21 @@
         {
           "id": "e3",
           "day": 1,
+          "kind": "gift used",
+          "actor": "wolf_warden_test",
+          "cell": "warden_outpost_hall",
+          "detail": "calibrate"
+        },
+        {
+          "id": "e4",
+          "day": 1,
           "kind": "poi examined",
           "actor": "wolf_warden_test",
           "target": "poi_warden_dispatch_board",
           "cell": "warden_outpost_hall"
         },
         {
-          "id": "e4",
+          "id": "e5",
           "day": 1,
           "kind": "cutscene reply",
           "actor": "wolf_warden_test",
@@ -51,13 +59,13 @@
           "detail": "0"
         },
         {
-          "id": "e5",
+          "id": "e6",
           "day": 1,
           "kind": "fight ends",
           "actor": "wolf_warden_test"
         },
         {
-          "id": "e6",
+          "id": "e7",
           "day": 1,
           "kind": "cutscene reply",
           "actor": "wolf_warden_test",
@@ -65,7 +73,7 @@
           "detail": "2"
         },
         {
-          "id": "e7",
+          "id": "e8",
           "day": 1,
           "kind": "cutscene reply",
           "actor": "wolf_warden_test",
@@ -73,15 +81,15 @@
           "detail": "1"
         },
         {
-          "id": "e8",
+          "id": "e9",
           "day": 1,
           "kind": "poi examined",
           "actor": "wolf_warden_test",
-          "target": "poi_warden_dispatch_board",
-          "cell": "warden_outpost_hall"
+          "target": "poi_ridgemere_main_gates",
+          "cell": "w_ridgemere_1_0"
         },
         {
-          "id": "e9",
+          "id": "e10",
           "day": 1,
           "kind": "conversation",
           "actor": "wolf_warden_test",
@@ -100,6 +108,82 @@
           "wolf_warden_test": "done"
         }
       }
+    },
+    {
+      "name": "warden-outpost-mercy-diplomatic",
+      "cohort": [
+        "wolf_warden_alt"
+      ],
+      "events": [
+        {
+          "id": "m1",
+          "day": 1,
+          "kind": "origin started",
+          "actor": "wolf_warden_alt",
+          "cell": "w_ridgemere_7_0",
+          "detail": "quickened_warden_outpost"
+        },
+        {
+          "id": "m2",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_warden_alt",
+          "target": "w_1_creed",
+          "detail": "2"
+        },
+        {
+          "id": "m3",
+          "day": 1,
+          "kind": "gift used",
+          "actor": "wolf_warden_alt",
+          "cell": "warden_outpost_hall",
+          "detail": "calibrate"
+        },
+        {
+          "id": "m4",
+          "day": 1,
+          "kind": "poi examined",
+          "actor": "wolf_warden_alt",
+          "target": "poi_warden_dispatch_board",
+          "cell": "warden_outpost_hall"
+        },
+        {
+          "id": "m5",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_warden_alt",
+          "target": "w_2_witness",
+          "detail": "1"
+        },
+        {
+          "id": "m6",
+          "day": 1,
+          "kind": "fight ends",
+          "actor": "wolf_warden_alt"
+        },
+        {
+          "id": "m7",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_warden_alt",
+          "target": "w_2_maverick_choice",
+          "detail": "0"
+        },
+        {
+          "id": "m8",
+          "day": 1,
+          "kind": "cutscene reply",
+          "actor": "wolf_warden_alt",
+          "target": "w_3_stance",
+          "detail": "0"
+        }
+      ],
+      "expect": [
+        "space1_outpost",
+        "space2_pass",
+        "space3_ledger",
+        "bridge_mandate"
+      ]
     }
   ],
   "variables": [
@@ -108,6 +192,12 @@
       "type": "switch",
       "scope": "player",
       "note": "Player declared their Warden Creed to Marshal Aldric Frosthem."
+    },
+    {
+      "id": "brazier_calibrated",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player tested Quickened control on the Iron Frost-Brazier & Tell Stone without overreach."
     },
     {
       "id": "board_examined",
@@ -138,6 +228,12 @@
       "type": "switch",
       "scope": "player",
       "note": "Player declared their stance toward Ridgemere's empty Quickened birth ledger."
+    },
+    {
+      "id": "northgate_ruts_found",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player inspected the poppy-scented night-wagon ruts at Northgate Bridge & Palisade."
     }
   ],
   "quests": [
@@ -146,25 +242,25 @@
       "title": "The First Mandate of the Silver Hem",
       "scope": "player",
       "repeat": "once",
-      "summary": "Review the live Black-Wax Dispatch Board inside Whitefang Warden Outpost, then descend from the peaks to Ridgemere's Sump Infirmary and meet Gorm Plankgate, the Order's coastal Eye.",
+      "summary": "Descend from Whitefang Outpost to Ridgemere's Northgate Bridge & Palisade to inspect the poppy-scented night-wagon trail, then enter The Sump Infirmary to meet Gorm Plankgate and fight off Palace spy eavesdroppers.",
       "objectives": [
         {
-          "id": "bridge_board",
-          "label": "Examine the Black-Wax Dispatch Board inside Whitefang Warden Outpost to review open Maverick dossiers.",
+          "id": "bridge_gates",
+          "label": "Inspect the poppy-scented night-wagon ruts at Northgate Bridge & Palisade.",
           "on": "poi examined",
           "match": {
-            "target": "poi_warden_dispatch_board"
+            "target": "poi_ridgemere_main_gates"
           }
         },
         {
           "id": "bridge_gorm",
-          "label": "Descend to Ridgemere's Sump Infirmary and report to Gorm Plankgate, the Order's coastal Eye, to receive your Ridgemere investigation orders.",
+          "label": "Enter Ridgemere's Sump Infirmary to meet Gorm Plankgate, the Order's coastal Eye, and survive the Palace spy ambush.",
           "on": "conversation",
           "match": {
             "target": "rm_gorm_plankgate"
           },
           "after": [
-            "bridge_board"
+            "bridge_gates"
           ]
         }
       ],
@@ -200,6 +296,44 @@
       "id": "space1_outpost",
       "triggers": [
         {
+          "id": "start_warden",
+          "audience": "participant",
+          "on": "origin started",
+          "match": {
+            "detail": "quickened_warden_outpost"
+          },
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "instance.enter",
+                "player": "$actor",
+                "template": "warden_outpost_hall",
+                "weather": "snow"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "screen.fade",
+                "player": "$actor",
+                "mode": "in",
+                "title": "UNDER THE SILVER HEM",
+                "durationMs": 1800
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Marshal Aldric Frosthem",
+                "text": "/normal Welcome to Whitefang Warden Outpost. Before I pin your first dispatch, tell me plainly: what does the silver hem mean to you?"
+              }
+            }
+          ]
+        },
+        {
           "id": "creed_declared",
           "audience": "participant",
           "on": "cutscene reply",
@@ -210,6 +344,34 @@
             {
               "do": "turn on",
               "var": "creed_chosen"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Marshal Aldric Frosthem",
+                "text": "/normal Step to the Iron Frost-Brazier beside my desk and clear the ice rim with your Gift—let me see your discipline stay steady."
+              }
+            }
+          ]
+        },
+        {
+          "id": "brazier_tested",
+          "audience": "participant",
+          "on": "gift used",
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "brazier_calibrated"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "sound.play",
+                "player": "$actor",
+                "cue": "stoneSlide"
+              }
             },
             {
               "do": "effect",
@@ -243,13 +405,22 @@
               }
             },
             {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Marshal Aldric Frosthem",
+                "text": "/alert A trapper just spotted a frightened young unsworn Quickened wolf fleeing two armed strangers down Whitefang Pass—step out the gate and cut them off!"
+              }
+            },
+            {
               "do": "enter",
               "phase": "space2_pass"
             }
           ]
         }
       ],
-      "journal": "Space 1 (Whitefang Warden Outpost — The Black-Wax Seal): Report to Marshal Aldric Frosthem, review your Quickened Tell and Overreach, state your Warden Creed, examine the Black-Wax Dispatch Board, and step out the Outpost gate toward Whitefang Pass.",
+      "journal": "Space 1 (Whitefang Warden Outpost — The Black-Wax Seal): Report to Marshal Aldric Frosthem, review your Quickened Tell and Overreach, state your Warden Creed, calibrate your Gift on the Iron Frost-Brazier, examine the Black-Wax Dispatch Board, and head into Whitefang Pass.",
       "effects": [],
       "exits": []
     },
@@ -271,10 +442,18 @@
             {
               "do": "effect",
               "effect": {
+                "kind": "sound.play",
+                "player": "$actor",
+                "cue": "chainRattle"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
                 "kind": "ui.highlight",
                 "player": "$actor",
                 "target": "smell_listen_btns",
-                "label": "Use SMELL or LISTEN to track the trail up the northwest basin"
+                "label": "Use SMELL or LISTEN to trace the lavender and ozone trail northwest"
               }
             }
           ]
@@ -287,6 +466,15 @@
             {
               "do": "turn on",
               "var": "catchers_beaten"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Kip Brackenpelt",
+                "text": "/fear Don't—please, I didn't ask to be born Quickened! I kept it hidden since I was a pup... please don't put me in irons!"
+              }
             }
           ]
         },
@@ -309,7 +497,7 @@
           ]
         }
       ],
-      "journal": "Space 2 (Whitefang Mountain Pass — The Unsworn Quickened): Question trapper Tamsin Pinehook for coat, Gift, and heading clues, use Smell or Listen to track the northwest basin, defeat the two unbadged catchers alongside Kip Brackenpelt using your Quickened Gift, and decide how to handle Kip and the downed catchers.",
+      "journal": "Space 2 (Whitefang Mountain Pass — The Unsworn Quickened): Question trapper Tamsin Pinehook for coat, Gift, and heading clues, use Smell or Listen to follow the drifting lavender-and-ozone trail without GPS arrows, defeat the two unbadged catchers alongside Kip Brackenpelt, and decide Kip's fate.",
       "effects": [],
       "exits": []
     },
@@ -331,11 +519,37 @@
             {
               "do": "effect",
               "effect": {
+                "kind": "sound.play",
+                "player": "$actor",
+                "cue": "stoneSlide"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Marshal Aldric Frosthem",
+                "text": "/normal Kip stays safe under our roof. Take the snow road down to Northgate Bridge, check the night-wagon ruts, and report to Gorm Plankgate at The Sump Infirmary."
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "screen.fade",
+                "player": "$actor",
+                "mode": "out",
+                "durationMs": 2200
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
                 "kind": "screen.fade",
                 "player": "$actor",
                 "mode": "title",
                 "title": "RUN AGAINST THE WORLD",
-                "durationMs": 2200
+                "durationMs": 4600
               }
             },
             {
@@ -353,14 +567,65 @@
           ]
         }
       ],
-      "journal": "Space 3 (Whitefang Warden Outpost — The Empty Ledger): Debrief with Marshal Aldric Frosthem as he sets Ridgemere's zero-birth Quickened census ledger beside the seized iron net and poppy-sedative phial, declare your stance toward the Palace, and enter live Ridgemere with The First Mandate of the Silver Hem.",
+      "journal": "Space 3 (Whitefang Warden Outpost — The Empty Ledger): Hear Kip Brackenpelt by the hearth as Marshal Aldric drops Ridgemere's zero-birth Quickened census ledger on the table, declare your Palace stance, and fade smoothly into live Ridgemere with The First Mandate of the Silver Hem.",
       "effects": [],
       "exits": []
     },
     {
       "id": "bridge_mandate",
-      "triggers": [],
-      "journal": "Bridge Quest (The First Mandate of the Silver Hem): Examine the live Black-Wax Dispatch Board inside Whitefang Outpost, then descend to Ridgemere's Sump Infirmary to meet Gorm Plankgate and begin Act I: The Quiet Disappearances.",
+      "triggers": [
+        {
+          "id": "bridge_gates_checked",
+          "audience": "participant",
+          "on": "poi examined",
+          "match": {
+            "target": "poi_ridgemere_main_gates"
+          },
+          "actions": [
+            {
+              "do": "turn on",
+              "var": "northgate_ruts_found"
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "story.tell",
+                "to": "wolf",
+                "text": "Fresh quicklime ruts, crushed poppy-petals, and palace lavender wax lead straight south from Northgate toward The Sump Infirmary.",
+                "player": "$actor"
+              }
+            }
+          ]
+        },
+        {
+          "id": "bridge_gorm_ambush",
+          "audience": "participant",
+          "on": "conversation",
+          "match": {
+            "target": "rm_gorm_plankgate"
+          },
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "sound.play",
+                "player": "$actor",
+                "cue": "doorKnock"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Gorm Plankgate",
+                "text": "/happy Palace spies don't kick in Sump shutters for nothing! Take Marshal Aldric's Black-Wax Outpost Seal and meet Royal Paw Cedric Rook."
+              }
+            }
+          ]
+        }
+      ],
+      "journal": "Bridge Quest (The First Mandate of the Silver Hem): Inspect the poppy-scented night-wagon ruts at Northgate Bridge & Palisade, then meet Gorm Plankgate inside The Sump Infirmary and survive the Palace spy ambush to begin Act I: The Quiet Disappearances.",
       "effects": [],
       "exits": []
     }

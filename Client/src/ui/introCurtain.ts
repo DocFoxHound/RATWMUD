@@ -146,12 +146,35 @@ export function playScreenFade(spec: ScreenFadeSpec) {
         curtain.classList.add('opaque');
         return;
     }
-    // mode === 'in': start dark and slowly fade into the world (e.g., Sump awakening / shoreline wake-up).
+    // mode === 'in': start dark, optionally flash a brief atmospheric chapter header, then slowly fade into the world.
     showingCard = true;
-    card.classList.remove('visible');
+    const hasTitle = Boolean(spec.title && spec.title.trim());
     curtain.style.transitionDuration = '0ms';
     curtain.classList.remove('fading-out');
     curtain.classList.add('active', 'opaque');
+    if (hasTitle) {
+        locEl.textContent = spec.location ?? '';
+        titleEl.textContent = spec.title ?? '';
+        subEl.textContent = spec.subtitle ?? '';
+        subEl.style.display = spec.subtitle ? '' : 'none';
+        card.classList.remove('visible');
+        void card.offsetWidth;
+        timers.push(window.setTimeout(() => { card?.classList.add('visible'); }, 140));
+        timers.push(window.setTimeout(() => { card?.classList.remove('visible'); }, 1150));
+        timers.push(window.setTimeout(() => {
+            if (!curtain) return;
+            curtain.style.transitionDuration = `${dur}ms`;
+            curtain.classList.add('fading-out');
+            curtain.classList.remove('opaque');
+        }, 1550));
+        timers.push(window.setTimeout(() => {
+            showingCard = false;
+            if (curtain) curtain.style.transitionDuration = '';
+            curtain?.classList.remove('active', 'fading-out', 'opaque');
+        }, 1550 + dur + 220));
+        return;
+    }
+    card.classList.remove('visible');
     void curtain.offsetWidth;
     timers.push(window.setTimeout(() => {
         if (!curtain) return;
