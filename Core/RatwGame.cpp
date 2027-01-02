@@ -387,7 +387,9 @@ Game::Game(Options options)
     // A Chapter's rented places are locked to all but its members and guests (doc 32, 5.2).
     world_.mayEnter = [this](const std::string& who, const std::string& cell) { return mayEnterPlace(who, cell); };
     // Healer clinics are instanced per player / party so players share clinic scenes cleanly with zero NPC schedule loops.
-    world_.beforeDoorTransition = [this](const std::string& who, const Door& d) { return enterHealerInstance(who, d); };
+    world_.beforeDoorTransition = [this](const std::string& who, const Door& d) {
+        return enterHealerInstance(who, d) || enterKnucklebonesReckoning(who, d);
+    };
     world_.realClock = [] { return Game::now(); };                                  // (Practice's day: doc 49.)
     // A room scene starts Private in a rented place (doc 51, §5). (Residents' homes too, in the plan; but the world
     // doesn't tell a home from an inn or a shop its keeper lives in, so a home's scene starts Open for now.)
@@ -5975,6 +5977,36 @@ void Game::sendSnapshot(Connection* c, const Value* preparedScene)
                 o.add("windborne", true);
                 o.add("label", tp.label);
                 sints.push(o);
+            }
+            // Find Pip Objective 1: scent trail from the south Wharf pilings into the shadowed warehouse dead-end.
+            if (view.self.cellId == "w_ridgemere_0_1")
+            {
+                if (const auto* q = storylines_.find("find-pip-" + view.self.id);
+                    q && q->state == "running" && !q->steps.empty() && q->steps[0].objectives.size() >= 2 &&
+                    q->steps[0].objectives[0].done() && !q->steps[0].objectives[1].done())
+                {
+                    static const std::pair<double, double> pipTrail[] = {
+                        {176.5, 68.5}, {186.5, 76.5}, {181.5, 80.5}, {174.5, 80.5}
+                    };
+                    int pidx = 0;
+                    for (const auto& [px, py] : pipTrail)
+                    {
+                        ++pidx;
+                        const double d = std::hypot(px - view.self.position.x, py - view.self.position.y);
+                        if (d <= (pulseActive ? 54.0 : 38.0))
+                        {
+                            auto o = Value::object();
+                            o.add("id", "find_pip_scent_" + std::to_string(pidx));
+                            o.add("kind", pidx == 4 ? "quarry_scent" : "trail_scent");
+                            o.add("x", px);
+                            o.add("y", py);
+                            o.add("strength", pidx == 4 ? 3 : 2);
+                            o.add("windborne", true);
+                            o.add("label", pidx == 4 ? "strong scent of wet fur, brine, and iron" : "wet fur and harbour brine");
+                            sints.push(o);
+                        }
+                    }
+                }
             }
             if (sints.size() > 0)
                 root.add("scentInterest", sints);

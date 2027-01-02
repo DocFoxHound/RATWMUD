@@ -2887,7 +2887,7 @@ bool World::playerDoorLocked(const Door& d) const
         return d.targetCell.size() >= suffix.size() &&
                d.targetCell.compare(d.targetCell.size() - suffix.size(), suffix.size(), suffix) == 0;
     };
-    if (endsIn("_inn") || endsIn("_alehouse") || endsIn("_tavern"))
+    if (endsIn("_inn") || endsIn("_alehouse") || endsIn("_tavern") || d.targetCell == "r2_the_knucklebones")
         return false;
     // Abbey infirmaries, Houses of Mending, healers, and apothecaries keep their doors open day and night
     // so injured wolves arriving after dark can always get tended!

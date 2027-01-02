@@ -1246,11 +1246,11 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
                 }
                 st.text = savedHealerName + " tended your wounds free of charge and gave you your first lead: "
                           "not an hour ago, Wharf folk hauled a soaked, limping grey-brown runner matching Pip off the pilings south of the fish-stalls. "
-                          "He was heading north toward the Rag Market and the Sump alleys looking for you.";
-                st.marker = {"w_ridgemere_0_1", "Search around the Wharf pilings & Rag Market for Pip", 212.0, 55.0, 65.0};
+                          "He was heading north toward the Wharf warehouse alleys and The Knucklebones looking for you.";
+                st.marker = {"w_ridgemere_0_1", "Search the Wharf pilings & south warehouse alleys for Pip", 180.0, 78.0, 42.0};
                 if (st.objectives.size() >= 2)
                 {
-                    st.objectives[1].line = "Follow " + savedHealerName + "'s lead: check the south Wharf pilings and ask around the Rag Market and Sump for Pip.";
+                    st.objectives[1].line = "Follow " + savedHealerName + "'s lead: search the south Wharf pilings and warehouse alleys for Pip (use Smell to catch his trail).";
                 }
                 q->lastActivity = now();
                 storylines_.touch();
@@ -1260,9 +1260,310 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             updateMovementModes();
             if (c)
             {
-                system(c, "Journal updated: Find Pip — " + savedHealerName + " mended your wounds and marked the Wharf pilings & Rag Market area on your World Map.");
+                system(c, "Journal updated: Find Pip — " + savedHealerName + " mended your wounds and marked the south Wharf pilings & warehouse alleys on your World Map.");
                 sendSnapshot(c);
             }
+            return;
+        }
+        default:
+            break;
+        }
+        updateMovementModes();
+        if (c)
+            sendSnapshot(c);
+        return;
+    }
+
+    // ------------------------------------------------------------------
+    // FIND PIP: Wharf Warehouse Alley — Discovering Pip's Body (step == 11)
+    // ------------------------------------------------------------------
+    if (inst.origin == "find_pip_body" && inst.step == 11)
+    {
+        switch (inst.subPhase)
+        {
+        case 0: // Quiet dread -> step closer and call out to Pip!
+            inst.subPhase = 1;
+            inst.phaseAt = nowT;
+            tutorialClearCutscene(inst);
+            break;
+        case 2: // Player called "...Pip? Hey—Pip, wake up!" -> silent realization!
+            inst.subPhase = 3;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "pip_body_still", "", "",
+                "He doesn't move. His coat is soaked through with bay-water and bruised from Watch clubs—and a shallow drag-trail in the wet grit leads straight back from the direction of The Knucklebones.",
+                {}, true);
+            break;
+        case 3: // Emotional beat + choice!
+            inst.subPhase = 4;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "pip_body_realize", pName, playerId,
+                "/sad He dragged himself off the pilings... crawled half the way back toward the pub. And Crum's back door was still bolted shut.",
+                {"Close his eyes. He deserved better than this alley.",
+                 "Check his satchel—he was still holding onto something."});
+            break;
+        case 4: // Branching detail revealing Crum's wax-stamped tally / snapped latch-pin!
+            inst.lastReply = index;
+            inst.subPhase = 5;
+            inst.phaseAt = nowT;
+            if (index == 0)
+            {
+                tutorialShowCutscene(
+                    inst, "pip_body_close_eyes", "", "",
+                    "You gently close his eyes against the drizzle. Tucked inside his torn satchel is a sodden wine-tally stamped with Crum's tavern wax—and clutched in his stiff paw, a brass latch-pin snapped off The Knucklebones' back door.",
+                    {}, true);
+            }
+            else
+            {
+                tutorialShowCutscene(
+                    inst, "pip_body_satchel", "", "",
+                    "Inside his sodden satchel sits Crum's wax-stamped wine tally—and gripped tight in his cold paw is a bent brass latch-pin snapped straight off The Knucklebones' back door.",
+                    {}, true);
+            }
+            break;
+        case 5: // Player's resolve -> Crum!
+            inst.subPhase = 6;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "pip_body_resolve", pName, playerId,
+                "/anger Crum bolted that latch and left us to the Watch. Now Pip's lying cold in the mud while he counts Syndicate silver behind his bar.",
+                {"I'm going back to The Knucklebones. Crum owes for this.",
+                 "No more talk. Crum's dead."});
+            break;
+        case 6: // Complete alley discovery -> point player straight to The Knucklebones to confront Crum!
+        {
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
+            const std::string bodyNpc = inst.partnerId;
+            tutorials_.erase(it);
+            if (!bodyNpc.empty())
+                world_.removeInstanceNpc(bodyNpc);
+
+            if (auto* q = storylines_.find("find-pip-" + playerId); q && !q->steps.empty())
+            {
+                auto& st = q->steps[0];
+                if (st.objectives.size() >= 2 && !st.objectives[1].done())
+                {
+                    st.objectives[1].doneAt = now();
+                    st.objectives[1].doneBy = playerId;
+                }
+                if (st.objectives.size() < 3)
+                {
+                    storylines::Objective ob3;
+                    ob3.kind = "told";
+                    ob3.line = "Return to The Knucklebones in the Sump and settle accounts with Crum.";
+                    st.objectives.push_back(std::move(ob3));
+                }
+                st.text = "You found Pip dead in the shadowed warehouse alley behind the south Wharf pilings—soaked from the bay, clutching a brass latch-pin snapped off The Knucklebones' back door. Crum locked you both out to save his own skin and cut a deal with the Syndicate. Go back to The Knucklebones and settle accounts with Crum.";
+                st.marker = {"w_ridgemere_0_1", "The Knucklebones — Confront Crum", 210.5, 67.5, 0.0};
+                q->lastActivity = now();
+                storylines_.touch();
+                journalViews_.erase(playerId);
+                record(StoryBook);
+            }
+            updateMovementModes();
+            if (c)
+            {
+                system(c, "Journal updated: Find Pip — Pip didn't survive the bay. Return to The Knucklebones in the Sump and confront Crum.");
+                sendSnapshot(c);
+            }
+            return;
+        }
+        default:
+            break;
+        }
+        updateMovementModes();
+        if (c)
+            sendSnapshot(c);
+        return;
+    }
+
+    // ------------------------------------------------------------------
+    // FIND PIP: The Knucklebones Reckoning — Crum & Verrick (step == 12)
+    // ------------------------------------------------------------------
+    if (inst.origin == "find_pip_knucklebones" && inst.step == 12)
+    {
+        switch (inst.subPhase)
+        {
+        case 1: // Player confronted startled Crum -> Crum steps out from behind the bar!
+            inst.lastReply = index;
+            inst.subPhase = 2;
+            inst.phaseAt = nowT;
+            tutorialClearCutscene(inst);
+            break;
+        case 3: // Player answered Crum's excuses -> Crum snaps & threatens them!
+            inst.subPhase = 4;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "reckon_crum_snap", "Crum", inst.crumId,
+                "/desperation I struck a deal with the Syndicate to keep this roof over my head! I ain't letting some half-drowned gutter-runner burn it down now! /anger Get out of my taproom—or I'll finish what the Watch started!",
+                {"Try it, old man.",
+                 "For Pip."});
+            break;
+        case 4: // Launch winnable fight against Crum right on the Knucklebones floor!
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
+            inst.subPhase = 5;
+            inst.phaseAt = nowT;
+            if (auto* crum = world_.entity(inst.crumId))
+            {
+                crum->hurt = 35.0; // Fair, punchy, winnable solo fight!
+                crum->stamina = 100.0;
+                crum->downedLeft = 0.0;
+            }
+            world_.startTutorialBattle(playerId, inst.crumId);
+            break;
+        case 6: // Aftermath narration acknowledged -> Front door creaks open, Verrick enters!
+        {
+            tutorialClearCutscene(inst);
+            inst.subPhase = 7;
+            inst.phaseAt = nowT;
+            inst.soundKey = "verrick_door_" + std::to_string(++inst.seq);
+            inst.soundCue = "doorKnock";
+            inst.hasSoundPos = true;
+            inst.soundX = 0.8;
+            inst.soundY = 10.5;
+            if (player)
+                player->facing = 3.14159; // Turn west toward the front door!
+            // Spawn Verrick Coalwhisker inside the doorway matching the real live Verrick!
+            const Entity* realVerrick = world_.entity("rm_sump_broker_verrick");
+            Appearance vLook = realVerrick ? Appearance(realVerrick->appearance)
+                                           : sumpWolfLook("rm_sump_broker_verrick", false);
+            inst.verrickId = "inst_verrick_" + inst.cellId;
+            if (!world_.entity(inst.verrickId))
+            {
+                auto& v = world_.addInstanceNpc(inst.verrickId, "Verrick Coalwhisker", inst.cellId, {1.5, 10.5}, 0.0, vLook);
+                v.description = realVerrick ? realVerrick->description
+                                            : "A sleek charcoal wolf tapping a tarnished silver coin against his claw.";
+                v.age = realVerrick ? realVerrick->age : 38;
+                v.pace = 2;
+            }
+            break;
+        }
+        case 8: // Player reacted to Verrick -> Verrick introduces himself!
+            inst.subPhase = 9;
+            inst.phaseAt = nowT;
+            if (index == 0)
+            {
+                tutorialShowCutscene(
+                    inst, "reckon_verrick_intro", "Verrick Coalwhisker", inst.verrickId,
+                    "/normal Verrick Coalwhisker. Sump Syndicate. /satisfied Crum came crawling to my table begging for protection after you two brought the Watch down on his door.");
+            }
+            else
+            {
+                tutorialShowCutscene(
+                    inst, "reckon_verrick_easy", "Verrick Coalwhisker", inst.verrickId,
+                    "/amused Easy, pup—save your teeth for the folks who actually paid for your beating. /stern Verrick Coalwhisker, Sump Syndicate. Crum begged me for a seat after the Watch raided his taproom.");
+            }
+            break;
+        case 9: // Verrick glances down at Crum -> cold assessment!
+            inst.subPhase = 10;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "reckon_verrick_crum", "Verrick Coalwhisker", inst.verrickId,
+                "/doubt Frankly, I had my doubts about a barkeep who bolts the back latch on his own runners. /amused Bad for morale. Worse for business.");
+            break;
+        case 10: // Verrick offers you Crum's open slot & launches the Syndicate hook!
+            inst.subPhase = 11;
+            inst.phaseAt = nowT;
+            tutorialShowCutscene(
+                inst, "reckon_verrick_offer", "Verrick Coalwhisker", inst.verrickId,
+                "/satisfied You, on the other paw... crawled out of Ridgemere Bay half-dead, tracked your friend down, and settled your own ledger. /normal Looks like I suddenly have an empty spot on The Knucklebones' slate—and a lot of Watch badges that need buying. Want the job?",
+                {"Slide the coin over. Let's make the Watch pay.",
+                 "I need air first. Keep the coin warm."});
+            break;
+        case 11: // Verrick's closing beat based on whether the player accepted immediately!
+            inst.lastReply = index; // 0 = take job immediately (starts Act I), 1 = hold off for now
+            inst.subPhase = 12;
+            inst.phaseAt = nowT;
+            if (index == 0)
+            {
+                tutorialShowCutscene(
+                    inst, "reckon_verrick_accept", "Verrick Coalwhisker", inst.verrickId,
+                    "/happy Good answer. /stern Take this black coin—start small: lift a Heights signet ring off the Bell-Step, collect from Orla Rainworth, and help me buy a Watch sergeant's badge. Welcome to the Sump Syndicate.");
+            }
+            else
+            {
+                tutorialShowCutscene(
+                    inst, "reckon_verrick_defer", "Verrick Coalwhisker", inst.verrickId,
+                    "/amused Fair enough—catch your breath. /normal This taproom is mine now. When you're ready to stop bleeding for scraps and start collecting, come speak with me at the back table.");
+            }
+            break;
+        case 12: // Complete Find Pip, transition cleanly into live The Knucklebones, and kick off Act I if accepted!
+        {
+            const bool startSyndicateAct1 = (inst.lastReply == 0);
+            const std::string oldInstCell = inst.cellId;
+            tutorialClearCutscene(inst);
+            inst.playerLocked = false;
+            tutorials_.erase(it);
+
+            if (auto* q = storylines_.find("find-pip-" + playerId); q && !q->steps.empty())
+            {
+                auto& st = q->steps[0];
+                for (auto& ob : st.objectives)
+                {
+                    if (!ob.done())
+                    {
+                        ob.doneAt = now();
+                        ob.doneBy = playerId;
+                    }
+                }
+                st.text = startSyndicateAct1
+                    ? "You settled accounts with Crum on the flagstones of The Knucklebones. Verrick Coalwhisker stepped in, took over the pub for the Sump Syndicate, and handed you a tarnish-black coin—pulling you straight into Act I: Dirt Under the Claws."
+                    : "You settled accounts with Crum on the flagstones of The Knucklebones. Verrick Coalwhisker stepped in to claim the pub for the Sump Syndicate and left an open offer waiting whenever you speak with him at the back table.";
+                st.marker = {};
+                q->state = "completed";
+                q->lastActivity = now();
+                storylines_.touch();
+                journalViews_.erase(playerId);
+                record(StoryBook);
+            }
+
+            // Transition player cleanly into the live open-world Knucklebones right beside live Verrick!
+            Vec2 liveSpot{4.5, 10.5};
+            Vec2 walkable{};
+            if (world_.findWalkableNear("r2_the_knucklebones", liveSpot, walkable))
+                liveSpot = walkable;
+            world_.teleport(playerId, "r2_the_knucklebones", liveSpot.x, liveSpot.y);
+            if (auto* p = world_.entity(playerId))
+            {
+                p->velocity = {};
+                p->path.clear();
+                p->hurt = 0.0;
+                p->downedLeft = 0.0;
+                p->stamina = 100.0;
+                p->speedCap = 1.0;
+                p->injuries.clear();
+                if (const auto* rv = world_.entity("rm_sump_broker_verrick"); rv && rv->cellId == "r2_the_knucklebones")
+                    p->facing = std::atan2(rv->position.y - p->position.y, rv->position.x - p->position.x);
+                record(Character, playerId);
+            }
+            // Remove the private reckoning instance if no other party players remain inside.
+            bool anyLeft = false;
+            for (const Entity* e : world_.entitiesIn(oldInstCell))
+                if (e && !e->npc)
+                {
+                    anyLeft = true;
+                    break;
+                }
+            if (!anyLeft)
+                world_.removeInstanceCell(oldInstCell);
+
+            if (startSyndicateAct1)
+            {
+                // Seamlessly trigger Sump Syndicate Campaign Act I: Dirt Under the Claws (camp-sump-syndicate)!
+                logEvent("conversation", playerId, "rm_sump_broker_verrick");
+                if (c)
+                    system(c, "Quest Completed: Find Pip — Crum is dead and you took Verrick Coalwhisker's coin. Sump Syndicate Campaign — Act I: Dirt Under the Claws has begun!");
+            }
+            else if (c)
+            {
+                system(c, "Quest Completed: Find Pip — Crum is dead. Speak with Verrick Coalwhisker here in The Knucklebones whenever you're ready to take his job.");
+            }
+            updateMovementModes();
+            if (c)
+                sendSnapshot(c);
             return;
         }
         default:
@@ -1323,7 +1624,11 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
     tutorials_.erase(it);
     world_.endTutorialBattle(playerId);
     if (!inst.partnerId.empty())
+    {
         parties_.releaseCompanion(inst.partnerId);
+        if (inst.origin == "find_pip_body")
+            world_.removeInstanceNpc(inst.partnerId);
+    }
 
     // Ensure the player never misses their starting kit if they skipped early.
     if (auto* p = world_.entity(playerId))
@@ -1433,7 +1738,11 @@ void Game::abandonPlayableTutorial(const std::string& playerId)
     tutorials_.erase(it);
     world_.endTutorialBattle(playerId);
     if (!inst.partnerId.empty())
+    {
         parties_.releaseCompanion(inst.partnerId);
+        if (inst.origin == "find_pip_body")
+            world_.removeInstanceNpc(inst.partnerId);
+    }
     if (const auto* p = world_.entity(playerId); p && p->cellId.rfind("inst_", 0) == 0)
     {
         const std::string oldInst = p->cellId;
@@ -1531,16 +1840,70 @@ bool Game::enterHealerInstance(const std::string& playerId, const Door& door)
     return true;
 }
 
+bool Game::enterKnucklebonesReckoning(const std::string& playerId, const Door& door)
+{
+    const auto* srcCell = world_.cell(door.cellId);
+    const auto* targetCell = world_.cell(door.targetCell);
+    if (!srcCell || !srcCell->outdoors || !targetCell || targetCell->outdoors)
+        return false;
+    if (targetCell->id != "r2_the_knucklebones")
+        return false;
+
+    const auto needsReckoning = [&](const std::string& who) {
+        const auto* q = storylines_.find("find-pip-" + who);
+        return q && q->state == "running" && !q->steps.empty() && q->steps[0].objectives.size() >= 3 &&
+               q->steps[0].objectives[1].done() && !q->steps[0].objectives[2].done();
+    };
+    const auto* party = parties_.of(playerId);
+    bool active = needsReckoning(playerId);
+    if (!active && party)
+        for (const auto& m : party->members)
+            if (needsReckoning(m))
+                active = true;
+    if (!active)
+        return false;
+
+    const std::string groupKey = party ? party->id : playerId;
+    const std::string instId = "inst_knucklebones_reckoning_" + groupKey;
+    if (!world_.cell(instId))
+    {
+        if (!world_.cloneIndoorInstance("r2_the_knucklebones", instId))
+            return false;
+        const std::string crumId = "inst_crum_" + instId;
+        auto& crum = world_.addInstanceNpc(crumId, "Crum", instId, {8.5, 6.5}, 3.14159,
+                                           sumpWolfLook("crum_tutorial_" + playerId, false, true));
+        crum.description = "An older, broad-muzzled grey wolf nervously tallying silver beside the Knucklebones bar.";
+        crum.age = 58;
+        crum.pace = 2;
+        crum.activity = "wiping down the bar";
+    }
+
+    world_.cancelTravel(playerId);
+    const auto moved = world_.teleport(playerId, instId, 1.5, 10.5);
+    if (!moved.ok)
+        return false;
+    if (auto* p = world_.entity(playerId))
+    {
+        p->velocity = {};
+        p->path.clear();
+        p->facing = 0.0; // Face east into the quiet taproom!
+    }
+    updateMovementModes();
+    if (auto* c = clientOf(playerId))
+        sendSnapshot(c);
+    return true;
+}
+
 void Game::healerArrivalTick(double real)
 {
     (void)real;
     const double nowT = world_.time();
 
-    // 1. Clean up any party-shared healer clinic instances that now have zero players inside.
+    // 1. Clean up any party-shared healer clinic or Knucklebones reckoning instances that now have zero players inside.
     std::vector<std::string> emptyClinics;
     for (const auto& [cid, cell] : world_.cells())
     {
-        if (cid.rfind("inst_healer_", 0) != 0)
+        if (cid.rfind("inst_healer_", 0) != 0 && cid.rfind("inst_knucklebones_reckoning_", 0) != 0)
             continue;
         bool occupied = false;
         for (const Entity* e : world_.entitiesIn(cid))
@@ -1611,9 +1974,118 @@ void Game::healerArrivalTick(double real)
     }
 }
 
+void Game::findPipQuestTick(double real)
+{
+    (void)real;
+    const double nowT = world_.time();
+    for (auto* conn : clients_)
+    {
+        if (!conn || conn->entityId.empty())
+            continue;
+        const std::string& playerId = conn->entityId;
+        auto* player = world_.entity(playerId);
+        if (!player || player->dead || world_.inBattle(playerId))
+            continue;
+        if (tutorials_.count(playerId))
+            continue;
+
+        auto* q = storylines_.find("find-pip-" + playerId);
+        if (!q || q->state != "running" || q->steps.empty())
+            continue;
+        const auto& obs = q->steps[0].objectives;
+
+        // Trigger A: Entering the shadowed Wharf warehouse dead-end alley at (174.5, 80.5) while on Objective 1 -> Discover Pip's body!
+        if (player->cellId == "w_ridgemere_0_1" && obs.size() >= 2 && obs[0].done() && !obs[1].done())
+        {
+            if (std::hypot(player->position.x - 174.5, player->position.y - 80.5) <= 4.8)
+            {
+                const std::string bodyId = "inst_pip_body_" + playerId;
+                if (!world_.entity(bodyId))
+                {
+                    auto& pipBody = world_.addInstanceNpc(bodyId, "Pip", "w_ridgemere_0_1", {173.2, 80.5}, 0.4,
+                                                          sumpWolfLook("pip_tutorial_" + playerId, false));
+                    pipBody.description = "Pip lies motionless against the damp warehouse stones, coat soaked with bay-water.";
+                    pipBody.age = 22;
+                    pipBody.state = "downed";
+                    pipBody.posture = "lying";
+                    pipBody.hurt = 100.0;
+                    pipBody.downedLeft = 999.0;
+                }
+                TutorialInstance inst;
+                inst.origin = "find_pip_body";
+                inst.title = "Find Pip";
+                inst.cellId = "w_ridgemere_0_1";
+                inst.step = 11;
+                inst.subPhase = 0;
+                inst.totalSteps = 1;
+                inst.phaseAt = nowT;
+                inst.playerLocked = true;
+                inst.partnerId = bodyId;
+                inst.downedGuards.insert(bodyId);
+
+                world_.cancelTravel(playerId);
+                player->velocity = {};
+                player->path.clear();
+                standUp(player);
+                player->facing = std::atan2(80.5 - player->position.y, 173.2 - player->position.x);
+
+                tutorialShowCutscene(
+                    inst, "pip_body_dread", "", "",
+                    "The smell hits you before your eyes adjust to the alley gloom—harbour brine, wet fur, and the sharp iron tang of old blood.",
+                    {}, true);
+                tutorials_[playerId] = std::move(inst);
+                updateMovementModes();
+                sendSnapshot(conn);
+                continue;
+            }
+        }
+
+        // Trigger B: Entering the private Knucklebones reckoning instance while on Objective 2 -> Confront Crum!
+        if (player->cellId.rfind("inst_knucklebones_reckoning_", 0) == 0 && obs.size() >= 3 && obs[1].done() && !obs[2].done())
+        {
+            const std::string crumId = "inst_crum_" + player->cellId;
+            auto* crum = world_.entity(crumId);
+            if (!crum)
+                continue;
+
+            TutorialInstance inst;
+            inst.origin = "find_pip_knucklebones";
+            inst.title = "The Knucklebones Reckoning";
+            inst.cellId = player->cellId;
+            inst.returnCell = "w_ridgemere_0_1";
+            inst.returnPos = {209.5, 67.5};
+            inst.step = 12;
+            inst.subPhase = 0;
+            inst.totalSteps = 1;
+            inst.phaseAt = nowT;
+            inst.playerLocked = true;
+            inst.crumId = crumId;
+            inst.soundKey = "kb_reckon_door_" + std::to_string(++inst.seq);
+            inst.soundCue = "doorRattle";
+            inst.hasSoundPos = true;
+            inst.soundX = 0.8;
+            inst.soundY = 10.5;
+
+            world_.cancelTravel(playerId);
+            player->velocity = {};
+            player->path.clear();
+            standUp(player);
+            player->facing = 0.0;
+            crum->velocity = {};
+            crum->path.clear();
+            crum->facing = std::atan2(player->position.y - crum->position.y, player->position.x - crum->position.x);
+
+            tutorials_[playerId] = std::move(inst);
+            updateMovementModes();
+            sendSnapshot(conn);
+        }
+    }
+}
+
 void Game::tutorialTick(double real)
 {
     healerArrivalTick(real);
+    findPipQuestTick(real);
     if (tutorials_.empty())
         return;
 
@@ -2434,6 +2906,230 @@ void Game::tutorialTick(double real)
             }
             continue;
         }
+
+        // ==================================================================
+        // FIND PIP: Wharf Warehouse Alley Body Discovery (step == 11)
+        // ==================================================================
+        if (inst.origin == "find_pip_body" && inst.step == 11)
+        {
+            const double elapsed = nowT - inst.phaseAt;
+            if (player->cellId != inst.cellId)
+            {
+                inst.playerLocked = false;
+                continue;
+            }
+            if (inst.subPhase == 1)
+            {
+                // Player steps slowly forward beside Pip's motionless form before calling out!
+                Vec2 targetSpot{174.6, 80.5};
+                const double dist = std::hypot(targetSpot.x - player->position.x, targetSpot.y - player->position.y);
+                if (dist > 0.35 && elapsed < 2.2)
+                {
+                    stepToward(*player, targetSpot, 1.5, real);
+                }
+                else
+                {
+                    player->velocity = {};
+                    player->path.clear();
+                    player->facing = std::atan2(80.5 - player->position.y, 173.2 - player->position.x);
+                    inst.subPhase = 2;
+                    inst.phaseAt = nowT;
+                    tutorialShowCutscene(inst, "pip_body_call", player->name, playerId,
+                                         "/concern ...Pip? Hey—Pip, wake up!");
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else
+            {
+                player->velocity = {};
+                player->path.clear();
+                player->facing = turnToward(player->facing, std::atan2(80.5 - player->position.y, 173.2 - player->position.x),
+                                            real * 4.0);
+            }
+            continue;
+        }
+
+        // ==================================================================
+        // FIND PIP: The Knucklebones Reckoning — Crum & Verrick (step == 12)
+        // ==================================================================
+        if (inst.origin == "find_pip_knucklebones" && inst.step == 12)
+        {
+            auto* crum = world_.entity(inst.crumId);
+            auto* verrick = !inst.verrickId.empty() ? world_.entity(inst.verrickId) : nullptr;
+            const double elapsed = nowT - inst.phaseAt;
+            if (player->cellId != inst.cellId)
+            {
+                inst.playerLocked = false;
+                continue;
+            }
+            if (inst.subPhase == 0)
+            {
+                // Player takes two deliberate steps into the quiet taproom; Crum looks up startled from the bar!
+                Vec2 standSpot{3.5, 10.5};
+                const double dist = std::hypot(standSpot.x - player->position.x, standSpot.y - player->position.y);
+                if (dist > 0.25 && elapsed < 2.2)
+                {
+                    stepToward(*player, standSpot, 1.6, real);
+                    if (crum)
+                        crum->facing = turnToward(crum->facing, std::atan2(player->position.y - crum->position.y,
+                                                                           player->position.x - crum->position.x),
+                                                  real * 5.0);
+                }
+                else
+                {
+                    player->velocity = {};
+                    player->path.clear();
+                    if (crum)
+                        player->facing = std::atan2(crum->position.y - player->position.y, crum->position.x - player->position.x);
+                    inst.subPhase = 1;
+                    inst.phaseAt = nowT;
+                    tutorialShowCutscene(
+                        inst, "reckon_crum_startled", "Crum", inst.crumId,
+                        "/surprise Wait—who let you in?! /fear ...You?! The Watch swore they threw you both in the bay!",
+                        {"You locked the back door on us, Crum. Pip didn't make it.",
+                         "Turns out bay-water doesn't drown everyone. Where's Pip, Crum?"});
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else if (inst.subPhase == 2 && crum)
+            {
+                // Crum steps out from behind the bar counter onto the open taproom floor (6.5, 10.5)!
+                Vec2 fightSpot{6.5, 10.5};
+                const double dist = std::hypot(fightSpot.x - crum->position.x, fightSpot.y - crum->position.y);
+                if (dist > 0.35 && elapsed < 3.0)
+                {
+                    stepToward(*crum, fightSpot, 2.2, real);
+                    player->facing = turnToward(player->facing, std::atan2(crum->position.y - player->position.y,
+                                                                           crum->position.x - player->position.x),
+                                                real * 5.0);
+                }
+                else
+                {
+                    crum->velocity = {};
+                    crum->path.clear();
+                    crum->facing = std::atan2(player->position.y - crum->position.y, player->position.x - crum->position.x);
+                    player->facing = std::atan2(crum->position.y - player->position.y, crum->position.x - player->position.x);
+                    inst.subPhase = 3;
+                    inst.phaseAt = nowT;
+                    const std::vector<std::string> replyChoices = {
+                        "He dragged himself back to your alley bleeding out. And you didn't even open the latch.",
+                        "Save your breath. You sold us out to buy yourself a Syndicate seat.",
+                    };
+                    if (inst.lastReply == 0)
+                    {
+                        tutorialShowCutscene(
+                            inst, "reckon_crum_excuse", "Crum", inst.crumId,
+                            "/anxious Look—I didn't ask the Watch to bash your skulls in! /anger You two jumped a uniformed guard and dragged the whole patrol straight to my door! What was I supposed to do, let them burn my pub?!",
+                            replyChoices);
+                    }
+                    else
+                    {
+                        tutorialShowCutscene(
+                            inst, "reckon_crum_cold", "Crum", inst.crumId,
+                            "/fear If the pup drowned, that's on his own thick head! /indignant He bragged about knocking down a Watchman right in my taproom! I had to save my own hide!",
+                            replyChoices);
+                    }
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else if (inst.subPhase == 5)
+            {
+                // Waiting for the winnable fight against Crum to conclude!
+                if (elapsed >= 1.2 && !world_.inBattle(playerId))
+                {
+                    const bool won = crum && (crum->downedLeft > 0.0 || crum->hurt >= 80.0) && player->downedLeft <= 0.0;
+                    if (!won)
+                    {
+                        // Clean instant retry if Crum somehow got lucky — never soft-lock!
+                        world_.reviveTutorialEntity(playerId, 100.0);
+                        world_.reviveTutorialEntity(inst.crumId, 65.0);
+                        if (crum)
+                            crum->hurt = 35.0;
+                        inst.phaseAt = nowT + 1.5;
+                        world_.startTutorialBattle(playerId, inst.crumId);
+                        updateMovementModes();
+                        if (conn)
+                            sendSnapshot(conn);
+                    }
+                    else
+                    {
+                        if (crum)
+                        {
+                            inst.downedGuards.insert(inst.crumId);
+                            crum->downedLeft = 999.0;
+                            crum->state = "downed";
+                            crum->posture = "lying";
+                            crum->hurt = 100.0;
+                            crum->velocity = {};
+                            crum->path.clear();
+                        }
+                        player->hurt = std::min(player->hurt, 15.0);
+                        player->downedLeft = 0.0;
+                        player->stamina = 100.0;
+                        player->velocity = {};
+                        player->path.clear();
+                        inst.playerLocked = true;
+                        inst.subPhase = 6;
+                        inst.phaseAt = nowT;
+                        tutorialShowCutscene(
+                            inst, "reckon_aftermath", "", "",
+                            "The taproom falls dead quiet. Crum lies motionless beside an overturned stool, scattered silver rolling slowly across the flagstones.",
+                            {}, true);
+                        updateMovementModes();
+                        if (conn)
+                            sendSnapshot(conn);
+                    }
+                }
+            }
+            else if (inst.subPhase == 7 && verrick)
+            {
+                // Verrick Coalwhisker strolls calmly in from the front doorway toward Crum's body!
+                Vec2 stopSpot = {std::clamp(player->position.x - 1.6, 2.2, 5.2), 10.5};
+                if (std::hypot(stopSpot.x - player->position.x, stopSpot.y - player->position.y) < 1.3)
+                    stopSpot = {3.2, 11.2};
+                const double dist = std::hypot(stopSpot.x - verrick->position.x, stopSpot.y - verrick->position.y);
+                if (dist > 0.3 && elapsed < 3.0)
+                {
+                    stepToward(*verrick, stopSpot, 1.8, real);
+                    player->facing = turnToward(player->facing, std::atan2(verrick->position.y - player->position.y,
+                                                                           verrick->position.x - player->position.x),
+                                                real * 4.5);
+                }
+                else
+                {
+                    verrick->velocity = {};
+                    verrick->path.clear();
+                    verrick->facing = std::atan2(player->position.y - verrick->position.y, player->position.x - verrick->position.x);
+                    player->facing = std::atan2(verrick->position.y - player->position.y, verrick->position.x - player->position.x);
+                    inst.subPhase = 8;
+                    inst.phaseAt = nowT;
+                    tutorialShowCutscene(
+                        inst, "reckon_verrick_enter", "Verrick Coalwhisker", inst.verrickId,
+                        "/amused Well. Saves me a rather dull conversation.",
+                        {"Who the hell are you?",
+                         "If you're with Crum, you're next."});
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else if (inst.subPhase != 5)
+            {
+                player->velocity = {};
+                player->path.clear();
+                if (verrick)
+                {
+                    verrick->velocity = {};
+                    verrick->path.clear();
+                    verrick->facing = turnToward(verrick->facing, std::atan2(player->position.y - verrick->position.y,
+                                                                             player->position.x - verrick->position.x),
+                                                 real * 4.0);
+                }
+            }
+            continue;
+        }
     }
 }
 
@@ -2454,8 +3150,14 @@ json::Value Game::tutorialView(const std::string& playerId) const
         else
             loc = "The House of Mending";
     }
+    else if (inst.origin == "find_pip_body")
+        loc = "Ridgemere — Wharf Warehouse Alley";
+    else if (inst.origin == "find_pip_knucklebones")
+        loc = "The Knucklebones";
     o.add("location", loc);
-    o.add("subtitle", inst.origin == "find_pip_healer" ? "Find Pip" : "Sump Thief Opening");
+    o.add("subtitle", (inst.origin == "find_pip_healer" || inst.origin == "find_pip_body" || inst.origin == "find_pip_knucklebones")
+                          ? "Find Pip"
+                          : "Sump Thief Opening");
     o.add("step", inst.step + 1);
     o.add("totalSteps", inst.totalSteps);
     o.add("locked", inst.playerLocked);

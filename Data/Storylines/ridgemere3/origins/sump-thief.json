@@ -133,6 +133,24 @@
       "type": "switch",
       "scope": "player",
       "note": "Player opened Character window on the shoreline to inspect their injuries."
+    },
+    {
+      "id": "healer_lead",
+      "type": "switch",
+      "scope": "player",
+      "note": "Ridgemere healer tended the player's injuries and pointed them toward the south Wharf pilings."
+    },
+    {
+      "id": "found_pip_dead",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player discovered Pip's body in the Wharf warehouse dead-end alley with Crum's snapped latch-pin."
+    },
+    {
+      "id": "crum_dead",
+      "type": "switch",
+      "scope": "player",
+      "note": "Player killed Crum inside the instanced Knucklebones and met Verrick Coalwhisker."
     }
   ],
   "quests": [
@@ -141,12 +159,28 @@
       "title": "Find Pip",
       "scope": "player",
       "repeat": "once",
-      "summary": "The Watch beat you both down inside The Knucklebones and dumped you in Ridgemere Bay. Drag yourself back on your paws and find out what happened to Pip.",
+      "summary": "The Watch beat you both down inside The Knucklebones and dumped you in Ridgemere Bay. Mend your wounds, track Pip down, and settle accounts with Crum.",
       "objectives": [
         {
+          "id": "tend_wounds",
+          "label": "Open the World Map, zoom in on Ridgemere, and head to a healer or infirmary to mend your injuries.",
+          "on": "enter place"
+        },
+        {
           "id": "search_for_pip",
-          "label": "Recover from your wounds and search Ridgemere for any sign of Pip.",
-          "on": "conversation"
+          "label": "Follow the healer's lead: search the south Wharf pilings and warehouse alleys for Pip.",
+          "on": "enter place",
+          "after": [
+            "tend_wounds"
+          ]
+        },
+        {
+          "id": "confront_crum",
+          "label": "Return to The Knucklebones in the Sump and settle accounts with Crum.",
+          "on": "conversation",
+          "after": [
+            "search_for_pip"
+          ]
         }
       ],
       "rewards": []
@@ -706,6 +740,200 @@
         }
       ],
       "journal": "Slow visual and audio fade-in on the bay shore south of Ridgemere. Player staggers 5s, inspects injuries in Character sheet, keeps half-speed injured status, and picks up Find Pip.",
+      "effects": [],
+      "exits": [
+        {
+          "to": "act5_healer_clue",
+          "when": {
+            "test": "switch",
+            "var": "checked_injuries",
+            "is": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "act5_healer_clue",
+      "triggers": [
+        {
+          "id": "healer_clinic_arrival",
+          "on": "enter place",
+          "match": {
+            "detail": "rm_the_house_of_mending"
+          },
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Healer",
+                "text": "/surprise Bright One's mercy—come in, come in! Don't stand in the doorway dripping blood and bay-water! /concern What on earth happened to you?!",
+                "choices": [
+                  {
+                    "label": "I fell into some trouble with the wrong crowd...",
+                    "next": "healer_clue"
+                  },
+                  {
+                    "label": "I don't want to talk about it.",
+                    "next": "healer_clue"
+                  }
+                ]
+              }
+            },
+            {
+              "do": "turn on",
+              "var": "healer_lead"
+            }
+          ],
+          "audience": "participant"
+        }
+      ],
+      "journal": "Entering any Ridgemere healer clinic (day or night, party-shared instance) triggers the startled healer scene, heals injuries free of charge, and marks the south Wharf pilings & warehouse alleys search area on the World Map.",
+      "effects": [],
+      "exits": [
+        {
+          "to": "act6_wharf_pip_body",
+          "when": {
+            "test": "switch",
+            "var": "healer_lead",
+            "is": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "act6_wharf_pip_body",
+      "triggers": [
+        {
+          "id": "discover_pip_alley",
+          "on": "enter place",
+          "match": {
+            "detail": "w_ridgemere_0_1"
+          },
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "$actor",
+                "text": "/sad He dragged himself off the pilings... crawled half the way back toward the pub. And Crum's back door was still bolted shut.",
+                "choices": [
+                  {
+                    "label": "Close his eyes. He deserved better than this alley.",
+                    "next": "resolve_crum"
+                  },
+                  {
+                    "label": "Check his satchel—he was still holding onto something.",
+                    "next": "resolve_crum"
+                  }
+                ]
+              }
+            },
+            {
+              "do": "turn on",
+              "var": "found_pip_dead"
+            }
+          ],
+          "audience": "participant"
+        }
+      ],
+      "journal": "Scent trail from the south Wharf pilings leads into the shadowed warehouse dead-end alley where Pip lies dead clutching Crum's snapped brass back-door latch-pin. Journal updates to confront Crum at The Knucklebones.",
+      "effects": [],
+      "exits": [
+        {
+          "to": "act7_knucklebones_reckoning",
+          "when": {
+            "test": "switch",
+            "var": "found_pip_dead",
+            "is": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "act7_knucklebones_reckoning",
+      "triggers": [
+        {
+          "id": "knucklebones_crum_fight",
+          "on": "enter place",
+          "match": {
+            "detail": "r2_the_knucklebones"
+          },
+          "actions": [
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "instance.enter",
+                "player": "$actor",
+                "template": "r2_the_knucklebones"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "sound.play",
+                "player": "$actor",
+                "cue": "doorRattle"
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Crum",
+                "text": "/surprise Wait—who let you in?! /fear ...You?! The Watch swore they threw you both in the bay!",
+                "choices": [
+                  {
+                    "label": "You locked the back door on us, Crum. Pip didn't make it.",
+                    "next": "crum_fight"
+                  },
+                  {
+                    "label": "Turns out bay-water doesn't drown everyone. Where's Pip, Crum?",
+                    "next": "crum_fight"
+                  }
+                ]
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "battle.start",
+                "player": "$actor",
+                "foe": "crum",
+                "winnable": true
+              }
+            },
+            {
+              "do": "effect",
+              "effect": {
+                "kind": "cutscene.say",
+                "player": "$actor",
+                "speaker": "Verrick Coalwhisker",
+                "text": "/amused Well. Saves me a rather dull conversation. /satisfied Looks like I suddenly have an empty spot on The Knucklebones' slate—and a lot of Watch badges that need buying. Want the job?",
+                "choices": [
+                  {
+                    "label": "Slide the coin over. Let's make the Watch pay.",
+                    "next": "start_syndicate_act1"
+                  },
+                  {
+                    "label": "I need air first. Keep the coin warm.",
+                    "next": "defer_syndicate"
+                  }
+                ]
+              }
+            },
+            {
+              "do": "turn on",
+              "var": "crum_dead"
+            }
+          ],
+          "audience": "participant"
+        }
+      ],
+      "journal": "Entering The Knucklebones puts the player in a private reckoning instance with Crum. After defeating and killing Crum on the taproom floor, Verrick Coalwhisker steps in, takes over the pub for the Sump Syndicate, completes Find Pip, and offers the player Crum's slot—seamlessly launching Sump Syndicate Campaign Act I: Dirt Under the Claws.",
       "effects": [],
       "exits": []
     }
