@@ -3115,33 +3115,25 @@ bool Game::onKeepersCampaignReply(Connection* c, const std::string& playerId, in
         }
         if (inst.subPhase == 1)
         {
-            // Guaranteed Act II.2 1v2 Desert Scout Skirmish -> loot Thorne's sealed Cathedral Audit summons!
+            // Guaranteed Act II.2 1v1 Red Waste Showdown -> loot Thorne's sealed Cathedral Audit summons!
             auto* player = world_.entity(playerId);
             Vec2 base = player ? player->position : Vec2{10.0, 10.0};
             const std::string d1Id = "inst_keepers_desert1_" + playerId;
-            const std::string d2Id = "inst_keepers_desert2_" + playerId;
-            Vec2 g1Spot{base.x + 1.8, base.y - 0.5}, g2Spot{base.x + 1.8, base.y + 1.2}, w{};
+            Vec2 g1Spot{base.x + 1.8, base.y - 0.5}, w{};
             if (!world_.entity(d1Id))
             {
                 if (world_.findWalkableNear(inst.cellId, g1Spot, w)) g1Spot = w;
                 auto& f = world_.addInstanceNpc(d1Id, "Inquisition Desert Scout", inst.cellId, g1Spot, 3.14159,
                                                 keepersWolfLook(d1Id, false, "male"));
-                f.age = 31; f.hurt = 62.0; f.strength = 22.0; f.fightingSkill = 18.0; f.stamina = 42.0;
+                f.age = 31; f.hurt = 34.0; f.strength = 26.0; f.fightingSkill = 22.0; f.stamina = 52.0;
             }
-            if (!world_.entity(d2Id))
-            {
-                if (world_.findWalkableNear(inst.cellId, g2Spot, w)) g2Spot = w;
-                auto& f = world_.addInstanceNpc(d2Id, "Concord Dune-Tracker", inst.cellId, g2Spot, 3.14159,
-                                                keepersWolfLook(d2Id, false, "female"));
-                f.age = 28; f.hurt = 68.0; f.strength = 20.0; f.fightingSkill = 16.0; f.stamina = 38.0;
-            }
-            inst.guardIds = {d1Id, d2Id};
+            inst.guardIds = {d1Id};
             inst.subPhase = 2;
             inst.phaseAt = nowT;
             tutorialTriggerSound(inst, "footstep", true, g1Spot.x, g1Spot.y);
             tutorialShowCutscene(
                 inst, "keep_2_2_ambush", "Inquisition Desert Scout", d1Id,
-                "/cruel Step away from the sandstone, heretic! /stern Inquisitor Thorne put a wax seal on your collar—hand over that chronicle or stay in the Red Waste!",
+                "/cruel Step away from the sandstone, heretic! My rider is already halfway back to Ridgemere to warn Inquisitor Thorne—hand over that chronicle or stay in the Red Waste!",
                 {});
             if (c) sendSnapshot(c);
             return true;
