@@ -115,7 +115,8 @@ export interface SoundWave {
     y: number;
     bornAt: number;
     loudness: number; // 0.25..1.0
-    kind: string;     // 'step' | 'voice' | 'fight'
+    kind: string;     // 'step' | 'voice' | 'fight' | 'knock' | 'rattle'
+    alwaysVisible?: boolean;
     field?: AcousticField;
 }
 
@@ -2286,6 +2287,22 @@ export class GameState {
         this.send({type: 'social', ...fields});
         if (fields.verb === 'note' && this.inspectedCharacter && this.inspectedCharacter.id === fields.target)
             this.inspectedCharacter = {...this.inspectedCharacter, note: fields.text};
+    }
+
+    /** Spawn unmistakable visual acoustic ripples directly from a scripted world source (e.g. Watch pounding on a door). */
+    emitScriptedSoundWave(x: number, y: number, kind: 'knock' | 'rattle' = 'knock', count = 3) {
+        const spacing = kind === 'knock' ? 0.34 : 0.18;
+        for (let i = 0; i < count; ++i) {
+            this.soundWaves.push({
+                x,
+                y,
+                bornAt: this.clock + i * spacing,
+                loudness: kind === 'knock' ? 1.0 : 0.72,
+                kind,
+                alwaysVisible: true,
+            });
+        }
+        if (this.soundWaves.length > 48) this.soundWaves.splice(0, this.soundWaves.length - 48);
     }
 
     /** Spawns a throttled, natural-cadence soundwave pulse at an active sound source (footstep/speech/fight). */

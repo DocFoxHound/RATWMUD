@@ -13,6 +13,7 @@ import {button, el, setClass, setText, show} from './dom.ts';
 export class CutsceneDialoguePanel {
     readonly root: HTMLElement;
     private s: GameState;
+    private portraits: Portraits;
     private card: HTMLElement;
     private portraitCol: HTMLElement;
     private face: FaceSlot;
@@ -33,6 +34,7 @@ export class CutsceneDialoguePanel {
 
     constructor(parent: HTMLElement, state: GameState, portraits: Portraits) {
         this.s = state;
+        this.portraits = portraits;
         this.root = el('div', 'cutscene-popup-wrap', parent);
         this.card = el('section', 'cutscene-popup', this.root);
         this.portraitCol = el('div', 'cutscene-portrait-col', this.card);
@@ -135,9 +137,10 @@ export class CutsceneDialoguePanel {
             setClass(this.card, 'no-portrait', noPortrait);
             show(this.portraitCol, !noPortrait);
             if (!noPortrait) {
-                this.face.setLook(look);
+                this.portraits.preloadExpressions(look);
                 const firstEmo: ExpressionId = this.timings[0]?.emotion ?? 'normal';
-                this.setEmotion(firstEmo, false);
+                this.currentEmotion = firstEmo;
+                this.face.setLookAndExpression(look, firstEmo);
             }
 
             setText(this.speakerEl, speaker ? `${speaker.toUpperCase()} ⚑` : '');

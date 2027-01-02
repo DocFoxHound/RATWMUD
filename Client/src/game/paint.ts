@@ -991,7 +991,9 @@ export class GamePainter {
      *  - No dot/marker at the origin; calm cadence with a gentle fading wall-bounce crest along alley edges. */
     private drawSoundWaves(ox: number, oy: number, tile: number) {
         const s = this.s, c = this.p.ctx;
-        if (s.battle || s.listeningStrength <= 0.01 || !s.soundWaves.length) return;
+        if (s.battle || !s.soundWaves.length) return;
+        const hasScripted = s.soundWaves.some(w => w.alwaysVisible);
+        if (s.listeningStrength <= 0.01 && !hasScripted) return;
         const Life = 2.8;
         c.save();
         c.lineCap = 'round';
@@ -999,19 +1001,45 @@ export class GamePainter {
         for (const wave of s.soundWaves) {
             const age = s.clock - wave.bornAt;
             if (age < 0 || age > Life) continue;
+            if (!wave.alwaysVisible && s.listeningStrength <= 0.01) continue;
+            if (wave.alwaysVisible) {
+                // Direct dramatic shockwave rings bursting out from the doorway (e.g. Watch pounding on the pub door!).
+                const ringLife = wave.kind === 'knock' ? 1.45 : 0.95;
+                if (age <= ringLife) {
+                    const rp = age / ringLife;
+                    const rease = 1 - Math.pow(1 - rp, 1.8);
+                    const maxR = (wave.kind === 'knock' ? 5.6 : 2.8) * tile;
+                    const r = Math.max(tile * 0.35, rease * maxR);
+                    const fade = Math.pow(1 - rp, 1.3);
+                    const sx = ox + wave.x * tile, sy = oy + wave.y * tile;
+                    c.beginPath();
+                    c.arc(sx, sy, r, 0, Math.PI * 2);
+                    c.strokeStyle = `rgba(242, 212, 134, ${(fade * (wave.kind === 'knock' ? 0.88 : 0.68)).toFixed(3)})`;
+                    c.lineWidth = wave.kind === 'knock' ? Math.max(1.5, 3.6 - rp * 2.2) : Math.max(1.2, 2.4 - rp * 1.4);
+                    c.stroke();
+                    if (wave.kind === 'knock' && r > tile * 0.8) {
+                        c.beginPath();
+                        c.arc(sx, sy, r * 0.66, 0, Math.PI * 2);
+                        c.strokeStyle = `rgba(248, 232, 184, ${(fade * 0.5).toFixed(3)})`;
+                        c.lineWidth = Math.max(1.0, 2.0 - rp * 1.2);
+                        c.stroke();
+                    }
+                }
+            }
             if (!wave.field) wave.field = this.buildAcousticField(wave.x, wave.y, 11);
             const f = wave.field;
             const progress = age / Life;
             const isSneakStep = wave.kind === 'step' && wave.loudness < 0.4;
-            const isVocal = wave.kind === 'voice' || wave.kind === 'fight';
+            const isVocal = wave.kind === 'voice' || wave.kind === 'fight' || wave.kind === 'knock';
             const maxTiles = isSneakStep
                 ? 3.4 + wave.loudness * 2.0
-                : (4.8 + wave.loudness * 5.2) * (wave.kind === 'fight' ? 1.2 : wave.kind === 'voice' ? 1.12 : 1.0);
+                : (4.8 + wave.loudness * 5.2) * (wave.kind === 'fight' || wave.kind === 'knock' ? 1.2 : wave.kind === 'voice' ? 1.12 : 1.0);
             const ease = 1 - Math.pow(1 - progress, 1.45);
             const front1 = 0.85 + ease * maxTiles;
             // Vocal shouts & fights emit a crisp twin-crest ripple; footsteps emit a single clean arc + soft wall bounce.
             const front2 = isVocal ? (front1 - 0.82) : (front1 - 1.35);
-            const baseFade = Math.pow(1 - progress, 1.35) * s.listeningStrength * (isSneakStep ? 0.28 : 0.34 + 0.40 * wave.loudness);
+            const visScale = wave.alwaysVisible ? 1.0 : s.listeningStrength;
+            const baseFade = Math.pow(1 - progress, 1.35) * visScale * (isSneakStep ? 0.28 : 0.34 + 0.40 * wave.loudness);
             if (baseFade <= 0.012) continue;
 
             const band = isSneakStep ? 0.46 : 0.58;
@@ -1436,16 +1464,76 @@ export class GamePainter {
         if (planned) say(planned.at, planned.word, Amber, 1, false);
         // What Gifts have put on each wolf (doc 43): a glyph or two beside its token; a foe whose line is read, its intent.
         this.drawGiftMarks(b, centre, tile, radius);
-        // On one's own turn, one's own tile turns the wolf: split three by three, each of its eight outer parts faces
-        // that way. When an enemy is to your side or behind you, gently keep the turning ring visible (with the arrow
-        // toward your foe highlighted in warm gold) so turning to face the enemy is immediately apparent!
+        // On one's own turn, draw a clear front facing arc on your wolf, plus a pulsing curved turn cue & clickable
+        // "↻ FACE" pointer toward your enemy whenever they stand outside your front arc!
         if (me && (mine || b.placing) && me.status === 'fighting' && !s.aiming) {
             const x0 = ox + me.x * tile, y0 = oy + me.y * tile, third = tile / 3;
+            const [mcx, mcy] = centre(me.x, me.y);
             const over = hx === me.x && hy === me.y;
             const focusFoe = b.fighters.find(f => f.id === s.fightTargetId() && f.side !== me.side && f.status === 'fighting')
                 ?? b.fighters.filter(f => f.side !== me.side && f.status === 'fighting').sort((a, d) => apart(me.x, me.y, a.x, a.y) - apart(me.x, me.y, d.x, d.y))[0];
             const foeDir = focusFoe ? octant(focusFoe.x - me.x, focusFoe.y - me.y) : -1;
             const needsTurn = foeDir >= 0 && octantGap(me.facing, foeDir) >= 2;
+
+            // 1. Subtle front facing cone so your current facing direction is visually unmistakable on the map.
+            const curAng = me.facing * Math.PI / 4;
+            const coneR = tile * 1.35;
+            c.save();
+            c.beginPath();
+            c.moveTo(mcx, mcy);
+            c.arc(mcx, mcy, coneR, curAng - Math.PI / 4, curAng + Math.PI / 4);
+            c.closePath();
+            c.fillStyle = css(withAlpha(needsTurn ? rgb(0xe0695e) : Amber, needsTurn ? 0.10 : 0.12));
+            c.fill();
+            c.strokeStyle = css(withAlpha(needsTurn ? rgb(0xe0695e) : Amber, needsTurn ? 0.42 : 0.45));
+            c.lineWidth = 1.4;
+            c.stroke();
+            c.restore();
+
+            // 2. When an enemy is to your side or behind you, draw a pulsing curved amber turn-arc + clickable "↻ FACE" badge!
+            if (needsTurn && !s.faceDrag) {
+                const foeAng = foeDir * Math.PI / 4;
+                let diff = foeAng - curAng;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                const pulse = reduced ? 1 : 0.68 + 0.32 * Math.sin(s.clock * 5.2);
+                const arcR = radius + Math.max(10, tile * 0.42);
+                c.save();
+                c.beginPath();
+                c.arc(mcx, mcy, arcR, curAng, curAng + diff, diff < 0);
+                c.strokeStyle = css(withAlpha(Amber, 0.92 * pulse));
+                c.lineWidth = 2.6;
+                c.setLineDash([5, 3]);
+                c.stroke();
+                c.setLineDash([]);
+                // Bold arrowhead pointing straight toward the enemy along the turn ring
+                const ax = mcx + Math.cos(foeAng) * (arcR + 4);
+                const ay = mcy + Math.sin(foeAng) * (arcR + 4);
+                c.translate(ax, ay);
+                c.rotate(foeAng);
+                c.beginPath();
+                c.moveTo(8, 0);
+                c.lineTo(-5, -6);
+                c.lineTo(-3, 0);
+                c.lineTo(-5, 6);
+                c.closePath();
+                c.fillStyle = css(withAlpha(Amber, 0.98 * pulse));
+                c.fill();
+                c.restore();
+
+                // Clickable "↻ FACE" pill placed cleanly along the target direction
+                const label = '↻ FACE';
+                const [lw] = p.measure(label, 10, true);
+                const bx = mcx + Math.cos(foeAng) * (arcR + 24) - (lw + 10) / 2;
+                const by = mcy + Math.sin(foeAng) * (arcR + 24) - 9;
+                const pill = rect(bx, by, bx + lw + 10, by + 18);
+                const pillHover = contains(pill, s.hover[0], s.hover[1]);
+                p.box(pill.left, pill.top, lw + 10, 18, withAlpha(Ink, 0.94));
+                p.frame(pill.left, pill.top, lw + 10, 18, withAlpha(Amber, pillHover ? 1 : 0.88 * pulse));
+                p.text(pill.left + 5, pill.top + 3, label, 10, withAlpha(Amber, 1), true);
+                s.hits.push({rect: pill, action: 'face', target: String(foeDir)});
+            }
+
             for (let dir = 0; dir < 8; ++dir) {
                 const angle = dir * Math.PI / 4;
                 const gx = Math.round(Math.cos(angle)), gy = Math.round(Math.sin(angle));
@@ -1453,8 +1541,8 @@ export class GamePainter {
                 const isFoeDir = needsTurn && dir === foeDir;
                 if ((over || needsTurn) && !s.faceDrag) {
                     const near = contains(r, s.hover[0], s.hover[1]);
-                    if (near || isFoeDir) p.box(r.left, r.top, third, third, withAlpha(Amber, near ? 0.42 : 0.22));
-                    const alpha = dir === me.facing || near || isFoeDir ? 1 : over ? 0.65 : 0.32;
+                    if (near || isFoeDir) p.box(r.left, r.top, third, third, withAlpha(Amber, near ? 0.45 : 0.25));
+                    const alpha = dir === me.facing || near || isFoeDir ? 1 : over ? 0.65 : 0.3;
                     this.turnedText((r.left + r.right) / 2, (r.top + r.bottom) / 2, '>', Math.max(8, Math.round(third * 0.85)),
                         withAlpha(dir === me.facing || isFoeDir ? Amber : Paper, alpha), angle);
                 }

@@ -484,6 +484,10 @@ export class Hud {
             if (soundKey && soundCue && soundKey !== this.lastTutSoundKey) {
                 this.lastTutSoundKey = soundKey;
                 s.onCue?.(soundCue);
+                if (typeof tut.soundX === 'number' && typeof tut.soundY === 'number') {
+                    s.emitScriptedSoundWave(tut.soundX, tut.soundY, soundCue === 'doorRattle' ? 'rattle' : 'knock',
+                        soundCue === 'doorRattle' ? 2 : 3);
+                }
             }
         }
         this.cutscene.update(performance.now());

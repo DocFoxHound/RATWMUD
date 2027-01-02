@@ -1454,15 +1454,15 @@ bool World::shown(const Entity& o, const Entity& s, double range, const screen::
         return false;
     if (s.transient && !animals_.empty() && animals_.count(s.id))
         return false;                               // Game lives only in its hunt, seen there (doc 41), never in the world.
+    // Party members can ALWAYS see their party mates (including sneaking mates and mates stepping around a corner)!
+    if (partyTogether_ && partyTogether_(o.id, s.id))
+        return true;
     // Land and buildings stay visible on the screen (screenMask), while other characters require clear line of sight
     // (walls, roofs, closed doors, hills, and dense woods hide wolves so Smell & Listen track unseen movement).
     const bool sameBattle = !battles_.empty() && battleOf(o.id) && battleOf(o.id) == battleOf(s.id);
     if (!sameBattle && distance(o.position, s.position) > 1.5 && !lineOfSight(o.cellId, o.position, s.position))
         return false;
     // One hiding is made out only within sight range along a clear line, by stealth & skill (doc 40).
-    // Party members can ALWAYS see their sneaking party mates within clear LOS!
-    if (partyTogether_ && partyTogether_(o.id, s.id))
-        return true;
     return !sneaking(s) || visionClarity(o, s, range) > 0;
 }
 bool World::shown(const std::string& observerId, const std::string& sourceId) const
@@ -7135,11 +7135,14 @@ bool World::findWalkableNear(const std::string& cellId, Vec2 preferred, Vec2& ou
 
 void World::endTutorialBattle(const std::string& playerId)
 {
-    if (auto* b = battleFor(playerId); b && !b->over)
+    if (auto* b = battleFor(playerId))
     {
         const std::string bid = b->id;
-        b->over = true;
-        b->banner = "The alley scuffle breaks off";
+        if (!b->over)
+        {
+            b->over = true;
+            b->banner = "The alley scuffle breaks off";
+        }
         finishBattle(*b);
         battles_.erase(std::remove_if(battles_.begin(), battles_.end(),
                                       [&](const Battle& x) { return x.id == bid; }),

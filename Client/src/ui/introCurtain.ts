@@ -84,13 +84,15 @@ export function playIntroTitleCard(spec: IntroCardSpec, holdMs = 3100) {
     }, hideTitleAt));
     // Once the letters have faded, smoothly lift the black curtain into the rain-slick world.
     timers.push(window.setTimeout(() => {
+        if (curtain) curtain.style.transitionDuration = '1400ms';
         curtain?.classList.add('fading-out');
         curtain?.classList.remove('opaque');
     }, liftAt));
     timers.push(window.setTimeout(() => {
         showingCard = false;
+        if (curtain) curtain.style.transitionDuration = '';
         curtain?.classList.remove('active', 'fading-out', 'opaque');
-    }, doneAt));
+    }, doneAt + 350));
 }
 
 /** Smoothly lifts the black curtain (used when entering normal open world without a title card, or on lobby error). */

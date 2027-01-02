@@ -233,11 +233,15 @@ void Game::tutorialTriggerFade(TutorialInstance& inst, const std::string& mode, 
     inst.fadeDurationMs = durationMs;
 }
 
-void Game::tutorialTriggerSound(TutorialInstance& inst, const std::string& cue)
+void Game::tutorialTriggerSound(TutorialInstance& inst, const std::string& cue,
+                                bool hasPos, double sx, double sy)
 {
     ++inst.seq;
     inst.soundKey = "snd#" + std::to_string(inst.seq);
     inst.soundCue = cue;
+    inst.hasSoundPos = hasPos;
+    inst.soundX = sx;
+    inst.soundY = sy;
 }
 
 bool Game::startPlayableTutorial(Connection* c, const std::string& playerId, const std::string& originId)
@@ -809,11 +813,11 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             tutorialShowCutscene(inst, "kb_crum_cutoff", "Crum", inst.crumId,
                                  "/stern Absolutely not! This is the last time you guys-");
             break;
-        case 15: // LOUD 8-BIT KNOCKING! Scene freezes, all characters snap to face the front door!
+        case 15: // LOUD KNOCKING ON THE FRONT DOOR! Scene freezes, sound waves radiate from the door, everyone turns to face it!
             tutorialClearCutscene(inst);
             inst.subPhase = 16;
             inst.phaseAt = nowT;
-            tutorialTriggerSound(inst, "doorKnock");
+            tutorialTriggerSound(inst, "doorKnock", true, 11.0, 14.2);
             for (const std::string& whoId : {playerId, inst.partnerId, inst.crumId})
             {
                 if (auto* e = world_.entity(whoId))
@@ -866,7 +870,7 @@ void Game::onTutorialReply(Connection* c, const std::string& playerId, int index
             {
                 pip->posture = "standing";
                 pip->leaderId = playerId;
-                pip->hurt = 45.0; // Already winded from the chase
+                pip->hurt = 15.0; // Ready to fight beside you before the three armed guards overwhelm you both
             }
             // Three full-strength armed Watch guards with iron blades — truly unwinnable!
             for (int gi = 1; gi <= 3; ++gi)
@@ -1071,11 +1075,15 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
         q.tracking.insert(playerId);
         storylines::Step st;
         st.title = "Find Pip";
-        st.text = "You washed up injured along the shoreline south of Ridgemere. Find any sign of Pip.";
-        storylines::Objective ob;
-        ob.kind = "told";
-        ob.line = "Recover from your wounds and search Ridgemere for Pip.";
-        st.objectives.push_back(std::move(ob));
+        st.text = "You washed up cut and limping along the shoreline south of Ridgemere Bay. Your injuries cut your speed in half until tended or rested. Follow the shore north back into Ridgemere, tend your wounds, and ask around the Sump and Rag Market for any word of Pip.";
+        storylines::Objective ob1;
+        ob1.kind = "told";
+        ob1.line = "Follow the shoreline north into Ridgemere and find a healer or warm bed to recover from your injuries.";
+        st.objectives.push_back(std::move(ob1));
+        storylines::Objective ob2;
+        ob2.kind = "told";
+        ob2.line = "Search the Sump and Rag Market for any sign of Pip.";
+        st.objectives.push_back(std::move(ob2));
         q.steps.push_back(std::move(st));
         storylines_.add(std::move(q));
         journalViews_.erase(playerId);
@@ -1086,9 +1094,9 @@ void Game::finishPlayableTutorial(Connection* c, const std::string& playerId, bo
     if (c)
     {
         if (skipped)
-            system(c, "Skipped Out of the Sump. You step onto the shore south of Ridgemere with your starting kit. Quest added: Find Pip.");
+            system(c, "Skipped Out of the Sump. You step onto the shore south of Ridgemere with your starting kit. Quest added: Find Pip (press J for Journal).");
         else
-            system(c, "Quest started: Find Pip. You are badly injured (movement speed halved until healed or tended).");
+            system(c, "NEW QUEST: Find Pip — You washed up on the south shore of Ridgemere Bay, badly injured (half speed until tended or rested). Head north along the shore back into Ridgemere to mend your wounds and search the Sump and Rag Market for any word of Pip. Press J anytime to check your Journal.");
         sendSnapshot(c);
     }
 }
@@ -1595,30 +1603,41 @@ void Game::tutorialTick(double real)
             }
             else if (inst.subPhase == 19)
             {
-                // Crum leaves quickly out the back door (11.0, 2.0) and vanishes!
+                // Crum bolts quickly out the back door (11.0, 2.0) and vanishes; stand the player up to follow Pip!
                 if (crum)
                 {
                     if (stepToward(*crum, {11.0, 2.0}, 4.2, real))
                     {
                         world_.removeInstanceNpc(inst.crumId);
+                        standUp(player);
                         inst.subPhase = 20;
                         inst.phaseAt = nowT;
                     }
                 }
                 else
                 {
+                    standUp(player);
                     inst.subPhase = 20;
                     inst.phaseAt = nowT;
                 }
             }
             else if (inst.subPhase == 20 && pip)
             {
-                // Pip runs to the back door (11.0, 2.4) and tries it once: "Hey!"
-                if (stepToward(*pip, {11.0, 2.4}, 3.6, real))
+                // Both Pip and the player scramble together toward the back door right after Crum!
+                bool pipThere = stepToward(*pip, {11.0, 2.4}, 3.6, real);
+                bool playerThere = player ? stepToward(*player, {10.2, 3.6}, 3.5, real) : true;
+                if (playerThere && player)
+                    player->facing = -1.5708;
+                if (pipThere && (playerThere || elapsed >= 3.2))
                 {
                     pip->facing = -1.5708;
+                    if (player)
+                    {
+                        player->velocity = {};
+                        player->facing = -1.5708;
+                    }
                     tutorialSpeak(inst.partnerId, "/concern Hey!");
-                    tutorialTriggerSound(inst, "uiClose");
+                    tutorialTriggerSound(inst, "doorRattle", true, 11.0, 1.5);
                     inst.subPhase = 21;
                     inst.phaseAt = nowT;
                     if (conn)
@@ -1627,14 +1646,28 @@ void Game::tutorialTick(double real)
             }
             else if (inst.subPhase == 21 && pip)
             {
-                // Tries the locked back door a second time: "CRUM!"
+                // Short pause after "Hey!" -> Pip tries the locked back door again: "/fear It's locked!!"
                 if (elapsed >= 1.35)
                 {
-                    tutorialSpeak(inst.partnerId, "/fear CRUM!");
-                    tutorialTriggerSound(inst, "uiClose");
+                    tutorialSpeak(inst.partnerId, "/fear It's locked!!");
+                    tutorialTriggerSound(inst, "doorRattle", true, 11.0, 1.5);
+                    inst.subPhase = 215;
+                    inst.phaseAt = nowT;
+                    if (conn)
+                        sendSnapshot(conn);
+                }
+            }
+            else if (inst.subPhase == 215 && pip)
+            {
+                // Let the player read "It's locked!!" -> then the front door bursts open and three Watch guards pour in!
+                if (elapsed >= 1.45)
+                {
                     inst.subPhase = 22;
                     inst.phaseAt = nowT;
-                    // Move Watch Captain to the front doorway and spawn the other two armed Watch guards pouring in!
+                    pip->facing = 1.5708;
+                    if (player)
+                        player->facing = 1.5708;
+                    tutorialTriggerSound(inst, "doorKnock", true, 11.0, 14.2);
                     if (auto* g2 = world_.entity(inst.guardIds[1]))
                     {
                         g2->position = {11.0, 13.8};
@@ -1646,17 +1679,13 @@ void Game::tutorialTick(double real)
                     auto& g4 = world_.addInstanceNpc(inst.guardIds[3], "Watch Enforcer", inst.cellId,
                                                      {12.2, 13.5}, -1.5708, sumpWolfLook(inst.guardIds[3], true));
                     g4.description = "A heavy-shouldered Watch enforcer blocking the front door.";
-                    standUp(player);
                     if (conn)
                         sendSnapshot(conn);
                 }
             }
             else if (inst.subPhase == 22)
             {
-                // Main door bursts open: three guards pour in while player backs toward Pip at the rear door!
-                bool pBack = stepToward(*player, {10.4, 3.6}, 3.0, real);
-                if (pBack)
-                    player->facing = 1.5708;
+                // Three armed guards pour in from the front doorway while Pip and the player stand cornered at the rear door!
                 bool g2In = true, g3In = true, g4In = true;
                 if (auto* g2 = world_.entity(inst.guardIds[1]))
                     g2In = stepToward(*g2, {11.0, 7.6}, 3.2, real);
@@ -1666,14 +1695,14 @@ void Game::tutorialTick(double real)
                     g4In = stepToward(*g4, {12.8, 8.2}, 3.2, real);
                 if (pip)
                     pip->facing = 1.5708;
-
-                if ((pBack && g2In && g3In && g4In) || elapsed >= 3.2)
+                if (player)
                 {
-                    if (player)
-                    {
-                        player->velocity = {};
-                        player->facing = 1.5708;
-                    }
+                    player->velocity = {};
+                    player->facing = 1.5708;
+                }
+
+                if ((g2In && g3In && g4In) || elapsed >= 3.0)
+                {
                     inst.subPhase = 23;
                     inst.phaseAt = nowT;
                     tutorialShowCutscene(inst, "kb_guard2_there", "Watch Captain", inst.guardIds[1],
@@ -1684,24 +1713,28 @@ void Game::tutorialTick(double real)
             }
             else if (inst.subPhase == 27)
             {
-                // Unwinnable arrest fight: once the player is downed or battle ends, fade to "RUN AGAINST THE WORLD"!
-                const bool done = !world_.inBattle(playerId) || player->downedLeft > 0.0 || player->hurt >= 95.0;
+                // Unwinnable arrest fight: only end once BOTH Pip AND the player are knocked out!
+                const bool playerDown = (player->downedLeft > 0.0 || player->hurt >= 98.0);
+                const bool pipDown = (!pip || pip->downedLeft > 0.0 || pip->hurt >= 98.0);
+                const bool done = !world_.inBattle(playerId) || (playerDown && pipDown);
                 if (elapsed >= 1.2 && done)
                 {
-                    world_.endTutorialBattle(playerId);
                     inst.unwinnableFight = false;
                     inst.playerLocked = true;
-                    inst.subPhase = 28;
+                    inst.subPhase = 275;
                     inst.phaseAt = nowT;
-                    tutorialTriggerFade(inst, "title", "RUN AGAINST THE WORLD", "", 4200);
+                    // Slow dramatic fade-out to black before clearing the pub and showing the title card.
+                    tutorialTriggerFade(inst, "out", "", "", 2800);
                     updateMovementModes();
                     if (conn)
                         sendSnapshot(conn);
                 }
             }
-            else if (inst.subPhase == 28 && elapsed >= 5.2)
+            else if (inst.subPhase == 275 && elapsed >= 2.95)
             {
-                // Transition smoothly to the shoreline south of Ridgemere (Act 4)!
+                // Screen is now 100% black: cleanly erase the battle, teleport to the shoreline, remove the pub,
+                // apply injuries, and display "RUN AGAINST THE WORLD" which then lifts directly onto the shoreline!
+                world_.endTutorialBattle(playerId);
                 const std::string oldPub = inst.cellId;
                 parties_.releaseCompanion(inst.partnerId);
 
@@ -1752,7 +1785,7 @@ void Game::tutorialTick(double real)
                 inst.subPhase = 0;
                 inst.phaseAt = nowT;
                 inst.playerLocked = true;
-                tutorialTriggerFade(inst, "in", "", "", 3200);
+                tutorialTriggerFade(inst, "title", "RUN AGAINST THE WORLD", "", 4800);
                 updateMovementModes();
                 if (conn)
                     sendSnapshot(conn);
@@ -1766,7 +1799,7 @@ void Game::tutorialTick(double real)
         if (inst.step == 3)
         {
             const double elapsed = nowT - inst.phaseAt;
-            if (inst.subPhase == 0 && elapsed >= 2.6)
+            if (inst.subPhase == 0 && elapsed >= 5.6)
             {
                 inst.subPhase = 1;
                 inst.phaseAt = nowT;
@@ -1819,6 +1852,11 @@ json::Value Game::tutorialView(const std::string& playerId) const
     {
         o.add("soundKey", inst.soundKey);
         o.add("soundCue", inst.soundCue);
+        if (inst.hasSoundPos)
+        {
+            o.add("soundX", inst.soundX);
+            o.add("soundY", inst.soundY);
+        }
     }
     if (!inst.fadeKey.empty())
     {

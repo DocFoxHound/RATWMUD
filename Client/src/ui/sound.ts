@@ -261,13 +261,24 @@ export class Sound {
 const Recipes: Record<string, (s: Sound, ctx: Ctx, at: number) => void> = {
     // --- Menu & UI ---
     doorKnock: (s, ctx, at) => {
-        // Punchy 8-bit chiptune wooden door knocking (three heavy square+triangle knocks with crisp decay).
-        for (const offset of [0, 0.24, 0.48]) {
+        // Three heavy, unmistakable wooden door pounds (low hollow timber body + sharp knuckle impact + resonant decay).
+        for (const offset of [0, 0.34, 0.68]) {
             const t = at + offset;
-            s.tone(ctx, t, 0.085, 0.28, 165, 68, 'square', 0.002);
-            s.tone(ctx, t + 0.006, 0.11, 0.22, 112, 52, 'triangle', 0.003);
-            s.hiss(ctx, t, 0.045, 0.16, 'bandpass', [980, 420], 2.2, 0.002);
+            // Deep hollow door thud
+            s.tone(ctx, t, 0.16, 0.58, 128, 46, 'triangle', 0.002);
+            s.tone(ctx, t, 0.11, 0.42, 210, 74, 'sine', 0.002);
+            // Sharp wooden knock transient
+            s.hiss(ctx, t, 0.065, 0.42, 'bandpass', [1150, 380], 1.8, 0.001);
+            // Secondary timber rattle/resonance
+            s.tone(ctx, t + 0.014, 0.13, 0.24, 310, 145, 'square', 0.003);
         }
+    },
+    doorRattle: (s, ctx, at) => {
+        // Bolted door handle jiggle + dull wood-on-latch thud.
+        s.hiss(ctx, at, 0.055, 0.26, 'bandpass', [1800, 900], 2.4, 0.002);
+        s.tone(ctx, at + 0.01, 0.08, 0.28, 185, 82, 'triangle', 0.002);
+        s.hiss(ctx, at + 0.11, 0.06, 0.22, 'bandpass', [1600, 780], 2.2, 0.002);
+        s.tone(ctx, at + 0.12, 0.09, 0.24, 155, 68, 'triangle', 0.002);
     },
     uiClick: (s, ctx, at) => {
         s.tone(ctx, at, 0.045, 0.09, 340, 210, 'triangle', 0.003);

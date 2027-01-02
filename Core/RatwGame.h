@@ -2179,6 +2179,8 @@ class Game
         std::string fadeKey, fadeMode, fadeTitle, fadeSubtitle, fadeLocation;
         int fadeDurationMs = 2000;
         std::string soundKey, soundCue;
+        bool hasSoundPos = false;
+        double soundX = 0.0, soundY = 0.0;
         int seq = 0;
     };
     std::unordered_map<std::string, TutorialInstance> tutorials_;
@@ -2197,7 +2199,8 @@ class Game
                               std::vector<std::string> choices = {}, bool noPortrait = false);
     void tutorialTriggerFade(TutorialInstance& inst, const std::string& mode, const std::string& title = {},
                              const std::string& subtitle = {}, int durationMs = 2000);
-    void tutorialTriggerSound(TutorialInstance& inst, const std::string& cue);
+    void tutorialTriggerSound(TutorialInstance& inst, const std::string& cue,
+                              bool hasPos = false, double sx = 0.0, double sy = 0.0);
     bool tutorialLocked(const std::string& playerId) const;
     json::Value tutorialView(const std::string& playerId) const;
     std::map<std::string, double> lastSensoryPush_;

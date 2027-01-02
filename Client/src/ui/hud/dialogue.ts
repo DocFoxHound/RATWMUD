@@ -58,6 +58,13 @@ export class FaceSlot {
         this.draw(this.view);
     }
 
+    /** Atomically update look and expression together so a new line never flashes 'normal' on frame 1. */
+    setLookAndExpression(appearance: Json | null, expr: ExpressionId | null) {
+        this.look = appearance;
+        this.explicitExpression = expr;
+        this.draw(this.view);
+    }
+
     /** The state: a FaceState (game/face.ts), or Phase 1's {speaking, mood}. */
     setState(state: FaceState | {speaking: boolean; mood: string}) {
         const full: FaceState = 'activity' in state ? state

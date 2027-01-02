@@ -123,6 +123,18 @@ export class Portraits {
         this.listeners.add(f);
         return () => this.listeners.delete(f);
     }
+
+    /** Preload expression sheets for a speaker's doll so cutscene transitions never fall back to 'normal'. */
+    preloadExpressions(appearanceJson: unknown, expressions: readonly ExpressionId[] = [
+        'surprise', 'satisfied', 'concern', 'amused', 'stern', 'doubt', 'happy',
+        'anxious', 'alert', 'fear', 'anger', 'indignant', 'scared', 'desperation', 'cruel', 'sad',
+    ]) {
+        const look = paintedLook(appearanceJson);
+        if (!look) return;
+        for (const expr of expressions) {
+            if (expr !== 'normal') this.wolves.preload(faceExpressionKey(look.doll, expr));
+        }
+    }
 }
 
 /** Where a wolf's look comes from: its `fur` (or derived look for an older wolf/NPC), size, sex, and exact doll key. */
