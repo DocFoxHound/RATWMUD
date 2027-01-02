@@ -399,6 +399,27 @@ bool Accounts::addCharacter(const std::string& username, const std::string& id, 
     return true;
 }
 
+bool Accounts::removeCharacter(const std::string& username, const std::string& id)
+{
+    const auto found = accounts_.find(username);
+    if (found == accounts_.end())
+        return false;
+    auto& account = found->second;
+    const auto it = std::find(account.characters.begin(), account.characters.end(), id);
+    if (it == account.characters.end())
+        return false;
+    account.characters.erase(it);
+    owners_.erase(id);
+    for (auto cit = account.creations.begin(); cit != account.creations.end();)
+    {
+        if (cit->second.character == id)
+            cit = account.creations.erase(cit);
+        else
+            ++cit;
+    }
+    return true;
+}
+
 std::string Accounts::createdCharacter(const std::string& username, const std::string& commandId,
                                        const std::string& requestFingerprint, bool& conflict) const
 {

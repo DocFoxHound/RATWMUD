@@ -1926,12 +1926,8 @@ export class Dialogs {
         const walk = button(bool(own, 'walkup') ? 'Walk-up friendly: yes' : 'Walk-up friendly: no', 'small', statusRow,
             () => s.sendProfile('walkup', {on: !bool(own, 'walkup')}));
         walk.title = 'Fine for others to approach you unannounced.';
-        el('div', 'label gold', this.panel, `YOUR ACCOUNT · ${num(account, 'playedHours').toFixed(1)} HOURS PLAYED`);
-        const handleRow = el('div', 'name-add', this.panel);
-        const handle = el('input', 'profile-input', handleRow);
-        handle.value = str(account, 'handle');
-        handle.placeholder = 'A handle friends and circles see (not your sign-in name)';
-        button('SAVE HANDLE', 'small', handleRow, () => s.sendProfile('handle', {handle: handle.value}));
+        const acctHandle = str(account, 'handle');
+        el('div', 'label gold', this.panel, `YOUR ACCOUNT${acctHandle ? ` · ${acctHandle}` : ''} · ${num(account, 'playedHours').toFixed(1)} HOURS PLAYED`);
         const xpRow = el('div', 'profile-veils', this.panel);
         for (const x of arr(rules, 'experience').filter(isObject))
             button(str(x, 'name'), str(account, 'experience') === str(x, 'id') ? 'small active' : 'small', xpRow,

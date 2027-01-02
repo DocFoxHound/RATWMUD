@@ -85,6 +85,7 @@ class Accounts
     std::vector<std::string> usernames() const;   // Every account, in name order.
     bool addCharacter(const std::string& username, const std::string& characterId, const std::string& commandId,
                       const std::string& requestFingerprint);
+    bool removeCharacter(const std::string& username, const std::string& characterId);
     // Empty for no matching receipt; `conflict` says the ID was used for different choices.
     std::string createdCharacter(const std::string& username, const std::string& commandId,
                                  const std::string& requestFingerprint, bool& conflict) const;

@@ -57,7 +57,7 @@ void theRules()
            "the quill only for approved storytellers (the user, 2026-10-07)");
     expect(!people::validHandle("ab", "", why) && !people::validHandle("Grey Fox!", "", why) && people::validHandle("Grey Fox", "", why),
            "a handle: 3 to 24 letters, digits, spaces, _ or -");
-    expect(!people::validHandle("Wren", "wren", why), "never the sign-in name");
+    expect(people::validHandle("Wren", "wren", why), "account name is allowed as handle");
     // Who sees what.
     people::Viewer stranger;
     stranger.smells = false;
@@ -234,7 +234,7 @@ void throughTheGame()
         t.command(t.ada, cmd({{"type", "profile"}, {"verb", "handle"}, {"handle", "Grey Fox"}}));
         expect(t.ada.last("profile")->object("account").string("handle") == "Grey Fox", "a handle chosen");
         t.command(t.bo, cmd({{"type", "profile"}, {"verb", "handle"}, {"handle", "grey fox"}}));
-        expect(t.bo.last("profile")->object("account").string("handle").empty(), "taken, whatever the case");
+        expect(t.bo.last("profile")->object("account").string("handle") == "player-bo", "taken, whatever the case (keeps own account handle)");
         // Played time: a minute at the keys.
         t.g.command(&t.ada, cmd({{"type", "action"}, {"action", "look"}}));
         t.tick(61);

@@ -37,7 +37,7 @@ json::Value Game::accountView(const std::string& account) const
     auto o = Value::object();
     const auto it = people_.find(account);
     const people::AccountRecord a = it == people_.end() ? people::AccountRecord{} : it->second;
-    o.add("handle", a.handle);
+    o.add("handle", handleOf(account));
     o.add("experience", a.experience.empty() ? people::rules().defaultExperience : a.experience);
     o.add("playedHours", std::floor(a.playedSeconds / 360) / 10);
     o.add("playedMinutes", std::floor(a.playedSeconds / 60));

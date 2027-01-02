@@ -3337,8 +3337,8 @@ void Game::releaseLingering()
 
 bool Game::accountCommand(Connection* c, const Value& j, const std::string& type)
 {
-    if (type != "auth_register" && type != "auth_login" && type != "character_create" && type != "character_enter" &&
-        type != "character_leave" && type != "auth_logout" && type != "account_handle" &&
+    if (type != "auth_register" && type != "auth_login" && type != "character_create" && type != "character_delete" &&
+        type != "character_enter" && type != "character_leave" && type != "auth_logout" && type != "account_handle" &&
         !(type == "character_arrive" && ticketMode()))
         return false;
     if (type == "account_handle")
@@ -3404,7 +3404,7 @@ bool Game::accountCommand(Connection* c, const Value& j, const std::string& type
         allowed.insert({"username", "password"});
     else if (type == "character_create")
         allowed.insert({"name", "age", "appearance", "gift", "build", "start", "tie", "warden", "origin", "skipTutorial"});   // Opening questline origin + optional tutorial skip + legacy tie/start.
-    else if (type == "character_enter")
+    else if (type == "character_enter" || type == "character_delete")
         allowed.insert("id");
     for (const auto& [key, v] : j.fields())
         if (!allowed.count(key))
@@ -3598,7 +3598,7 @@ bool Game::accountCommand(Connection* c, const Value& j, const std::string& type
         }
         if (accounts_.characters(c->accountUsername).size() >= accounts::CharacterSlots)
         {
-            lobby(c, false, "This local account already has six characters. Deletion is not available.");
+            lobby(c, false, "This account already has six characters. Delete one to make room for another.");
             return true;
         }
         NewWolf w;
@@ -3624,6 +3624,40 @@ bool Game::accountCommand(Connection* c, const Value& j, const std::string& type
     if (!accounts_.owns(c->accountUsername, id) || !characters_.count(id))
     {
         lobby(c, false, "That character is not available on this account.");
+        return true;
+    }
+    if (type == "character_delete")
+    {
+        for (const auto* other : clients_)
+            if (other && other->entityId == id)
+            {
+                lobby(c, false, "That character is currently in the world. Leave the world before deleting them.");
+                return true;
+            }
+        const std::string name = characters_.at(id).name;
+        const auto beforeAccounts = accounts_;
+        const auto beforeChar = characters_.at(id);
+        if (!accounts_.removeCharacter(c->accountUsername, id))
+        {
+            lobby(c, false, "That character could not be removed.");
+            return true;
+        }
+        abandonPlayableTutorial(id);
+        lingering_.erase(id);
+        world_.removePlayer(id);
+        profiles_.erase(id);
+        characters_.erase(id);
+        logEvent("character deleted", id);
+        ++revision_;
+        save();
+        if (!storageReady_)
+        {
+            accounts_ = beforeAccounts;
+            characters_[id] = beforeChar;
+            lobby(c, false, "Character deletion could not be saved.");
+            return true;
+        }
+        lobby(c, true, name + " has been deleted.");
         return true;
     }
     enterCharacter(c, id, characters_.at(id).name);

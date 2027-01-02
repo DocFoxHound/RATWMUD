@@ -1032,25 +1032,6 @@ export class FrontDoor {
             });
             slots.append(b);
         }
-        // The account's handle (doc 50): the name friends and circles see, never the sign-in name. (Per world: in
-        // central mode a world asks at the first arrival, doc 77 Q5.)
-        // (Shown in the page's card, under the wolf: the slots' column has no room for it.)
-        let handleBox: HTMLElement | null = null;
-        if (this.mode === 'world' && this.account && !str(this.account, 'handle')) {
-            const handle = el('input', {type: 'text', className: 'door-input', placeholder: 'Choose a handle (not your sign-in name)', maxLength: 24});
-            handle.dataset.handle = '1';
-            const save = this.button('SAVE HANDLE', () => {
-                this.setMessage('Saving your handle…');
-                this.submit({type: 'account_handle', handle: handle.value});
-            });
-            handle.addEventListener('keydown', e => {
-                if (e.key === 'Enter') save.click();
-            });
-            handleBox = el('div', {className: 'door-handle'},
-                el('p', {className: 'gold small'}, 'YOUR HANDLE'),
-                el('p', {className: 'muted small'}, 'Friends and circles will know you by it. It is never shown to strangers, and it can\'t be your sign-in name.'),
-                el('div', {className: 'door-handle-row'}, handle, save));
-        }
         slots.append(el('div', {className: 'grow'}));
         if (central) slots.append(this.backButton('Back to the main menu', 'menu', 'menu'));
         else slots.append(this.button('Sign out of account', () => {
@@ -1068,7 +1049,13 @@ export class FrontDoor {
             const enter = this.button('ENTER THE WORLD', () => this.enter(), true);
             enter.disabled = !c;
             enter.dataset.action = 'enter';
-            go = enter;
+            if (c) {
+                const remove = this.button('Delete this wolf…', () => void this.deleteWolf(c));
+                remove.dataset.action = 'delete-wolf';
+                go = el('div', {className: 'door-actions roster-actions'}, remove, enter);
+            } else {
+                go = enter;
+            }
         } else if (c) {
             below.push(el('p', {className: 'muted roster-choices'}, this.choicesLine(obj(c, 'choices'))));
             const choices = this.button(this.origins.length ? 'STRENGTHS & OPENING QUEST' : 'STRENGTHS & TIE', () => this.editChoices(c), true);
@@ -1086,7 +1073,6 @@ export class FrontDoor {
                 : 'Choose an empty slot to make your first wolf.'),
             canvas,
             ...below,
-            ...(handleBox ? [handleBox] : []),
             ...(go ? [go] : []));
         return el('div', {className: 'door-row'}, slots, detail);
     }
@@ -1117,13 +1103,20 @@ export class FrontDoor {
         return giftCaption({gift: family, quickened: c?.quickened === true}, this.gifts, before);
     }
 
-    /** Central mode: one wolf deleted, the account kept; the password asked again (central does too). */
+    /** Delete a wolf: central mode confirms with your password; world mode confirms via dialog. */
     private async deleteWolf(c: Json) {
-        const password = await askText(`Delete ${str(c, 'name')} for good? Their name is held back for 30 days, and every world is told ` +
-            'to forget them. Give your password to confirm.', {password: true, ok: 'Delete the wolf', danger: true, placeholder: 'Your password'});
-        if (!password) return;
+        if (this.mode === 'central') {
+            const password = await askText(`Delete ${str(c, 'name')} for good? Their name is held back for 30 days, and every world is told ` +
+                'to forget them. Give your password to confirm.', {password: true, ok: 'Delete the wolf', danger: true, placeholder: 'Your password'});
+            if (!password) return;
+            this.setMessage(`Deleting ${str(c, 'name')}…`);
+            this.submit({type: 'wolf_delete', id: str(c, 'id'), password});
+            return;
+        }
+        const ok = await ask(`Delete ${str(c, 'name')} permanently? This cannot be undone.`, {ok: 'Delete the wolf', danger: true});
+        if (!ok) return;
         this.setMessage(`Deleting ${str(c, 'name')}…`);
-        this.submit({type: 'wolf_delete', id: str(c, 'id'), password});
+        this.submit({type: 'character_delete', id: str(c, 'id')});
     }
 
     /** Central mode: the whole account, every wolf with it. */

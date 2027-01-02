@@ -223,8 +223,9 @@ struct World3
 void requests()
 {
     World3 w(options());
-    w.friends(w.ada, {{"verb", "request"}, {"handle", "Bobbin"}});
-    expect(w.ada.said("Choose a handle first"), "no request before one has a handle of one's own");
+    w.friends(w.ada, {{"verb", "request"}, {"handle", "bob"}});
+    expect(w.ada.said("Friend request sent to bob."), "account name works immediately as handle");
+    w.friends(w.ada, {{"verb", "cancel"}, {"handle", "bob"}});
     w.handles();
     w.friends(w.ada, {{"verb", "request"}, {"handle", "Nobody Here"}});
     expect(w.ada.said("No one by that handle is taking friend requests."), "an unknown handle: refused");

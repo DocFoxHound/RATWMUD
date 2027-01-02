@@ -323,7 +323,7 @@ bool validExperience(const std::string& experience)
     return has(rules().experience, experience);
 }
 
-bool validHandle(const std::string& handle, const std::string& username, std::string& error)
+bool validHandle(const std::string& handle, const std::string& /*username*/, std::string& error)
 {
     const auto& r = rules();
     if (int(handle.size()) < r.handleMin || int(handle.size()) > r.handleMax || handle.front() == ' ' || handle.back() == ' ')
@@ -337,11 +337,6 @@ bool validHandle(const std::string& handle, const std::string& username, std::st
             error = "A handle has letters, digits, spaces, _ or - only.";
             return false;
         }
-    if (handleKey(handle) == handleKey(username))
-    {
-        error = "Your handle can't be your sign-in name: that is half of what lets you in.";
-        return false;
-    }
     return true;
 }
 

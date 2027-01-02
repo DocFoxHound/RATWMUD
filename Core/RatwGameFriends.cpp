@@ -27,8 +27,11 @@ Connection* Game::onlineClient(const std::string& account) const
 
 std::string Game::handleOf(const std::string& account) const
 {
-    const auto it = people_.find(account);
-    return it == people_.end() ? std::string() : it->second.handle;
+    if (const auto it = people_.find(account); it != people_.end() && !it->second.handle.empty())
+        return it->second.handle;
+    if (account.rfind("dev:", 0) == 0)
+        return account.substr(4);
+    return account;
 }
 
 std::string Game::accountByHandle(const std::string& handle) const
@@ -37,7 +40,13 @@ std::string Game::accountByHandle(const std::string& handle) const
     if (key.empty())
         return {};
     for (const auto& [account, a] : people_)
-        if (people::handleKey(a.handle) == key)
+        if (!a.handle.empty() && people::handleKey(a.handle) == key)
+            return account;
+    for (const auto& account : accounts_.usernames())
+        if (people::handleKey(handleOf(account)) == key)
+            return account;
+    for (const auto& [account, a] : people_)
+        if (people::handleKey(handleOf(account)) == key)
             return account;
     return {};
 }
