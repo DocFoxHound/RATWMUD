@@ -1677,6 +1677,7 @@ export class GamePainter {
     // ------------------------------------------------------------------ The local map
 
     private fightView: {cx: number; cy: number; tile: number} | null = null;
+    private lastExploreView: {cx: number; cy: number; tile: number} | null = null;
 
     /**
      * In a fight, keep the camera steadily centered on the player wolf so enemy steps never jolt or throw the view off!
@@ -1706,7 +1707,7 @@ export class GamePainter {
         }
         const tile = clamp(Math.min(mapW * 0.92 / (maxDx * 2 + 4), mapH * 0.9 / (maxDy * 2 + 5)), 18, 30);
         const want = {cx, cy, tile};
-        const v = this.fightView;
+        const v = this.fightView ?? this.lastExploreView;
         const ease = (a: number, c: number) => Math.abs(c - a) < 0.01 ? c : a + (c - a) * 0.16;
         this.fightView = !v ? want : {cx: ease(v.cx, want.cx), cy: ease(v.cy, want.cy), tile: ease(v.tile, want.tile)};
         return this.fightView;
@@ -1768,6 +1769,9 @@ export class GamePainter {
             : s.outdoors && s.fringe && me ? [viewX - me.x * s.tileSize + s.mapPan[0], viewY - me.y * s.tileSize + s.mapPan[1]]
                 : [axis(viewX, map.left, map.right, ground.x0, ground.x1, me?.x ?? 0) + s.mapPan[0],
                     axis(viewY, map.top, map.bottom, ground.y0, ground.y1, me?.y ?? 0) + s.mapPan[1]];
+        if (!fight && s.tileSize > 0) {
+            this.lastExploreView = {cx: (viewX - s.mapOrigin[0]) / s.tileSize, cy: (viewY - s.mapOrigin[1]) / s.tileSize, tile: s.tileSize};
+        }
         // A crossing keeps the wolf where it was on screen for a moment, then the view slides to where it belongs.
         const cellKey = `${s.cellId}|${s.cellGeneration}`;
         if (me) {

@@ -1970,7 +1970,30 @@ void World::mapZones(Battle& b) const
                     }
             }
         }
+    // Prefer the connected ground where both sides' fighters already stand so an alley, street, or courtyard fight
+    // never teleports fighters over a wall or ledge into a larger neighbouring open area.
+    std::vector<std::array<int, 2>> fighterCounts(size.size(), {0, 0});
+    for (const auto& f : b.fighters)
+    {
+        if (f.status != "fighting" || (f.side != 0 && f.side != 1) || !b.inArena(f.x, f.y))
+            continue;
+        const int z = at(f.x, f.y);
+        if (z >= 0)
+            ++fighterCounts[std::size_t(z)][std::size_t(f.side)];
+    }
     b.mainZone = -1;
+    for (std::size_t i = 0; i < size.size(); ++i)
+    {
+        if (fighterCounts[i][0] > 0 && fighterCounts[i][1] > 0)
+        {
+            const int tot = fighterCounts[i][0] + fighterCounts[i][1];
+            const int bestTot = b.mainZone >= 0
+                                    ? fighterCounts[std::size_t(b.mainZone)][0] + fighterCounts[std::size_t(b.mainZone)][1]
+                                    : -1;
+            if (b.mainZone < 0 || tot > bestTot || (tot == bestTot && size[i] > size[std::size_t(b.mainZone)]))
+                b.mainZone = int(i);
+        }
+    }
     for (int pass = 0; pass < 2 && b.mainZone < 0; ++pass)
         for (std::size_t i = 0; i < size.size(); ++i)
             if ((pass == 1 || (halves[i][0] && halves[i][1])) && (b.mainZone < 0 || size[i] > size[std::size_t(b.mainZone)]))

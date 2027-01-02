@@ -6971,7 +6971,10 @@ bool World::setInstanceTile(const std::string& cellId, int x, int y, char glyph)
     auto* t = it->second.tile(x, y);
     if (!t || !terrainInfo(glyph))
         return false;
+    const double prevHeight = t->height;
     *t = fromGlyph(glyph);
+    if (t->height == 0.0 && prevHeight != 0.0)
+        t->height = prevHeight;
     views_.clear();
     return true;
 }
