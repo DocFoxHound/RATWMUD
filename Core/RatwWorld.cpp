@@ -2887,6 +2887,14 @@ bool World::playerDoorLocked(const Door& d) const
     };
     if (endsIn("_inn") || endsIn("_alehouse") || endsIn("_tavern"))
         return false;
+    // Abbey infirmaries, Houses of Mending, healers, and apothecaries keep their doors open day and night
+    // so injured wolves arriving after dark can always get tended!
+    if (d.targetCell == "rm_the_house_of_mending" || d.targetCell == "rm_the_sump_infirmary" ||
+        d.targetCell == "rm_hollis_physic" || d.targetCell == "r2_the_abbey_infirmary" ||
+        name.find("Infirmary") != std::string::npos || name.find("Mending") != std::string::npos ||
+        name.find("Healer") != std::string::npos || name.find("Physic") != std::string::npos ||
+        name.find("Apothecary") != std::string::npos)
+        return false;
     const double hour = std::fmod(calendarDays_ * 24., 24.);
     for (const auto& position : society_.positions())
     {

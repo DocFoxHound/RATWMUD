@@ -2193,6 +2193,7 @@ class Game
     void finishPlayableTutorial(Connection* c, const std::string& playerId, bool skipped);
     void abandonPlayableTutorial(const std::string& playerId);
     void tutorialTick(double real);
+    void healerArrivalTick(double real);
     void tutorialSpeak(const std::string& npcId, const std::string& line);
     void tutorialClearCutscene(TutorialInstance& inst);
     void tutorialShowCutscene(TutorialInstance& inst, const std::string& id, const std::string& speaker,

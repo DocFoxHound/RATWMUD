@@ -523,7 +523,7 @@ export class Hud {
         this.spotlight.update();
         const tutHighlightNow = str(tut, 'highlight');
         const showTut = !!tut && (!s.worldMap || tutHighlightNow.startsWith('world_map_'));
-        show(this.tutorialSkipBtn, !!tut);
+        show(this.tutorialSkipBtn, !!tut && str(tut, 'origin') === 'normal_street_thief');
         if (showTut && !s.battle && !this.cutscene.open()) {
             const prompt = str(tut, 'prompt');
             const hint = str(tut, 'hint');
